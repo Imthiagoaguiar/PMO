@@ -27,8 +27,8 @@ export function useIndicadores(id: number) {
   return useQuery({ queryKey: chaves.indicadores(id), queryFn: () => api<Indicadores>(`/projetos/${id}/indicadores`) })
 }
 
-export function useMembros(id: number) {
-  return useQuery({ queryKey: chaves.membros(id), queryFn: () => api<Membro[]>(`/projetos/${id}/membros`) })
+export function useMembros(id: number, ativo = true) {
+  return useQuery({ queryKey: chaves.membros(id), queryFn: () => api<Membro[]>(`/projetos/${id}/membros`), enabled: ativo })
 }
 
 export function usePilares(id: number) {

@@ -260,6 +260,9 @@ class Projeto(Base):
     # True: a "fase atual" é a primeira, na ordem, com tarefa pendente (Waterfall). False: as fases
     # são só agrupamentos, sem sequência (o projeto não segue a ordem).
     seguir_ordem_fases: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
+    # Partes do projeto que os VISUALIZADORES podem ver (o cronograma, sempre). Nulo = o padrão
+    # (pilares e linha do tempo). Quem decide é o editor/dono/admin. Ver deps.SECOES_DO_PROJETO.
+    abas_visualizador: Mapped[Optional[list]] = mapped_column(JSON)
     # Bloqueio otimista: todo UPDATE vira "... WHERE versao = <a que eu li>" e soma 1.
     # Duas pessoas salvando a partir da mesma versão: uma vence, a outra recebe 409.
     versao: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")

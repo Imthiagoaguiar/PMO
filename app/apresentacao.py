@@ -497,6 +497,14 @@ TIPOS_DE_SLIDE = {
     "orcamento": "Orçamento", "gargalos": "Gargalos", "atencao": "Pontos de atenção", "texto": "Slide de texto",
 }
 PADRAO = ["capa", "resumo", "curva_s", "linha_do_tempo", "marcos", "pilares", "orcamento", "gargalos", "atencao"]
+# Parte do projeto de que cada slide depende (visualizador só gera os slides das partes liberadas).
+SECAO_DO_SLIDE = {"curva_s": "curva_s", "linha_do_tempo": "linha_do_tempo", "marcos": "linha_do_tempo",
+                  "pilares": "pilares", "orcamento": "orcamento", "gargalos": "gargalos"}
+
+
+def slide_permitido(tipo: str, secoes: Any) -> bool:
+    secao = SECAO_DO_SLIDE.get(tipo)
+    return secao is None or secao in secoes
 _CONSTRUTORES = {
     "capa": _capa, "resumo": _resumo, "curva_s": _curva_s, "linha_do_tempo": _linha_do_tempo, "marcos": _marcos,
     "pilares": _pilares, "orcamento": _orcamento, "gargalos": _gargalos, "atencao": _atencao,

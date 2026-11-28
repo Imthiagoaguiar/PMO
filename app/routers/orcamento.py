@@ -31,7 +31,7 @@ from app.deps import (
     exigir_projeto_aberto,
     get_usuario_atual,
     obter_projeto_editavel,
-    obter_projeto_visivel,
+    obter_projeto_com_secao,
     salvar,
 )
 from app.models import (
@@ -126,7 +126,7 @@ def resumo_orcamento(
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_usuario_atual),
 ) -> ResumoOrcamento:
-    projeto = obter_projeto_visivel(db, projeto_id, usuario)
+    projeto = obter_projeto_com_secao(db, projeto_id, usuario, "orcamento")
     return orcamento.resumo(db, projeto)
 
 
@@ -260,7 +260,7 @@ def listar_lancamentos(
     usuario: Usuario = Depends(get_usuario_atual),
 ) -> Dict[str, Any]:
     """Realizados: os mais recentes primeiro. Projetados: os mais próximos primeiro."""
-    projeto = obter_projeto_visivel(db, projeto_id, usuario)
+    projeto = obter_projeto_com_secao(db, projeto_id, usuario, "orcamento")
     ordem = ((LancamentoOrcamento.data, LancamentoOrcamento.id) if projetado
              else (LancamentoOrcamento.data.desc(), LancamentoOrcamento.id.desc()))
     consulta = (
@@ -394,7 +394,7 @@ def exportar_orcamento(
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_usuario_atual),
 ) -> Response:
-    projeto = obter_projeto_visivel(db, projeto_id, usuario)
+    projeto = obter_projeto_com_secao(db, projeto_id, usuario, "orcamento")
     livro = openpyxl.Workbook(write_only=True)
     orcamento.escrever_planilha(livro, db, projeto)
     buffer = io.BytesIO()

@@ -19,7 +19,7 @@ from app.deps import (
     exigir_projeto_aberto,
     get_usuario_atual,
     obter_projeto_editavel,
-    obter_projeto_visivel,
+    obter_projeto_com_secao,
     salvar,
 )
 from app.models import MAX_MARCOS, FormaMarco, MarcoLinhaTempo, Projeto, Usuario
@@ -41,7 +41,7 @@ def listar_marcos(
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_usuario_atual),
 ) -> List[MarcoLinhaTempo]:
-    projeto = obter_projeto_visivel(db, projeto_id, usuario)
+    projeto = obter_projeto_com_secao(db, projeto_id, usuario, "linha_do_tempo")
     return list(db.scalars(
         select(MarcoLinhaTempo).where(MarcoLinhaTempo.projeto_id == projeto.id)
         .order_by(MarcoLinhaTempo.data, MarcoLinhaTempo.id)

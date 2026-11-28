@@ -13,7 +13,10 @@ Os nomes técnicos continuam `pmo` (pasta, pacote do front, serviços `com.pmo.*
   A planilha aceita fases próprias (criadas na ordem em que aparecem).
 - **Dependências entre tarefas**: "B só começa depois que A terminar" ou "C só termina depois de A". O sistema bloqueia
   o avanço que quebraria a regra, recusa ciclos e empurra as datas das sucessoras (dias úteis, em cascata).
-- Login próprio (JWT + refresh token em cookie httpOnly) ou Clerk; papéis admin/gerente/membro e, em cada projeto, editor ou visualizador (vê, exporta e comenta).
+- Login próprio (JWT + refresh token em cookie httpOnly) ou Clerk; papéis admin/gerente/membro e, em cada projeto, editor ou visualizador. O visualizador vê o cronograma e só as partes que o editor liberar em
+  "Membros e histórico" → "O que os visualizadores podem ver" (padrão: pilares e linha do tempo; comentários, orçamento,
+  Curva S, gargalos, arquivos, membros e histórico só se liberados). A regra vale na API e nas exportações (Excel, PDF,
+  PowerPoint): sem o orçamento liberado, nem o financeiro dos pilares e da Curva S aparece.
 - Importação de planilhas de até 100 mil linhas em segundo plano (fila Redis + RQ), com progresso ao vivo.
 - Auditoria, limite de requisições, exportação para Excel (cronograma + abas financeiras: resumo CAPEX/OPEX, itens,
   mês a mês, orçado por mês e lançamentos), cálculo de prazos em dias úteis (Brasil API) e e-mails de projeto criado e de redefinição de senha (Resend).

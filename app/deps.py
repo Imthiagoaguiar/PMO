@@ -191,8 +191,38 @@ def obter_projeto_visivel(
     return projeto
 
 
+# Partes do projeto que o editor libera (ou não) para os visualizadores. O cronograma é sempre visível.
+SECOES_DO_PROJETO = ("pilares", "orcamento", "linha_do_tempo", "curva_s", "gargalos", "comentarios", "arquivos",
+                     "membros", "historico")
+SECOES_PADRAO_VISUALIZADOR = frozenset({"pilares", "linha_do_tempo"})
+
+
+def secoes_visiveis(projeto: Projeto, usuario: Usuario) -> frozenset:
+    """O que este usuário vê no projeto: quem edita vê tudo; o visualizador, só o que o editor liberou."""
+    if pode_editar(projeto, usuario):
+        return frozenset(SECOES_DO_PROJETO)
+    if projeto.abas_visualizador is None:
+        return SECOES_PADRAO_VISUALIZADOR
+    return frozenset(projeto.abas_visualizador) & frozenset(SECOES_DO_PROJETO)
+
+
+def exigir_secao(projeto: Projeto, usuario: Usuario, secao: str) -> None:
+    if secao not in secoes_visiveis(projeto, usuario):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Esta parte do projeto não foi liberada para visualizadores. Peça ao editor do projeto.",
+        )
+
+
+def obter_projeto_com_secao(db: Session, projeto_id: int, usuario: Usuario, secao: str, **opcoes: Any) -> Projeto:
+    projeto = obter_projeto_visivel(db, projeto_id, usuario, **opcoes)
+    exigir_secao(projeto, usuario, secao)
+    return projeto
+
+
 # Quem pode o quê dentro de um projeto:
-#   visualizador -> ver, exportar, comentar
+#   visualizador -> ver o cronograma e as partes que o editor liberou (padrão: pilares e linha do tempo), exportar
+#                   (só com o que pode ver) e comentar (se os comentários estiverem liberados)
 #   editor       -> + alterar dados do projeto (inclusive status) e o cronograma
 #   dono / admin -> + gerenciar membros e excluir o projeto
 

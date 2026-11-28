@@ -40,8 +40,15 @@ async function abrirEFechar(page: Page, botao: RegExp | string) {
 async function percorrerProjeto(page: Page, podeEditar: boolean, dono: boolean) {
   await abrirProjeto(page)
   for (const [aba, parte] of ABAS) {
-    await page.getByRole("tab", { name: aba, exact: typeof aba === "string" }).click()
-    if (parte) await page.getByRole("tab", { name: parte, exact: true }).click()
+    // Visualizador só vê as partes liberadas pelo editor: o que não aparece, pula.
+    const botaoAba = page.getByRole("tab", { name: aba, exact: typeof aba === "string" }).first()
+    if (!(await botaoAba.count())) continue
+    await botaoAba.click()
+    if (parte) {
+      const botaoParte = page.getByRole("tab", { name: parte, exact: true })
+      if (!(await botaoParte.count())) continue
+      await botaoParte.click()
+    }
     await expect(page.getByRole("tabpanel").first()).toBeVisible()
     await page.waitForLoadState("networkidle")
   }

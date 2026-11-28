@@ -23,7 +23,8 @@ from app.deps import (
     exigir_projeto_aberto,
     get_usuario_atual,
     obter_projeto_editavel,
-    obter_projeto_visivel,
+    obter_projeto_com_secao,
+    secoes_visiveis,
     salvar,
 )
 from app.models import MAX_PILARES, Pilar, Projeto, Tarefa, Usuario, chave_do_pilar
@@ -52,8 +53,10 @@ def _exigir_nome_livre(db: Session, projeto: Projeto, nome: str, ignorar_id: Opt
 
 
 def _leitura(db: Session, projeto_id: int, usuario: Usuario, pilar_id: Optional[int] = None):
-    projeto = obter_projeto_visivel(db, projeto_id, usuario)
+    projeto = obter_projeto_com_secao(db, projeto_id, usuario, "pilares")
     pilares = services.calcular_pilares(db, projeto, services.listar_pilares(db, projeto.id))
+    if "orcamento" not in secoes_visiveis(projeto, usuario):
+        pilares = services.sem_financeiro(pilares)
     if pilar_id is None:
         return pilares
     return next(p for p in pilares if p.id == pilar_id)

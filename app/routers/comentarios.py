@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app import auditoria
 from app.database import get_db
-from app.deps import IdPath, Paginacao, get_usuario_atual, obter_projeto_visivel, paginar, pode_gerenciar, salvar
+from app.deps import IdPath, Paginacao, get_usuario_atual, obter_projeto_com_secao, paginar, pode_gerenciar, salvar
 from app.models import Comentario, Fase, Projeto, Tarefa, Usuario
 from app.schemas import ComentarioCreate, ComentarioRead, ComentarioUpdate, Pagina
 from app.security import ID_MAXIMO, agora_utc
@@ -49,7 +49,7 @@ def listar_comentarios(
     usuario: Usuario = Depends(get_usuario_atual),
 ) -> Dict[str, Any]:
     """Mais recentes primeiro."""
-    projeto = obter_projeto_visivel(db, projeto_id, usuario)
+    projeto = obter_projeto_com_secao(db, projeto_id, usuario, "comentarios")
     query = (
         select(Comentario)
         .where(Comentario.projeto_id == projeto.id)
@@ -70,7 +70,7 @@ def comentar(
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_usuario_atual),
 ) -> Comentario:
-    projeto = obter_projeto_visivel(db, projeto_id, usuario)
+    projeto = obter_projeto_com_secao(db, projeto_id, usuario, "comentarios")
     if payload.tarefa_id is not None:
         _garantir_tarefa_do_projeto(db, projeto, payload.tarefa_id)
 
@@ -95,7 +95,7 @@ def editar_comentario(
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_usuario_atual),
 ) -> Comentario:
-    projeto = obter_projeto_visivel(db, projeto_id, usuario)
+    projeto = obter_projeto_com_secao(db, projeto_id, usuario, "comentarios")
     comentario = _comentario_do_projeto(db, projeto, comentario_id)
     if comentario.autor_id != usuario.id:
         # Nem o admin reescreve o texto de outra pessoa: o comentário é dela.
@@ -118,7 +118,7 @@ def excluir_comentario(
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_usuario_atual),
 ) -> None:
-    projeto = obter_projeto_visivel(db, projeto_id, usuario)
+    projeto = obter_projeto_com_secao(db, projeto_id, usuario, "comentarios")
     comentario = _comentario_do_projeto(db, projeto, comentario_id)
     if comentario.autor_id != usuario.id and not pode_gerenciar(projeto, usuario):
         raise HTTPException(

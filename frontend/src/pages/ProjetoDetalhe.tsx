@@ -16,6 +16,7 @@ import { LinhaDoTempo } from "@/components/projeto/LinhaDoTempo"
 import { Membros } from "@/components/projeto/Membros"
 import { MontadorSlides } from "@/components/projeto/MontadorSlides"
 import { Orcamento } from "@/components/projeto/Orcamento"
+import { AbasVisualizador } from "@/components/projeto/AbasVisualizador"
 import { Pilares } from "@/components/projeto/Pilares"
 import { SubAbas } from "@/components/projeto/SubAbas"
 import { TrocarProjeto } from "@/components/projeto/TrocarProjeto"
@@ -44,7 +45,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { api, baixarArquivo, ehConflitoDeVersao } from "@/lib/api"
 import { useAtualizarProjeto, useIndicadores, useMembros, useProjeto } from "@/lib/consultas"
 import * as fmt from "@/lib/formato"
-import { STATUS_PROJETO, type Projeto, type StatusProjeto } from "@/lib/tipos"
+import { STATUS_PROJETO, type Permissoes, type Projeto, type SecaoProjeto, type StatusProjeto } from "@/lib/tipos"
 
 const ENCERRADOS: StatusProjeto[] = ["Concluído", "Cancelado"]
 
@@ -141,7 +142,7 @@ export function ProjetoDetalhe() {
   const queryClient = useQueryClient()
   const projeto = useProjeto(id)
   const indicadores = useIndicadores(id)
-  const membros = useMembros(id)
+  const membros = useMembros(id, projeto.data?.permissoes?.secoes.includes("membros") ?? false)
   const atualizar = useAtualizarProjeto(id)
   const [editando, setEditando] = useState(false)
   const [excluindo, setExcluindo] = useState(false)
@@ -209,12 +210,18 @@ export function ProjetoDetalhe() {
   }
 
   const p = projeto.data
-  const permissoes = p.permissoes ?? { editar: false, gerenciar: false, comentar: true }
+  const permissoes: Permissoes = p.permissoes ?? { editar: false, gerenciar: false, comentar: false, secoes: [] }
   const encerrado = ENCERRADOS.includes(p.status)
   const podeEditarCronograma = permissoes.editar && !encerrado
   const ind = indicadores.data
   // A aba (e a parte, nas abas combinadas) fica na URL: ?aba=linha&ver=curva-s. Trocar de projeto mantém a aba.
-  const abas = ["cronograma", "pilares", "orcamento", "linha", "gargalos", "comentarios", "arquivos", "membros"]
+  // Visualizador: só as partes que o editor liberou (a API aplica a mesma regra).
+  const ve = (secao: SecaoProjeto) => permissoes.secoes.includes(secao)
+  const veComentarios = ve("comentarios") || permissoes.gerenciar
+  const abas = ["cronograma", ...(ve("pilares") ? ["pilares"] : []), ...(ve("orcamento") ? ["orcamento"] : []),
+    ...(ve("linha_do_tempo") || ve("curva_s") ? ["linha"] : []), ...(ve("gargalos") ? ["gargalos"] : []),
+    ...(veComentarios ? ["comentarios"] : []), ...(ve("arquivos") ? ["arquivos"] : []),
+    ...(ve("membros") || ve("historico") ? ["membros"] : [])]
   const pedidaBruta = parametrosUrl.get("aba") ?? "cronograma"
   const [pedida, parteAntiga] = ABAS_ANTIGAS[pedidaBruta] ?? [pedidaBruta, null]  // links de antes da junção
   const aba = abas.includes(pedida) ? pedida : "cronograma"
@@ -249,7 +256,7 @@ export function ProjetoDetalhe() {
             {!permissoes.editar && <StatusBadge status={p.status} />}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Início {fmt.data(p.data_inicio)} · Orçamento {fmt.moeda(p.orcamento_aprovado)}
+            Início {fmt.data(p.data_inicio)}{ve("orcamento") && <> · Orçamento {fmt.moeda(p.orcamento_aprovado)}</>}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -310,7 +317,8 @@ export function ProjetoDetalhe() {
       {!permissoes.editar && !encerrado && (
         <div className="mb-6 flex items-center gap-2 rounded-lg border bg-muted/50 px-4 py-3 text-sm">
           <Eye className="size-4 text-muted-foreground" />
-          Você tem acesso de visualização: pode ver, exportar e comentar.
+          Você tem acesso de visualização: vê o cronograma e as partes que o editor liberou, e pode exportar
+          {permissoes.comentar ? " e comentar" : ""}.
         </div>
       )}
 
@@ -345,13 +353,19 @@ export function ProjetoDetalhe() {
       <Tabs value={aba} onValueChange={mudarAba}>
         <TabsList className="mb-4 h-auto flex-wrap">
           <TabsTrigger value="cronograma">Cronograma</TabsTrigger>
-          <TabsTrigger value="pilares">Pilares</TabsTrigger>
-          <TabsTrigger value="orcamento">Orçamento</TabsTrigger>
-          <TabsTrigger value="linha">Linha do tempo</TabsTrigger>
-          <TabsTrigger value="gargalos">Gargalos</TabsTrigger>
-          <TabsTrigger value="comentarios">{permissoes.gerenciar ? "Comentários e feedback" : "Comentários"}</TabsTrigger>
-          <TabsTrigger value="arquivos">Arquivos</TabsTrigger>
-          <TabsTrigger value="membros">Membros e histórico</TabsTrigger>
+          {abas.includes("pilares") && <TabsTrigger value="pilares">Pilares</TabsTrigger>}
+          {abas.includes("orcamento") && <TabsTrigger value="orcamento">Orçamento</TabsTrigger>}
+          {abas.includes("linha") && <TabsTrigger value="linha">Linha do tempo</TabsTrigger>}
+          {abas.includes("gargalos") && <TabsTrigger value="gargalos">Gargalos</TabsTrigger>}
+          {abas.includes("comentarios") && (
+            <TabsTrigger value="comentarios">
+              {permissoes.gerenciar && ve("comentarios") ? "Comentários e feedback" : permissoes.gerenciar ? "Feedback" : "Comentários"}
+            </TabsTrigger>
+          )}
+          {abas.includes("arquivos") && <TabsTrigger value="arquivos">Arquivos</TabsTrigger>}
+          {abas.includes("membros") && (
+            <TabsTrigger value="membros">{ve("membros") && ve("historico") ? "Membros e histórico" : ve("membros") ? "Membros" : "Histórico"}</TabsTrigger>
+          )}
         </TabsList>
         <TabsContent value="cronograma">
           <Cronograma projeto={p} indicadores={ind} membros={membros.data ?? []} podeEditar={podeEditarCronograma} />
@@ -364,8 +378,8 @@ export function ProjetoDetalhe() {
         </TabsContent>
         <TabsContent value="linha">
           <SubAbas rotulo="Linha do tempo" valor={parte} aoMudar={mudarParte} partes={[
-            { valor: "gantt", rotulo: "Gantt e marcos", conteudo: <LinhaDoTempo projeto={p} podeEditar={podeEditarCronograma} /> },
-            { valor: "curva-s", rotulo: "Curva S", conteudo: <CurvaS projetoId={p.id} /> },
+            ...(ve("linha_do_tempo") ? [{ valor: "gantt", rotulo: "Gantt e marcos", conteudo: <LinhaDoTempo projeto={p} podeEditar={podeEditarCronograma} /> }] : []),
+            ...(ve("curva_s") ? [{ valor: "curva-s", rotulo: "Curva S", conteudo: <CurvaS projetoId={p.id} /> }] : []),
           ]} />
         </TabsContent>
         <TabsContent value="gargalos">
@@ -373,7 +387,7 @@ export function ProjetoDetalhe() {
         </TabsContent>
         <TabsContent value="comentarios">
           <SubAbas rotulo="Comentários e feedback" valor={parte} aoMudar={mudarParte} partes={[
-            { valor: "comentarios", rotulo: "Comentários", conteudo: <Comentarios projeto={p} />, className: "max-w-3xl" },
+            ...(ve("comentarios") ? [{ valor: "comentarios", rotulo: "Comentários", conteudo: <Comentarios projeto={p} />, className: "max-w-3xl" }] : []),
             ...(permissoes.gerenciar ? [{ valor: "feedback", rotulo: "Feedback", conteudo: <Feedback projetoId={p.id} /> }] : []),
           ]} />
         </TabsContent>
@@ -382,8 +396,11 @@ export function ProjetoDetalhe() {
         </TabsContent>
         <TabsContent value="membros">
           <SubAbas rotulo="Membros e histórico" valor={parte} aoMudar={mudarParte} partes={[
-            { valor: "membros", rotulo: "Membros", conteudo: <Membros projeto={p} />, className: "max-w-3xl" },
-            { valor: "historico", rotulo: "Histórico", conteudo: <Historico projetoId={p.id} />, className: "max-w-3xl" },
+            ...(ve("membros") ? [{
+              valor: "membros", rotulo: "Membros", className: "grid max-w-3xl gap-6",
+              conteudo: <><Membros projeto={p} />{permissoes.editar && <AbasVisualizador projeto={p} />}</>,
+            }] : []),
+            ...(ve("historico") ? [{ valor: "historico", rotulo: "Histórico", conteudo: <Historico projetoId={p.id} />, className: "max-w-3xl" }] : []),
           ]} />
         </TabsContent>
       </Tabs>

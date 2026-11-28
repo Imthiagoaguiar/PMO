@@ -75,6 +75,14 @@ def _historico(db: Session, projeto: Projeto, fuso: ZoneInfo) -> Tuple[Dict[int,
     return criada, mudancas, primeiro
 
 
+def sem_financeiro(curva: CurvaS) -> CurvaS:
+    """Só a curva física: para quem não pode ver o orçamento do projeto."""
+    return curva.model_copy(update={
+        "com_orcamento": False, "planejado_rs_hoje": None, "realizado_rs_hoje": None,
+        "pontos": [p.model_copy(update={"planejado_rs": None, "realizado_rs": None}) for p in curva.pontos],
+    })
+
+
 def calcular(db: Session, projeto: Projeto, hoje: date) -> CurvaS:
     fuso = ZoneInfo(settings.fuso_horario)
     linhas = db.execute(

@@ -30,8 +30,12 @@ from app.deps import (
     get_usuario_atual,
     obter_projeto_editavel,
     obter_projeto_gerenciavel,
+    obter_projeto_com_secao,
     obter_projeto_visivel,
     pode_editar,
+    SECOES_DO_PROJETO,
+    SECOES_PADRAO_VISUALIZADOR,
+    secoes_visiveis,
     pode_gerenciar,
     paginar,
     salvar,
@@ -44,6 +48,7 @@ from app.models import (
     Fase,
     Importacao,
     StatusImportacao,
+    PapelProjeto,
     PapelUsuario,
     Projeto,
     ProjetoMembro,
@@ -53,6 +58,7 @@ from app.models import (
 )
 from app.rate_limit import limite_ia, limite_importacao, limite_relatorio
 from app.schemas import (
+    AbasVisualizador,
     CurvaS,
     Feedback,
     Gargalos,
@@ -96,15 +102,22 @@ def _projeto_read(db: Session, projeto: Projeto, usuario: Usuario) -> ProjetoRea
     tarefas não vira um JSON de 23 MB: o resto é paginado em GET /projetos/{id}/tarefas.
     """
     por_fase = services.tarefas_por_fase(db, projeto)
+    secoes = secoes_visiveis(projeto, usuario)
+    resumo = ProjetoResumo.model_validate(projeto).model_dump()
+    if "orcamento" not in secoes:
+        resumo["orcamento_aprovado"] = None
+    liberadas = SECOES_PADRAO_VISUALIZADOR if projeto.abas_visualizador is None else set(projeto.abas_visualizador)
     return ProjetoRead(
-        **ProjetoResumo.model_validate(projeto).model_dump(),
+        **resumo,
         fases=[
             FaseRead(id=f.id, titulo=f.titulo, ordem_sequencia=f.ordem_sequencia,
                      tarefas=[TarefaRead.model_validate(t) for t in por_fase[f.id][1]], total_tarefas=por_fase[f.id][0])
             for f in projeto.fases
         ],
         pilares=[PilarResumo.model_validate(pi) for pi in projeto.pilares],
-        permissoes=PermissoesProjeto(editar=pode_editar(projeto, usuario), gerenciar=pode_gerenciar(projeto, usuario)),
+        permissoes=PermissoesProjeto(editar=pode_editar(projeto, usuario), gerenciar=pode_gerenciar(projeto, usuario),
+                                     comentar="comentarios" in secoes, secoes=[s_ for s_ in SECOES_DO_PROJETO if s_ in secoes]),
+        abas_visualizador=[s_ for s_ in SECOES_DO_PROJETO if s_ in liberadas],
     )
 
 
@@ -337,9 +350,20 @@ def listar_projetos(
     if busca and busca.strip():
         query = query.where(Projeto.nome_projeto.ilike(f"%{escapar_like(busca.strip())}%", escape="\\"))
     resultado = paginar(db, query.order_by(Projeto.id.desc()), pagina)
-    andamento = services.andamento_por_projeto(db, [p.id for p in resultado["itens"]])
-    resultado["itens"] = [ProjetoResumo.model_validate(p).model_copy(update={"percentual_conclusao": andamento.get(p.id, 0.0)})
-                          for p in resultado["itens"]]
+    ids = [p.id for p in resultado["itens"]]
+    andamento = services.andamento_por_projeto(db, ids)
+    # Onde a pessoa é só visualizadora e o orçamento não foi liberado, o valor aprovado não vai junto.
+    visualizador_em = set() if usuario.papel == PapelUsuario.ADMIN or not ids else set(db.scalars(
+        select(ProjetoMembro.projeto_id).where(ProjetoMembro.usuario_id == usuario.id, ProjetoMembro.projeto_id.in_(ids),
+                                               ProjetoMembro.papel == PapelProjeto.VISUALIZADOR)))
+    itens = []
+    for p in resultado["itens"]:
+        extra: Dict[str, Any] = {"percentual_conclusao": andamento.get(p.id, 0.0)}
+        liberadas = SECOES_PADRAO_VISUALIZADOR if p.abas_visualizador is None else set(p.abas_visualizador)
+        if p.id in visualizador_em and p.dono_id != usuario.id and "orcamento" not in liberadas:
+            extra["orcamento_aprovado"] = None
+        itens.append(ProjetoResumo.model_validate(p).model_copy(update=extra))
+    resultado["itens"] = itens
     return resultado
 
 
@@ -369,9 +393,10 @@ def curva_s_projeto(
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_usuario_atual),
 ) -> CurvaS:
-    """Planejado x realizado ao longo do tempo: físico (% do cronograma) e financeiro (R$)."""
-    projeto = obter_projeto_visivel(db, projeto_id, usuario)
-    return curva_s.calcular(db, projeto, tempo.hoje())
+    """Planejado x realizado ao longo do tempo: físico (% do cronograma) e financeiro (R$, só para quem vê o orçamento)."""
+    projeto = obter_projeto_com_secao(db, projeto_id, usuario, "curva_s")
+    curva = curva_s.calcular(db, projeto, tempo.hoje())
+    return curva if "orcamento" in secoes_visiveis(projeto, usuario) else curva_s.sem_financeiro(curva)
 
 
 @router.get("/{projeto_id}/feedback", response_model=Feedback)
@@ -417,7 +442,7 @@ def gargalos_projeto(
     usuario: Usuario = Depends(get_usuario_atual),
 ) -> Gargalos:
     """Atraso acumulado por fase, pilar e pessoa, e as tarefas mais atrasadas (dias corridos)."""
-    projeto = obter_projeto_visivel(db, projeto_id, usuario)
+    projeto = obter_projeto_com_secao(db, projeto_id, usuario, "gargalos")
     return gargalos.calcular(db, projeto, tempo.hoje())
 
 
@@ -433,7 +458,7 @@ def exportar_projeto(
 ) -> Response:
     """Baixa o cronograma em .xlsx, no mesmo formato aceito por /projetos/importar."""
     projeto = obter_projeto_visivel(db, projeto_id, usuario)  # as tarefas vêm em lotes, na exportação
-    conteudo = services.exportar_planilha(db, projeto)
+    conteudo = services.exportar_planilha(db, projeto, financeiro="orcamento" in secoes_visiveis(projeto, usuario))
     auditoria.registrar(db, "projeto.exportado", "projeto", projeto.id, usuario=usuario, projeto_id=projeto.id)
     salvar(db)
     return Response(
@@ -459,6 +484,7 @@ def relatorio_pdf(
     """
     limite_relatorio.por_usuario(usuario.id)
     projeto = obter_projeto_visivel(db, projeto_id, usuario)
+    secoes = secoes_visiveis(projeto, usuario)  # o PDF só traz o que a pessoa pode ver
     historico = db.scalars(
         select(Auditoria).options(selectinload(Auditoria.usuario))
         .where(Auditoria.projeto_id == projeto.id)
@@ -470,16 +496,18 @@ def relatorio_pdf(
         .order_by(Comentario.criado_em.desc(), Comentario.id.desc()).limit(20)
     ).all()
     hoje = tempo.hoje()
+    pilares = services.calcular_pilares(db, projeto, services.listar_pilares(db, projeto.id), hoje)
     conteudo = relatorio.gerar_pdf(relatorio.DadosRelatorio(
         projeto=projeto,
         dono=projeto.dono.nome,
         indicadores=services.calcular_indicadores(db, projeto, hoje),
-        pilares=services.calcular_pilares(db, projeto, services.listar_pilares(db, projeto.id), hoje),
+        pilares=pilares if "orcamento" in secoes else services.sem_financeiro(pilares),
         **relatorio.tarefas_da_linha_do_tempo(db, projeto),
         marcos=list(projeto.marcos),
-        orcamento=orcamento.resumo(db, projeto, hoje),
-        historico=historico,
-        comentarios=comentarios,
+        orcamento=orcamento.resumo(db, projeto, hoje) if "orcamento" in secoes else None,
+        historico=historico if "historico" in secoes else [],
+        comentarios=comentarios if "comentarios" in secoes else [],
+        secoes=secoes,
         gerado_por=usuario.nome,
         agora_utc=tempo.agora_utc(),
         hoje=hoje,
@@ -500,6 +528,14 @@ def _apresentacao(db: Session, projeto_id: int, usuario: Usuario, slides: Option
                   modelo_id: Optional[int] = None) -> Response:
     limite_relatorio.por_usuario(usuario.id)
     projeto = obter_projeto_visivel(db, projeto_id, usuario)
+    secoes = secoes_visiveis(projeto, usuario)
+    # Visualizador: só os slides das partes liberadas (o resto sai da apresentação, sem erro).
+    if slides is None:
+        slides = [apresentacao.SlidePedido(tipo=t) for t in apresentacao.PADRAO if apresentacao.slide_permitido(t, secoes)]
+    else:
+        slides = [s_ for s_ in slides if apresentacao.slide_permitido(s_.tipo, secoes)]
+    if not slides:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Nenhum dos slides pedidos está liberado para você.")
     modelo = None
     if modelo_id is not None:
         registro_modelo = db.get(ModeloApresentacao, modelo_id)
@@ -523,18 +559,20 @@ def _apresentacao(db: Session, projeto_id: int, usuario: Usuario, slides: Option
             .order_by(Tarefa.data_fim, Tarefa.id).limit(10)
         )
     ]
-    tipos = {s_.tipo for s_ in slides} if slides is not None else set(apresentacao.PADRAO)
+    tipos = {s_.tipo for s_ in slides}
+    pilares = services.calcular_pilares(db, projeto, services.listar_pilares(db, projeto.id), hoje)
+    curva = curva_s.calcular(db, projeto, hoje) if "curva_s" in tipos else None
+    if curva is not None and "orcamento" not in secoes:
+        curva = curva_s.sem_financeiro(curva)
     conteudo = apresentacao.gerar_pptx(apresentacao.DadosApresentacao(
         projeto=projeto, dono=projeto.dono.nome, indicadores=indicadores,
-        pilares=services.calcular_pilares(db, projeto, services.listar_pilares(db, projeto.id), hoje),
+        pilares=pilares if "orcamento" in secoes else services.sem_financeiro(pilares),
         orcamento=orcamento.resumo(db, projeto, hoje), gargalos=gargalos.calcular(db, projeto, hoje),
-        marcos=list(projeto.marcos), fases=fases, atrasadas=atrasadas,
-        gerado_por=usuario.nome, agora_utc=tempo.agora_utc(), hoje=hoje,
-        curva=curva_s.calcular(db, projeto, hoje) if "curva_s" in tipos else None,
+        marcos=list(projeto.marcos) if "linha_do_tempo" in secoes else [], fases=fases, atrasadas=atrasadas,
+        gerado_por=usuario.nome, agora_utc=tempo.agora_utc(), hoje=hoje, curva=curva,
     ), slides=slides, modelo=modelo)
     auditoria.registrar(db, "projeto.apresentacao", "projeto", projeto.id, usuario=usuario, projeto_id=projeto.id,
-                        detalhes={"slides": len(slides) if slides is not None else len(apresentacao.PADRAO),
-                                  "modelo": modelo_id})
+                        detalhes={"slides": len(slides), "modelo": modelo_id})
     salvar(db)
     return Response(
         content=conteudo, media_type=MIME_PPTX,
@@ -575,6 +613,25 @@ def montar_apresentacao(
     return _apresentacao(db, projeto_id, usuario, pedidos, payload.modelo_id)
 
 
+@router.put("/{projeto_id}/abas-visualizador", response_model=AbasVisualizador)
+def definir_abas_visualizador(
+    projeto_id: IdPath,
+    payload: AbasVisualizador,
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(get_usuario_atual),
+) -> AbasVisualizador:
+    """O que os VISUALIZADORES deste projeto podem ver, além do cronograma. Só quem edita o projeto decide."""
+    projeto = obter_projeto_editavel(db, projeto_id, usuario)
+    antes = sorted(SECOES_PADRAO_VISUALIZADOR if projeto.abas_visualizador is None else projeto.abas_visualizador)
+    novas = [s_ for s_ in SECOES_DO_PROJETO if s_ in set(payload.secoes)]
+    if novas != [s_ for s_ in SECOES_DO_PROJETO if s_ in set(antes)] or projeto.abas_visualizador is None:
+        projeto.abas_visualizador = novas
+        auditoria.registrar(db, "projeto.abas_visualizador", "projeto", projeto.id, usuario=usuario, projeto_id=projeto.id,
+                            detalhes={"abas_visualizador": [antes, novas]})
+        salvar(db)
+    return AbasVisualizador(secoes=novas)
+
+
 @router.get("/{projeto_id}/historico", response_model=Pagina[AuditoriaRead])
 def historico_projeto(
     projeto_id: IdPath,
@@ -583,7 +640,7 @@ def historico_projeto(
     usuario: Usuario = Depends(get_usuario_atual),
 ) -> Dict[str, Any]:
     """Quem alterou o quê neste projeto, do mais recente para o mais antigo."""
-    obter_projeto_visivel(db, projeto_id, usuario)
+    obter_projeto_com_secao(db, projeto_id, usuario, "historico")
     query = (
         select(Auditoria)
         .options(selectinload(Auditoria.usuario))
@@ -647,7 +704,7 @@ def listar_membros(
     usuario: Usuario = Depends(get_usuario_atual),
 ) -> List[MembroRead]:
     """O dono vem primeiro; depois os demais por nome."""
-    return _membros(obter_projeto_visivel(db, projeto_id, usuario, carregar_membros=True))
+    return _membros(obter_projeto_com_secao(db, projeto_id, usuario, "membros", carregar_membros=True))
 
 
 @router.post(

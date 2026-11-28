@@ -13,7 +13,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
-from typing import Any, List, Optional, Sequence
+from typing import Any, FrozenSet, List, Optional, Sequence
 from xml.sax.saxutils import escape
 from zoneinfo import ZoneInfo
 
@@ -108,6 +108,8 @@ class DadosRelatorio:
     total_com_datas: int
     marcos: List[MarcoLinhaTempo] = field(default_factory=list)
     orcamento: Optional[ResumoOrcamento] = None
+    # Partes que quem gerou pode ver (visualizador: só as liberadas pelo editor). Padrão: todas.
+    secoes: FrozenSet[str] = frozenset({"pilares", "orcamento", "linha_do_tempo", "historico", "comentarios"})
 
 
 def tarefas_da_linha_do_tempo(db: Any, projeto: Projeto) -> dict:
@@ -246,7 +248,7 @@ def _resumo(d: DadosRelatorio) -> List[Any]:
         ("Fase atual", ind.fase_atual or "—"),
         ("Início previsto", _data(ind.data_inicio_prevista or projeto.data_inicio)),
         ("Término previsto", _data(ind.data_fim_prevista)),
-        ("Orçamento aprovado", _moeda(projeto.orcamento_aprovado)),
+        ("Orçamento aprovado", _moeda(projeto.orcamento_aprovado) if "orcamento" in d.secoes else "—"),
     ]
     linhas = [
         [_p(campos[i][0], ESTILOS["fraco"]), _p(campos[i][1], ESTILOS["normal"]),
@@ -673,7 +675,8 @@ def gerar_pdf(d: DadosRelatorio) -> bytes:
         canvas.drawRightString(A4[0] - MARGEM, MARGEM / 2, f"Página {doc.page}")
         canvas.restoreState()
 
-    conteudo = (_cabecalho(d) + _resumo(d) + _pilares(d) + _orcamento(d) + _linha_do_tempo(d)
-                + _historico(d) + _comentarios(d))
+    partes = [(None, _resumo), ("pilares", _pilares), ("orcamento", _orcamento), ("linha_do_tempo", _linha_do_tempo),
+              ("historico", _historico), ("comentarios", _comentarios)]
+    conteudo = _cabecalho(d) + [item for secao, parte in partes if secao is None or secao in d.secoes for item in parte(d)]
     documento.build(conteudo, onFirstPage=_rodape, onLaterPages=_rodape)
     return buffer.getvalue()

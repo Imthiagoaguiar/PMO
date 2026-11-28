@@ -38,6 +38,8 @@ def c(client, criar_usuario, login):
     p = client.post("/projetos/manual", json={"nome_projeto": "ERP", "data_inicio": "2026-01-05"}, headers=h["gerente"]).json()
     client.post(f"/projetos/{p['id']}/membros", json={"usuario_id": editora.id, "papel": "editor"}, headers=h["gerente"])
     client.post(f"/projetos/{p['id']}/membros", json={"usuario_id": leitor.id}, headers=h["gerente"])
+    # O leitor aqui é só quem lê: o editor libera todas as partes para os visualizadores (o padrão é restrito).
+    client.put(f"/projetos/{p['id']}/abas-visualizador", json={"secoes": ["pilares", "orcamento", "linha_do_tempo", "curva_s", "gargalos", "comentarios", "arquivos", "membros", "historico"]}, headers=h["gerente"])
     fases = {f["titulo"]: f["id"] for f in p["fases"]}
     pilares = {x["nome"]: x["id"] for x in p["pilares"]}
 

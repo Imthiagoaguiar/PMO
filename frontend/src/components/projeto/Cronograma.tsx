@@ -137,7 +137,7 @@ export function Cronograma({ projeto, indicadores, membros, podeEditar }: Props)
           aoCriar={() => setEditando({ fase })}
           aoEditar={(t) => setEditando({ fase, tarefa: t })}
           aoExcluir={setExcluindo}
-          aoComentar={setComentando}
+          aoComentar={projeto.permissoes?.comentar === false ? undefined : setComentando}
         />
       ))}
 
@@ -240,7 +240,7 @@ interface PropsFase {
   aoCriar: () => void
   aoEditar: (t: Tarefa) => void
   aoExcluir: (t: Tarefa) => void
-  aoComentar: (t: Tarefa) => void
+  aoComentar?: (t: Tarefa) => void
 }
 
 function CartaoFase({ projetoId, fase, indice, filtroPilar, indicadores, podeEditar, nomes, nomesPilares, dependencias, aoCriar, aoEditar, aoExcluir, aoComentar }: PropsFase) {
@@ -317,14 +317,16 @@ function CartaoFase({ projetoId, fase, indice, filtroPilar, indicadores, podeEdi
                   </TableCell>
                   <TableCell className="pr-6">
                     <div className="flex justify-end gap-1">
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button variant="ghost" size="icon-sm" aria-label="Comentários da tarefa" onClick={() => aoComentar(t)}>
-                            <MessageSquare />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>Comentários</TooltipContent>
-                      </Tooltip>
+                      {aoComentar && (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button variant="ghost" size="icon-sm" aria-label="Comentários da tarefa" onClick={() => aoComentar(t)}>
+                              <MessageSquare />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>Comentários</TooltipContent>
+                        </Tooltip>
+                      )}
                       {podeEditar && (
                         <>
                           <Button variant="ghost" size="icon-sm" aria-label="Editar tarefa" onClick={() => aoEditar(t)}>

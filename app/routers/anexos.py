@@ -21,7 +21,7 @@ from app.deps import (
     exigir_projeto_aberto,
     get_usuario_atual,
     obter_projeto_editavel,
-    obter_projeto_visivel,
+    obter_projeto_com_secao,
     salvar,
 )
 from app.models import AnexoTarefa, Fase, Projeto, Tarefa, Usuario
@@ -50,7 +50,7 @@ def listar_anexos(
     usuario: Usuario = Depends(get_usuario_atual),
 ) -> Dict[str, Any]:
     """Histórico de arquivos do projeto (ou de uma tarefa), os mais recentes primeiro."""
-    projeto = obter_projeto_visivel(db, projeto_id, usuario)
+    projeto = obter_projeto_com_secao(db, projeto_id, usuario, "arquivos")
     consulta = select(AnexoTarefa).where(AnexoTarefa.projeto_id == projeto.id)
     if tarefa_id is not None:
         consulta = consulta.where(AnexoTarefa.tarefa_id == tarefa_id)
@@ -110,7 +110,7 @@ def baixar_anexo(
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_usuario_atual),
 ) -> FileResponse:
-    projeto = obter_projeto_visivel(db, projeto_id, usuario)
+    projeto = obter_projeto_com_secao(db, projeto_id, usuario, "arquivos")
     anexo = _anexo(db, projeto, anexo_id)
     arquivo = anexos.caminho(projeto.id, anexo.chave)
     if not arquivo.is_file():

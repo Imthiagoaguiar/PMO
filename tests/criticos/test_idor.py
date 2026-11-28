@@ -63,6 +63,7 @@ CORPOS = {  # corpos válidos: o 404 tem de vir da AUTORIZAÇÃO, não de um 422
     ("POST", "/projetos/{projeto_id}/tarefas/{tarefa_id}/anexos"): {"__arquivo__": ("invasao.txt", b"invasao")},
     ("POST", "/projetos/{projeto_id}/feedback/ia"): {"tipo": "pessoa", "chave": "x"},
     ("POST", "/projetos/{projeto_id}/apresentacao"): {"slides": [{"tipo": "capa"}]},
+    ("PUT", "/projetos/{projeto_id}/abas-visualizador"): {"secoes": ["orcamento"]},
 }
 
 

@@ -449,6 +449,12 @@ def listar_pilares(db: Session, projeto_id: int) -> List[Pilar]:
     ))
 
 
+def sem_financeiro(pilares: List[PilarRead]) -> List[PilarRead]:
+    """Pilares sem orçado/realizado: para quem não pode ver o orçamento do projeto."""
+    return [p.model_copy(update={"valor_orcado": None, "valor_realizado": None, "desvio": None,
+                                 "execucao_financeira": None, "financeiro_do_orcamento": False}) for p in pilares]
+
+
 def calcular_pilares(db: Session, projeto: Projeto, pilares: List[Pilar], hoje: Optional[date] = None) -> List[PilarRead]:
     """Andamento de cada pilar pelas tarefas dele (contas no banco) + farol e financeiro."""
     hoje = hoje or tempo.hoje()
@@ -536,7 +542,7 @@ def celula_data(planilha: Any, valor: Optional[date]) -> Any:
     return celula
 
 
-def exportar_planilha(db: Session, projeto: Projeto) -> bytes:
+def exportar_planilha(db: Session, projeto: Projeto, financeiro: bool = True) -> bytes:
     """
     Gera um .xlsx no mesmo formato aceito pela importação (dá para editar e reimportar). Com orçamento, as abas
     seguintes trazem a parte financeira (resumo CAPEX/OPEX, itens, mês a mês e lançamentos).
@@ -571,7 +577,8 @@ def exportar_planilha(db: Session, projeto: Projeto) -> bytes:
         ])
 
     # A parte financeira vem nas abas seguintes (a importação só lê a 1ª aba, o cronograma).
-    if db.scalar(select(ItemOrcamento.id).where(ItemOrcamento.projeto_id == projeto.id).limit(1)) is not None:
+    # Sem acesso ao orçamento (visualizador sem a aba liberada), a planilha sai só com o cronograma.
+    if financeiro and db.scalar(select(ItemOrcamento.id).where(ItemOrcamento.projeto_id == projeto.id).limit(1)) is not None:
         from app import orcamento  # importa services: aqui dentro evita o ciclo
 
         orcamento.escrever_planilha(livro, db, projeto)

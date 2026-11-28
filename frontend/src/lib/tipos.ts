@@ -88,10 +88,16 @@ export interface ProjetoResumo {
   percentual_conclusao?: number | null
 }
 
+/** Partes do projeto que o editor libera (ou não) para os visualizadores. O cronograma é sempre visível. */
+export type SecaoProjeto =
+  | "pilares" | "orcamento" | "linha_do_tempo" | "curva_s" | "gargalos" | "comentarios" | "arquivos" | "membros" | "historico"
+
 export interface Permissoes {
   editar: boolean
   gerenciar: boolean
   comentar: boolean
+  /** O que ESTE usuário pode ver (quem edita vê tudo; o visualizador, o que foi liberado). */
+  secoes: SecaoProjeto[]
 }
 
 export type FarolPilar = "verde" | "amarelo" | "vermelho"
@@ -125,6 +131,8 @@ export interface Projeto extends ProjetoResumo {
   fases: Fase[]
   pilares: PilarResumo[]
   permissoes: Permissoes | null
+  /** O que os visualizadores deste projeto podem ver (configurado por quem edita). */
+  abas_visualizador: SecaoProjeto[]
 }
 
 export interface FaseIndicadores {

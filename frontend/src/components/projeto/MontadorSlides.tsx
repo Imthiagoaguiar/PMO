@@ -12,7 +12,7 @@ import { api, baixarArquivo } from "@/lib/api"
 import { useUsuario } from "@/lib/auth"
 import * as fmt from "@/lib/formato"
 import { cn } from "@/lib/utils"
-import type { ModeloApresentacao, Projeto, TipoSlide } from "@/lib/tipos"
+import type { ModeloApresentacao, Projeto, SecaoProjeto, TipoSlide } from "@/lib/tipos"
 
 interface ItemSlide {
   id: string
@@ -48,6 +48,11 @@ const PADRAO_PMO = "padrao"
 
 function novoId() {
   return Math.random().toString(36).slice(2, 10)
+}
+
+// Parte do projeto de que cada slide depende (o visualizador só monta com as partes liberadas). Igual à API.
+const SECAO_DO_SLIDE: Partial<Record<TipoSlide, SecaoProjeto>> = {
+  curva_s: "curva_s", linha_do_tempo: "linha_do_tempo", marcos: "linha_do_tempo", pilares: "pilares", orcamento: "orcamento", gargalos: "gargalos",
 }
 
 function inicial(projetoId: number): ItemSlide[] {
@@ -170,7 +175,9 @@ function Modelos({ escolhido, aoEscolher }: { escolhido: string; aoEscolher: (v:
 }
 
 export function MontadorSlides({ projeto, aoFechar }: { projeto: Projeto; aoFechar: () => void }) {
-  const [itens, setItens] = useState<ItemSlide[]>(() => inicial(projeto.id))
+  const secoes = projeto.permissoes?.secoes
+  const permitido = (tipo: TipoSlide) => !secoes || !SECAO_DO_SLIDE[tipo] || secoes.includes(SECAO_DO_SLIDE[tipo]!)
+  const [itens, setItens] = useState<ItemSlide[]>(() => inicial(projeto.id).filter((i) => permitido(i.tipo)))
   const [selecionado, setSelecionado] = useState(itens[0]?.id)
   const [modelo, setModelo] = useState(PADRAO_PMO)
   const [gerando, setGerando] = useState(false)
@@ -201,7 +208,7 @@ export function MontadorSlides({ projeto, aoFechar }: { projeto: Projeto; aoFech
     setSelecionado(item.id)
   }
   function restaurar() {
-    const padrao = PADRAO.map((tipo) => ({ id: novoId(), tipo, incluir: true, titulo: "", texto: "", notas: "" }))
+    const padrao = PADRAO.filter(permitido).map((tipo) => ({ id: novoId(), tipo, incluir: true, titulo: "", texto: "", notas: "" }))
     setItens(padrao)
     setSelecionado(padrao[0].id)
   }

@@ -18,7 +18,7 @@ import type { Membro, PapelProjeto, Projeto, UsuarioResumo } from "@/lib/tipos"
 
 const DESCRICAO_PAPEL: Record<PapelProjeto, string> = {
   editor: "Altera dados e cronograma",
-  visualizador: "Vê, exporta e comenta",
+  visualizador: "Vê o cronograma e as partes liberadas abaixo, e exporta",
 }
 
 function SeletorPapel({ valor, aoMudar, desabilitado }: { valor: PapelProjeto; aoMudar: (p: PapelProjeto) => void; desabilitado?: boolean }) {

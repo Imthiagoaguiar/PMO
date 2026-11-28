@@ -34,6 +34,8 @@ def cenario(client, criar_usuario, login, monkeypatch):
         ],
     }, headers=h["gerente"]).json()
     client.post(f"/projetos/{p['id']}/membros", json={"usuario_id": leitor.id}, headers=h["gerente"])
+    # O leitor aqui é só quem lê: o editor libera todas as partes para os visualizadores (o padrão é restrito).
+    client.put(f"/projetos/{p['id']}/abas-visualizador", json={"secoes": ["pilares", "orcamento", "linha_do_tempo", "curva_s", "gargalos", "comentarios", "arquivos", "membros", "historico"]}, headers=h["gerente"])
     ti = p["pilares"][0]["id"]
     capex = p["pilares"][2]["id"]
     client.patch(f"/projetos/{p['id']}/pilares/{ti}", json={"farol": "amarelo", "status_texto": "Fornecedor atrasou a VPN."},

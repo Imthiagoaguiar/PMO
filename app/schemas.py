@@ -849,6 +849,7 @@ class PermissoesProjeto(BaseModel):
     editar: bool = Field(..., description="Alterar dados do projeto e o cronograma")
     gerenciar: bool = Field(..., description="Gerenciar membros e excluir o projeto")
     comentar: bool = True
+    secoes: List[str] = Field(default_factory=list, description="Partes do projeto que este usuário pode ver (além do cronograma)")
 
 
 class PilarResumo(BaseModel):
@@ -860,10 +861,21 @@ class PilarResumo(BaseModel):
     farol: Optional[FarolPilar]
 
 
+SecaoProjeto = Literal["pilares", "orcamento", "linha_do_tempo", "curva_s", "gargalos", "comentarios", "arquivos",
+                      "membros", "historico"]
+
+
 class ProjetoRead(ProjetoResumo):
     fases: List[FaseRead]
     pilares: List[PilarResumo] = []
     permissoes: Optional[PermissoesProjeto] = None
+    abas_visualizador: List[str] = Field(default_factory=list, description="O que os visualizadores podem ver (além do cronograma)")
+
+
+class AbasVisualizador(BaseModel):
+    """O que os visualizadores do projeto podem ver, além do cronograma (sempre visível)."""
+
+    secoes: List[SecaoProjeto] = Field(..., max_length=20)
 
 
 class ProjetoIAEntrada(BaseModel):

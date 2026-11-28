@@ -30,6 +30,9 @@ def cenario(client, criar_usuario, login):
     url_membros = f"/projetos/{p['id']}/membros"
     client.post(url_membros, json={"usuario_id": u["editor"].id, "papel": "editor"}, headers=h["dono"])
     client.post(url_membros, json={"usuario_id": u["leitor"].id}, headers=h["dono"])  # padrão: visualizador
+    # Aqui o assunto são os papéis: o dono libera todas as partes para os visualizadores (o padrão é restrito,
+    # testado em tests/test_abas_visualizador.py).
+    client.put(f"/projetos/{p['id']}/abas-visualizador", json={"secoes": ["pilares", "orcamento", "linha_do_tempo", "curva_s", "gargalos", "comentarios", "arquivos", "membros", "historico"]}, headers=h["dono"])
     tarefa = client.post(
         f"/projetos/{p['id']}/fases/{p['fases'][0]['id']}/tarefas", json={"descricao": "Kickoff"}, headers=h["dono"]
     ).json()
@@ -41,11 +44,12 @@ def cenario(client, criar_usuario, login):
 
 def test_permissoes_informadas_ao_front(client, cenario):
     p, _, _, h = cenario
+    todas = ["pilares", "orcamento", "linha_do_tempo", "curva_s", "gargalos", "comentarios", "arquivos", "membros", "historico"]
     esperado = {
-        "dono": {"editar": True, "gerenciar": True, "comentar": True},
-        "admin": {"editar": True, "gerenciar": True, "comentar": True},  # admin sem ser membro
-        "editor": {"editar": True, "gerenciar": False, "comentar": True},
-        "leitor": {"editar": False, "gerenciar": False, "comentar": True},
+        "dono": {"editar": True, "gerenciar": True, "comentar": True, "secoes": todas},
+        "admin": {"editar": True, "gerenciar": True, "comentar": True, "secoes": todas},  # admin sem ser membro
+        "editor": {"editar": True, "gerenciar": False, "comentar": True, "secoes": todas},
+        "leitor": {"editar": False, "gerenciar": False, "comentar": True, "secoes": todas},  # tudo liberado no cenário
     }
     for quem, permissoes in esperado.items():
         assert client.get(f"/projetos/{p['id']}", headers=h[quem]).json()["permissoes"] == permissoes, quem
