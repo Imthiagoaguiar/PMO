@@ -1,90 +1,149 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
-import { PanelLeft, Search } from "lucide-react"
-import { useState } from "react"
+import { ArrowLeftRight, Search } from "lucide-react"
+import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { Link } from "react-router"
 
-import { BarraProgresso, StatusBadge } from "@/components/comum"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
 import { api } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import type { Pagina, ProjetoResumo } from "@/lib/tipos"
 
+const MAXIMO = 7 // bolhas no leque; com mais projetos, aparece a busca no topo
+const PASSO = 50 // distância vertical entre as bolhas (px)
+
+function iniciais(nome: string) {
+  const partes = nome.trim().split(/\s+/).filter((p) => p.length > 2 || /^[A-Z0-9]/.test(p))
+  return ((partes[0]?.[0] ?? "") + (partes[1]?.[0] ?? "")).toUpperCase() || "?"
+}
+
 /**
- * Painel lateral para trocar de projeto sem voltar à lista: busca, status e andamento de cada um.
- * Abre o outro projeto na MESMA aba (ex.: Orçamento), pelo ?aba= da URL.
+ * Speed dial para trocar de projeto: os projetos saem do botão em leque (uma curva para a direita), cada um com
+ * as iniciais, o nome e o andamento. Abre o outro projeto na MESMA aba (?aba= da URL). Fecha com Esc ou clique fora;
+ * setas para cima/baixo andam entre os projetos.
  */
 export function TrocarProjeto({ atual, aba }: { atual: number; aba: string }) {
   const [aberto, setAberto] = useState(false)
   const [busca, setBusca] = useState("")
-  const parametros = new URLSearchParams({ limite: "100" })
+  const raiz = useRef<HTMLDivElement>(null)
+  const botao = useRef<HTMLButtonElement>(null)
+  const parametros = new URLSearchParams({ limite: String(MAXIMO) })
   if (busca.trim()) parametros.set("busca", busca.trim())
   const lista = useQuery({
-    queryKey: ["projetos", "painel", parametros.toString()],
+    queryKey: ["projetos", "speed-dial", parametros.toString()],
     queryFn: () => api<Pagina<ProjetoResumo>>(`/projetos?${parametros}`),
     enabled: aberto,
     placeholderData: keepPreviousData,
   })
 
+  function fechar(devolverFoco = false) {
+    setAberto(false)
+    setBusca("")
+    if (devolverFoco) botao.current?.focus()
+  }
+
+  useEffect(() => {
+    if (!aberto) return
+    const foraDoMenu = (e: MouseEvent) => {
+      if (raiz.current?.contains(e.target as Node)) return
+      setAberto(false)
+      setBusca("")
+    }
+    document.addEventListener("mousedown", foraDoMenu)
+    return () => document.removeEventListener("mousedown", foraDoMenu)
+  }, [aberto])
+
+  // Com a lista carregada, o foco vai para o 1º item (a busca, se houver, ou o 1º projeto).
+  const carregou = !!lista.data
+  useEffect(() => {
+    if (aberto && carregou) raiz.current?.querySelector<HTMLElement>("[data-item]")?.focus()
+  }, [aberto, carregou])
+
+  function teclas(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key === "Escape") {
+      e.preventDefault()
+      fechar(true)
+      return
+    }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
+    const itens = Array.from(raiz.current?.querySelectorAll<HTMLElement>("[data-item]") ?? [])
+    const i = itens.indexOf(document.activeElement as HTMLElement)
+    const proximo = itens[(i + (e.key === "ArrowDown" ? 1 : -1) + itens.length) % itens.length]
+    if (proximo) {
+      e.preventDefault()
+      proximo.focus()
+    }
+  }
+
+  const projetos = lista.data?.itens ?? []
+  const comBusca = busca !== "" || (lista.data?.total ?? 0) > MAXIMO
+  // Posição de cada bolha: desce em passos iguais e abre para a direita numa curva (o "leque").
+  const posicao = (i: number) => ({ x: Math.round(i * i * 3.5), y: i * PASSO })
+
   return (
-    <Dialog open={aberto} onOpenChange={setAberto}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          <PanelLeft /> Trocar de projeto
-        </Button>
-      </DialogTrigger>
-      <DialogContent
-        className="top-0 left-0 flex h-svh max-w-sm translate-x-0 translate-y-0 flex-col gap-3 rounded-none border-y-0 border-l-0 p-4 data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:max-w-sm"
-      >
-        <DialogHeader>
-          <DialogTitle>Projetos</DialogTitle>
-          <DialogDescription>Escolha outro projeto: ele abre na mesma aba em que você está.</DialogDescription>
-        </DialogHeader>
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input aria-label="Buscar projeto" placeholder="Buscar pelo nome" className="pl-8" value={busca} onChange={(e) => setBusca(e.target.value)} autoFocus />
-        </div>
-        <nav aria-label="Lista de projetos" className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
-          {lista.isPending ? (
-            <p className="py-4 text-sm text-muted-foreground">Carregando...</p>
-          ) : lista.isError ? (
-            <p className="py-4 text-sm text-destructive">Não foi possível carregar os projetos.</p>
-          ) : lista.data.itens.length === 0 ? (
-            <p className="py-4 text-sm text-muted-foreground">Nenhum projeto {busca.trim() ? "com esse nome" : ""}.</p>
-          ) : (
-            <ul className="grid gap-1">
-              {lista.data.itens.map((p) => {
-                const ehAtual = p.id === atual
-                return (
-                  <li key={p.id}>
-                    <Link
-                      to={`/projetos/${p.id}?aba=${encodeURIComponent(aba)}`}
-                      aria-current={ehAtual ? "page" : undefined}
-                      onClick={() => setAberto(false)}
-                      className={cn(
-                        "grid gap-1.5 rounded-md border px-3 py-2 text-sm transition-colors hover:bg-accent",
-                        ehAtual ? "border-foreground/20 bg-accent shadow-[inset_3px_0_0_var(--marca)]" : "border-transparent",
-                      )}
-                    >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="truncate font-medium">{p.nome_projeto}</span>
-                        <StatusBadge status={p.status} />
-                      </span>
-                      <BarraProgresso valor={p.percentual_conclusao ?? 0} />
-                    </Link>
-                  </li>
-                )
-              })}
-            </ul>
+    <div ref={raiz} className="relative" onKeyDown={teclas}>
+      <Button ref={botao} variant="outline" size="sm" aria-haspopup="menu" aria-expanded={aberto}
+        onClick={() => (aberto ? fechar() : setAberto(true))}
+        className={cn(aberto && "border-foreground bg-foreground text-background hover:bg-foreground/90 hover:text-background")}>
+        <ArrowLeftRight className={cn("transition-transform duration-300", aberto && "rotate-180")} /> Trocar de projeto
+      </Button>
+
+      {aberto && (
+        <div role="menu" aria-label="Trocar de projeto" className="absolute top-full left-2 z-40 mt-3">
+          {comBusca && (
+            <div className="absolute top-0 left-0 flex w-72 animate-in items-center gap-2 rounded-full border bg-card px-3 py-2 shadow-lg fade-in zoom-in-90 slide-in-from-top-3">
+              <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <input data-item aria-label="Buscar projeto" placeholder="Buscar projeto pelo nome" value={busca}
+                onChange={(e) => setBusca(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+            </div>
           )}
-          {lista.data && lista.data.total > lista.data.itens.length && (
-            <p className="px-1 pt-2 text-xs text-muted-foreground">
-              Mostrando {lista.data.itens.length} de {lista.data.total}. Use a busca para achar os outros.
+          {lista.isPending && <p className="absolute top-0 left-0 w-56 rounded-full border bg-card px-4 py-2 text-sm shadow-lg">Carregando...</p>}
+          {lista.isError && <p className="absolute top-0 left-0 w-64 rounded-full border bg-card px-4 py-2 text-sm text-destructive shadow-lg">Não foi possível carregar.</p>}
+          {lista.data && projetos.length === 0 && (
+            <p className="absolute left-0 w-56 rounded-full border bg-card px-4 py-2 text-sm text-muted-foreground shadow-lg" style={{ top: comBusca ? PASSO : 0 }}>
+              Nenhum projeto com esse nome.
             </p>
           )}
-        </nav>
-      </DialogContent>
-    </Dialog>
+          {projetos.map((p, indice) => {
+            const i = indice + (comBusca ? 1 : 0)
+            const { x, y } = posicao(i)
+            const ehAtual = p.id === atual
+            const pct = Math.round(p.percentual_conclusao ?? 0)
+            return (
+              <Link
+                key={p.id}
+                data-item
+                role="menuitem"
+                to={`/projetos/${p.id}?aba=${encodeURIComponent(aba)}`}
+                aria-current={ehAtual ? "page" : undefined}
+                aria-label={`${p.nome_projeto}, ${pct}% concluído${ehAtual ? " (projeto atual)" : ""}`}
+                onClick={() => fechar()}
+                className={cn(
+                  "absolute top-0 left-0 flex w-72 animate-in items-center gap-2.5 rounded-full border bg-card py-1.5 pr-4 pl-1.5 text-sm shadow-lg outline-none fade-in zoom-in-75 slide-in-from-top-8",
+                  "transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-foreground",
+                  ehAtual && "border-foreground/30 bg-accent",
+                )}
+                style={{ transform: `translate(${x}px, ${y}px)`, animationDelay: `${i * 40}ms`, animationDuration: "260ms", animationFillMode: "backwards" }}
+              >
+                <span className={cn(
+                  "grid size-8 shrink-0 place-items-center rounded-full text-[11px] font-bold",
+                  ehAtual ? "bg-marca text-marca-foreground" : "bg-foreground text-background",
+                )} aria-hidden>
+                  {iniciais(p.nome_projeto)}
+                </span>
+                <span className="grid min-w-0 flex-1 gap-1">
+                  <span className="truncate font-medium leading-none">{p.nome_projeto}</span>
+                  <span className="flex items-center gap-2" aria-hidden>
+                    <span className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
+                      <span className="block h-full rounded-full bg-foreground" style={{ width: `${pct}%` }} />
+                    </span>
+                    <span className="w-8 text-right text-[11px] tabular-nums text-muted-foreground">{pct}%</span>
+                  </span>
+                </span>
+              </Link>
+            )
+          })}
+        </div>
+      )}
+    </div>
   )
 }

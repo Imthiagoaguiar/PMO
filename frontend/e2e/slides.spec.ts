@@ -22,12 +22,17 @@ test("curva S, feedback e montador de slides com modelo da empresa", async ({ pa
   // O gerente (dono) vê a curva S e o feedback e monta a apresentação no modelo da empresa.
   await entrar(page, GERENTE)
   await abrirProjeto(page)
+  await page.getByRole("tab", { name: "Linha do tempo", exact: true }).click()
   await page.getByRole("tab", { name: "Curva S", exact: true }).click()
-  await expect(page.getByRole("tabpanel")).toBeVisible()
+  await expect(page).toHaveURL(/aba=linha&ver=curva-s/)
   if (FOTOS) await page.screenshot({ path: `${FOTOS}/curva-s.png`, fullPage: true })
+  await page.getByRole("tab", { name: "Comentários e feedback", exact: true }).click()
   await page.getByRole("tab", { name: "Feedback", exact: true }).click()
   await expect(page.getByText("Visível só para o dono do projeto e administradores.")).toBeVisible()
   if (FOTOS) await page.screenshot({ path: `${FOTOS}/feedback.png`, fullPage: true })
+  // Link antigo (de antes da junção das abas) ainda abre o lugar certo.
+  await page.goto(page.url().replace(/\?.*$/, "?aba=historico"))
+  await expect(page.getByRole("tab", { name: "Histórico", exact: true })).toHaveAttribute("aria-selected", "true")
 
   await page.getByRole("button", { name: "PowerPoint" }).click()
   const dialogo = page.getByRole("dialog")

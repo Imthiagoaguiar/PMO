@@ -7,7 +7,11 @@ import { abrirProjeto, EDITORA, entrar, GERENTE, LEITORA } from "./apoio"
  * qualquer erro de JavaScript, erro no console ou resposta 5xx da API (4xx inesperados vão listados).
  */
 const ADMIN = "admin@e2e.com"
-const ABAS = ["Cronograma", "Pilares", "Orçamento", "Linha do tempo", "Curva S", "Gargalos", "Comentários", "Arquivos", "Membros", "Histórico"]
+// [aba, parte dentro dela]: as abas combinadas (Linha do tempo + Curva S, Membros + Histórico) abrem as duas partes.
+const ABAS: [string | RegExp, string?][] = [
+  ["Cronograma"], ["Pilares"], ["Orçamento"], ["Linha do tempo"], ["Linha do tempo", "Curva S"], ["Gargalos"],
+  [/^Comentários/], ["Arquivos"], ["Membros e histórico"], ["Membros e histórico", "Histórico"],
+]
 
 function vigiar(page: Page) {
   const problemas: string[] = []
@@ -35,14 +39,17 @@ async function abrirEFechar(page: Page, botao: RegExp | string) {
 
 async function percorrerProjeto(page: Page, podeEditar: boolean, dono: boolean) {
   await abrirProjeto(page)
-  for (const aba of ABAS) {
-    await page.getByRole("tab", { name: aba, exact: true }).click()
-    await expect(page.getByRole("tabpanel")).toBeVisible()
+  for (const [aba, parte] of ABAS) {
+    await page.getByRole("tab", { name: aba, exact: typeof aba === "string" }).click()
+    if (parte) await page.getByRole("tab", { name: parte, exact: true }).click()
+    await expect(page.getByRole("tabpanel").first()).toBeVisible()
     await page.waitForLoadState("networkidle")
   }
-  // Feedback de pessoas: só o dono do projeto e administradores veem a aba.
+  // Feedback de pessoas: só o dono do projeto e administradores veem (dentro de "Comentários e feedback").
+  await page.getByRole("tab", { name: /^Comentários/ }).first().click()
   const feedback = page.getByRole("tab", { name: "Feedback", exact: true })
   if (dono) {
+    await expect(page.getByRole("tab", { name: "Comentários e feedback", exact: true })).toBeVisible()
     await feedback.click()
     await expect(page.getByText("Visível só para o dono do projeto e administradores.")).toBeVisible()
   } else {

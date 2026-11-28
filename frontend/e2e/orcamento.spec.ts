@@ -86,18 +86,20 @@ test("orçamento mês a mês, gasto que estoura com justificativa, projetado, aj
   await expect(page.getByLabel("Semanas")).toContainText("14/12")
   if (FOTOS) await page.screenshot({ path: `${FOTOS}/linha-semanas.png`, fullPage: true })
 
-  // Trocar de projeto pelo painel lateral: abre o outro projeto na mesma aba.
+  // Trocar de projeto pelo speed dial: os projetos saem do botão em leque; abre o outro na mesma aba.
   await page.getByRole("tab", { name: "Orçamento", exact: true }).click()
   await page.getByRole("button", { name: "Trocar de projeto" }).click()
-  const painel = page.getByRole("dialog")
-  await expect(painel.getByRole("link", { name: /Expansão da Filial/ })).toHaveAttribute("aria-current", "page")
+  const menu = page.getByRole("menu", { name: "Trocar de projeto" })
+  await expect(menu.getByRole("menuitem", { name: /Expansão da Filial/ })).toHaveAttribute("aria-current", "page")
   if (FOTOS) {
-    await page.waitForTimeout(500) // fim da animação do painel
+    await page.waitForTimeout(500) // fim da animação do leque
     await page.screenshot({ path: `${FOTOS}/trocar-projeto.png` })
   }
-  await painel.getByLabel("Buscar projeto").fill("implanta")
-  await expect(painel.getByRole("link", { name: /Expansão da Filial/ })).toHaveCount(0)
-  await painel.getByRole("link", { name: /Implantação ERP/ }).click()
+  await page.keyboard.press("Escape")
+  await expect(menu).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Trocar de projeto" })).toBeFocused()
+  await page.getByRole("button", { name: "Trocar de projeto" }).click()
+  await page.getByRole("menuitem", { name: /Implantação ERP/ }).click()
   await expect(page.getByRole("heading", { name: "Implantação ERP" })).toBeVisible()
   await expect(page).toHaveURL(/aba=orcamento/)
   await expect(page.getByRole("tab", { name: "Orçamento", exact: true })).toHaveAttribute("aria-selected", "true")

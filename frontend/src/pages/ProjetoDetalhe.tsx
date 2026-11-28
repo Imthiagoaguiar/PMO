@@ -17,6 +17,7 @@ import { Membros } from "@/components/projeto/Membros"
 import { MontadorSlides } from "@/components/projeto/MontadorSlides"
 import { Orcamento } from "@/components/projeto/Orcamento"
 import { Pilares } from "@/components/projeto/Pilares"
+import { SubAbas } from "@/components/projeto/SubAbas"
 import { TrocarProjeto } from "@/components/projeto/TrocarProjeto"
 import {
   AlertDialog,
@@ -126,6 +127,13 @@ function Indicador({ titulo, valor, detalhe, destaque }: { titulo: string; valor
   )
 }
 
+/** Abas que viraram partes de outras (links e favoritos antigos continuam abrindo o lugar certo). */
+const ABAS_ANTIGAS: Record<string, [string, string]> = {
+  "curva-s": ["linha", "curva-s"],
+  feedback: ["comentarios", "feedback"],
+  historico: ["membros", "historico"],
+}
+
 export function ProjetoDetalhe() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
@@ -205,16 +213,25 @@ export function ProjetoDetalhe() {
   const encerrado = ENCERRADOS.includes(p.status)
   const podeEditarCronograma = permissoes.editar && !encerrado
   const ind = indicadores.data
-  // A aba fica na URL (?aba=orcamento): trocar de projeto pelo painel mantém a mesma aba.
-  const abas = ["cronograma", "pilares", "orcamento", "linha", "curva-s", "gargalos", ...(permissoes.gerenciar ? ["feedback"] : []),
-    "comentarios", "arquivos", "membros", "historico"]
-  const pedida = parametrosUrl.get("aba") ?? "cronograma"
+  // A aba (e a parte, nas abas combinadas) fica na URL: ?aba=linha&ver=curva-s. Trocar de projeto mantém a aba.
+  const abas = ["cronograma", "pilares", "orcamento", "linha", "gargalos", "comentarios", "arquivos", "membros"]
+  const pedidaBruta = parametrosUrl.get("aba") ?? "cronograma"
+  const [pedida, parteAntiga] = ABAS_ANTIGAS[pedidaBruta] ?? [pedidaBruta, null]  // links de antes da junção
   const aba = abas.includes(pedida) ? pedida : "cronograma"
-  const mudarAba = (nova: string) => setParametrosUrl((atual) => {
+  const parte = parametrosUrl.get("ver") ?? parteAntiga
+  const mudarUrl = (mudar: (url: URLSearchParams) => void) => setParametrosUrl((atual) => {
     const proximo = new URLSearchParams(atual)
-    proximo.set("aba", nova)
+    mudar(proximo)
     return proximo
   }, { replace: true })
+  const mudarAba = (nova: string) => mudarUrl((url) => {
+    url.set("aba", nova)
+    url.delete("ver")
+  })
+  const mudarParte = (nova: string) => mudarUrl((url) => {
+    url.set("aba", aba)
+    url.set("ver", nova)
+  })
 
   return (
     <>
@@ -331,13 +348,10 @@ export function ProjetoDetalhe() {
           <TabsTrigger value="pilares">Pilares</TabsTrigger>
           <TabsTrigger value="orcamento">Orçamento</TabsTrigger>
           <TabsTrigger value="linha">Linha do tempo</TabsTrigger>
-          <TabsTrigger value="curva-s">Curva S</TabsTrigger>
           <TabsTrigger value="gargalos">Gargalos</TabsTrigger>
-          {permissoes.gerenciar && <TabsTrigger value="feedback">Feedback</TabsTrigger>}
-          <TabsTrigger value="comentarios">Comentários</TabsTrigger>
+          <TabsTrigger value="comentarios">{permissoes.gerenciar ? "Comentários e feedback" : "Comentários"}</TabsTrigger>
           <TabsTrigger value="arquivos">Arquivos</TabsTrigger>
-          <TabsTrigger value="membros">Membros</TabsTrigger>
-          <TabsTrigger value="historico">Histórico</TabsTrigger>
+          <TabsTrigger value="membros">Membros e histórico</TabsTrigger>
         </TabsList>
         <TabsContent value="cronograma">
           <Cronograma projeto={p} indicadores={ind} membros={membros.data ?? []} podeEditar={podeEditarCronograma} />
@@ -349,30 +363,28 @@ export function ProjetoDetalhe() {
           <Orcamento projeto={p} podeEditar={podeEditarCronograma} />
         </TabsContent>
         <TabsContent value="linha">
-          <LinhaDoTempo projeto={p} podeEditar={podeEditarCronograma} />
+          <SubAbas rotulo="Linha do tempo" valor={parte} aoMudar={mudarParte} partes={[
+            { valor: "gantt", rotulo: "Gantt e marcos", conteudo: <LinhaDoTempo projeto={p} podeEditar={podeEditarCronograma} /> },
+            { valor: "curva-s", rotulo: "Curva S", conteudo: <CurvaS projetoId={p.id} /> },
+          ]} />
         </TabsContent>
-        <TabsContent value="curva-s">
-          <CurvaS projetoId={p.id} />
-        </TabsContent>
-        {permissoes.gerenciar && (
-          <TabsContent value="feedback">
-            <Feedback projetoId={p.id} />
-          </TabsContent>
-        )}
         <TabsContent value="gargalos">
           <Gargalos projetoId={p.id} />
+        </TabsContent>
+        <TabsContent value="comentarios">
+          <SubAbas rotulo="Comentários e feedback" valor={parte} aoMudar={mudarParte} partes={[
+            { valor: "comentarios", rotulo: "Comentários", conteudo: <Comentarios projeto={p} />, className: "max-w-3xl" },
+            ...(permissoes.gerenciar ? [{ valor: "feedback", rotulo: "Feedback", conteudo: <Feedback projetoId={p.id} /> }] : []),
+          ]} />
         </TabsContent>
         <TabsContent value="arquivos">
           <HistoricoDeArquivos projetoId={p.id} podeEditar={podeEditarCronograma} />
         </TabsContent>
-        <TabsContent value="comentarios" className="max-w-3xl">
-          <Comentarios projeto={p} />
-        </TabsContent>
-        <TabsContent value="membros" className="max-w-3xl">
-          <Membros projeto={p} />
-        </TabsContent>
-        <TabsContent value="historico" className="max-w-3xl">
-          <Historico projetoId={p.id} />
+        <TabsContent value="membros">
+          <SubAbas rotulo="Membros e histórico" valor={parte} aoMudar={mudarParte} partes={[
+            { valor: "membros", rotulo: "Membros", conteudo: <Membros projeto={p} />, className: "max-w-3xl" },
+            { valor: "historico", rotulo: "Histórico", conteudo: <Historico projetoId={p.id} />, className: "max-w-3xl" },
+          ]} />
         </TabsContent>
       </Tabs>
 
