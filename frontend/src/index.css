@@ -48,6 +48,13 @@
   --marco-azul: #2563eb;
   --marco-roxo: #7c3aed;
   --marco-cinza: #64748b;
+
+  /* Central de suporte: situação dos computadores (sempre com o nome escrito ao lado; a cor é só reforço). */
+  --situacao-ok: #16a34a;
+  --situacao-alerta: #d97706;
+  --situacao-erro: #dc2626;
+  --situacao-desligado: #94a3b8;
+  --situacao-pessoas: #2563eb;
 }
 
 .dark {
@@ -87,6 +94,11 @@
   --color-fase-5: var(--fase-5);
   --color-serie-realizado: var(--serie-realizado);
   --color-serie-planejado: var(--serie-planejado);
+  --color-situacao-ok: var(--situacao-ok);
+  --color-situacao-alerta: var(--situacao-alerta);
+  --color-situacao-erro: var(--situacao-erro);
+  --color-situacao-desligado: var(--situacao-desligado);
+  --color-situacao-pessoas: var(--situacao-pessoas);
 }
 
 @layer base {

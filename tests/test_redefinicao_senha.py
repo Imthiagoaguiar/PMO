@@ -239,7 +239,7 @@ def test_link_usa_o_endereco_do_front(client, criar_usuario, emails, monkeypatch
 
 
 def test_producao_exige_link_https():
-    base = dict(ambiente="prod", cookie_secure=True, chave_2fa="x" * 44, secret_key="s" * 64)
+    base = dict(ambiente="prod", cookie_secure=True, chave_2fa="x" * 44, chave_mestra="m" * 44, secret_key="s" * 64)
     with pytest.raises(ValueError, match="https://"):
         Settings(**base, cors_origens=["http://pmo.exemplo.com"])
     assert Settings(**base, cors_origens=["http://interno"], frontend_url="https://pmo.exemplo.com").url_do_front \

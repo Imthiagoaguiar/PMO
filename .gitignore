@@ -22,3 +22,4 @@ anexos/
 deploy/.env.producao
 e2e/.resultados/
 e2e/.relatorio/
+dados/

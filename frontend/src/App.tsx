@@ -20,6 +20,8 @@ const Projetos = lazy(() => import("@/pages/Projetos").then((m) => ({ default: m
 const Usuarios = lazy(() => import("@/pages/Usuarios").then((m) => ({ default: m.Usuarios })))
 const Acessos = lazy(() => import("@/pages/Acessos").then((m) => ({ default: m.Acessos })))
 const Empresas = lazy(() => import("@/pages/Empresas").then((m) => ({ default: m.Empresas })))
+const Suporte = lazy(() => import("@/pages/Suporte").then((m) => ({ default: m.Suporte })))
+const Central = lazy(() => import("@/pages/Central").then((m) => ({ default: m.Central })))
 const Cadastro = lazy(() => import("@/pages/Cadastro").then((m) => ({ default: m.Cadastro })))
 
 function Pagina({ children }: { children: ReactNode }) {
@@ -69,6 +71,12 @@ export const rotas = [
   { path: "/redefinir-senha", element: <RedefinirSenha />, errorElement: <ErroDeTela /> },
   // Conta nova com o CNPJ da empresa: fica pendente até o TI/RH aprovar.
   { path: "/cadastro", element: <Pagina><Cadastro /></Pagina>, errorElement: <ErroDeTela /> },
+  // Central de suporte do operador: tela cheia, fora do layout dos clientes.
+  {
+    path: "/central",
+    element: <ComSessao><SomentePapel papeis={["admin"]}><Pagina><Central /></Pagina></SomentePapel></ComSessao>,
+    errorElement: <ErroDeTela />,
+  },
   {
     element: (
       <ComSessao>
@@ -89,6 +97,7 @@ export const rotas = [
           { path: "/empresas", element: <SomentePapel papeis={["admin"]}><Pagina><Empresas /></Pagina></SomentePapel> },
           { path: "/usuarios", element: <SomentePapel papeis={["admin"]}><Pagina><Usuarios /></Pagina></SomentePapel> },
           { path: "/auditoria", element: <SomentePapel papeis={["admin"]}><Pagina><Auditoria /></Pagina></SomentePapel> },
+          { path: "/suporte", element: <Pagina><Suporte /></Pagina> },
           { path: "/vigia", element: <SomenteVigia><Pagina><Vigia /></Pagina></SomenteVigia> },
           { path: "*", element: <Inicio /> },
         ],

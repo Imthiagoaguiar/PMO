@@ -31,6 +31,10 @@ ROTAS_PUBLICAS = {
     ("POST", "/auth/esqueci-senha"),  # quem esqueceu a senha não tem token; resposta igual para todo e-mail
     ("POST", "/auth/redefinir-senha"),  # usa o link de 30 min do e-mail, não o access token
     ("POST", "/auth/cadastro"),       # pedido de conta (CNPJ + e-mail da empresa): fica pendente até o TI/RH aprovar
+    # Agente de monitoramento: não usa login de pessoa. O registro usa o código de instalação da empresa e o status,
+    # o token do próprio agente (testados em tests/test_central_suporte.py).
+    ("POST", "/agentes/registrar"),
+    ("POST", "/agentes/status"),
 }
 MENSAGEM_401 = {"detail": "Não autenticado."}
 

@@ -4,11 +4,12 @@ from datetime import datetime
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.config import settings
 from app.database import get_db
-from app.deps import Paginacao, exigir_papel, paginar
+from app.deps import Paginacao, exigir_papel, paginar, projetos_com_acesso_de_suporte
 from app.models import Auditoria, PapelUsuario, Usuario
 from app.schemas import AuditoriaRead, Pagina
 
@@ -37,4 +38,8 @@ def listar_auditoria(
         query = query.where(Auditoria.criado_em >= desde)
     if ate:
         query = query.where(Auditoria.criado_em <= ate)
+    if not settings.operador_ve_conteudo:
+        # Operador sem acesso ao conteúdo: só os registros da plataforma (login, contas...) e os dos projetos em que
+        # o cliente autorizou o acesso de suporte (os registros de projeto trazem textos do projeto).
+        query = query.where(or_(Auditoria.projeto_id.is_(None), Auditoria.projeto_id.in_(projetos_com_acesso_de_suporte())))
     return paginar(db, query.order_by(Auditoria.criado_em.desc(), Auditoria.id.desc()), pagina)

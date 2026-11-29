@@ -86,7 +86,8 @@ def test_enviar_listar_baixar_e_excluir(client, c):
         "Contrato São Paulo.pdf", 5009, "application/pdf", "editora")
     with SessionLocal() as db:
         chave = db.get(AnexoTarefa, a["id"]).chave
-    assert Path(settings.anexos_dir, str(c["id"]), chave).read_bytes().startswith(b"%PDF")  # nome aleatório no disco
+    no_disco = Path(settings.anexos_dir, str(c["id"]), chave).read_bytes()  # nome aleatório no disco
+    assert no_disco.startswith(b"OMPYC1") and b"%PDF" not in no_disco  # cifrado com a chave da empresa
 
     lista = client.get(f"/projetos/{c['id']}/anexos?tarefa_id={t['id']}", headers=c["h"]["leitor"]).json()
     assert [x["id"] for x in lista["itens"]] == [a["id"]]

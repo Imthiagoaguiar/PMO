@@ -340,6 +340,75 @@ Sem a variável, a integração fica desligada. Detalhes em `.env.example`.
 - Requisições limitadas a 1 MB (upload de planilha: 5 MB), inclusive envios em partes.
 - Verifique CVEs nas dependências: `python -m pip_audit` e `cd frontend && npm audit`.
 
+### Cifra dos dados dos clientes
+
+Cada empresa tem a sua chave, AES-256-GCM, derivada da `CHAVE_MESTRA` (`app/cifra.py`). Quem pega só o banco, um backup ou a pasta de anexos não lê nada sem essa chave.
+
+**O que fica cifrado**
+- **No banco:** nome do projeto, fases, tarefas e responsáveis, pilares e status, marcos, itens e lançamentos do orçamento (descrição, documento e justificativa), comentários, nomes dos anexos, detalhes da auditoria, planilhas na fila e chamados.
+- **No disco:** os anexos e os modelos de slides.
+- **Backups:** o `.dump` inteiro.
+
+**O que continua em claro**
+- Datas e valores numéricos, para as somas e os gráficos.
+- Nomes e e-mails das pessoas, para o login e a busca.
+
+**Como funciona**
+- A cifra acontece sozinha ao gravar pelo ORM (`app/cifra_orm.py`).
+- Ao ler, cada texto diz qual empresa o cifrou, então decifrar não depende de contexto.
+- Uma gravação fora do ORM, como um UPDATE em massa, usa a chave da plataforma: texto puro nunca chega ao banco.
+- Nomes que precisam ser únicos (pilar e fase) usam índice cego (HMAC). A busca por nome de projeto é feita na API, só entre os projetos que a pessoa vê.
+
+**Primeira vez**
+1. Rode `python -m app.cli gerar-chave-mestra` e coloque o resultado em `CHAVE_MESTRA` no `.env`.
+2. Rode `alembic upgrade head` para cifrar o que já está no banco.
+3. Rode `python -m app.cli cifrar-arquivos` para cifrar os anexos e modelos antigos.
+
+> **Sem a `CHAVE_MESTRA` os dados não voltam.** Guarde uma cópia num cofre de senhas, longe do servidor e dos backups, e nunca a troque. Em desenvolvimento, se ela estiver vazia, é derivada da `SECRET_KEY`. Em produção é obrigatória.
+
+Restaurar um backup:
+
+```bash
+python -m app.backup --decifrar backups/pmo-....dump /tmp/pmo.dump
+pg_restore ...   # o mesmo comando de antes
+```
+
+O arquivo sem cifra é apagado depois.
+
+### Central de suporte (operador)
+
+`/central` é a tela do operador da plataforma, fora do app dos clientes, e se atualiza sozinha a cada 10 s. Ela mostra:
+- **Indicadores:** pessoas online, tempo médio logado (7 dias), IPs públicos (24 h), computadores ligados e com problema, chamados e problemas.
+- **Mapa ao vivo:** OpenStreetMap, com a cidade aproximada pelo IP.
+- **Abas:** chamados, computadores, IPs públicos e problemas.
+
+**Chamados**
+- O cliente abre pelo app, em **Suporte**. Um chamado que chegou pelo SAC, e-mail ou telefone, o operador registra na central.
+- Quem vê o chamado: quem abriu, o TI/RH da empresa e quem edita o projeto do chamado.
+
+**Acesso de suporte**
+- O operador só vê um projeto quando quem edita o projeto autoriza, por 4, 24 ou 72 h. O operador pode pedir.
+- O acesso é **só leitura**. Cada dia em que o suporte abre o projeto fica no histórico do projeto.
+- Termina quando o cliente corta, quando vence ou quando o chamado é resolvido.
+
+**`OPERADOR_VE_CONTEUDO`**
+- `true` (o padrão enquanto o dono da plataforma testa): o admin ainda vê tudo.
+- `false` (o certo no lançamento): só com autorização. Nesse modo, a auditoria global também esconde os registros de projeto.
+
+**Agente de monitoramento** (`agente/ompy_agente.py`, instruções em `agente/README.md`)
+- O TI/RH gera o código de instalação em **Acessos → Computadores** e instala o agente em cada máquina.
+- A cada minuto o agente manda CPU, memória, disco, se alcança o OMPY, a demora e os erros. Nunca manda conteúdo.
+- Cada problema novo vira uma ocorrência no mapa.
+
+**Erros também viram ocorrência**
+- Erro 500 no servidor: registra a rota e o tipo do erro, nunca os dados da requisição.
+- Erro de tela no app: o próprio app avisa a central.
+
+**Mapa**
+- Usa a base offline DB-IP Lite (`scripts/baixar-geoip.sh`, cerca de 130 MB; atualize 1x por mês). Nenhum IP sai do servidor.
+- Rede interna (localhost, 192.168...) não aparece no mapa.
+- Em produção, a CSP libera as imagens de `tile.openstreetmap.org`.
+
 ## Backup do banco
 
 ```bash

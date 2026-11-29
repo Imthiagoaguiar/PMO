@@ -13,7 +13,7 @@ from datetime import date
 from typing import Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -62,7 +62,7 @@ def calcular(db: Session, projeto: Projeto, hoje: date) -> Gargalos:
     fuso = ZoneInfo(settings.fuso_horario)
     linhas = db.execute(
         select(Tarefa.id, Tarefa.descricao, Tarefa.data_fim, Tarefa.percentual_conclusao, Tarefa.concluida_em,
-               Fase.titulo, Pilar.nome, func.coalesce(Usuario.nome, Tarefa.responsavel))
+               Fase.titulo, Pilar.nome, Usuario.nome, Tarefa.responsavel)  # responsável cifrado: o coalesce é feito no Python
         .join(Fase, Fase.id == Tarefa.fase_id)
         .outerjoin(Pilar, Pilar.id == Tarefa.pilar_id)
         .outerjoin(Usuario, Usuario.id == Tarefa.responsavel_id)
@@ -73,7 +73,8 @@ def calcular(db: Session, projeto: Projeto, hoje: date) -> Gargalos:
     total = _Conta()
     sem_data = 0
     piores: List[Tuple[int, TarefaGargalo]] = []
-    for tid, descricao, prazo, pct, concluida_em, fase, pilar, responsavel in linhas:
+    for tid, descricao, prazo, pct, concluida_em, fase, pilar, nome_usuario, responsavel_livre in linhas:
+        responsavel = nome_usuario or responsavel_livre
         situacao: Optional[str]
         if pct >= 100:
             if concluida_em is None:

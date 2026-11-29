@@ -15,8 +15,12 @@ Backup do banco (PostgreSQL) com pg_dump, conferência e retenção.
   não protege contra o disco morrer.
 - O vigia avisa se o último backup tiver mais de BACKUP_MAX_HORAS (ou se não houver nenhum).
 
+- O arquivo .dump fica CIFRADO (AES-256-GCM, com a CHAVE_MESTRA; app/cifra.py): quem pega o backup sem a
+  chave não lê nem os nomes e e-mails. Os textos dos projetos já estavam cifrados por empresa dentro do banco.
+
 Restaurar de verdade (substitui os dados! faça com a API parada):
-    pg_restore --clean --if-exists --no-owner -d "<banco>" backups/pmo-AAAAMMDD-HHMMSS.dump
+    python -m app.backup --decifrar backups/pmo-AAAAMMDD-HHMMSS.dump /tmp/pmo.dump
+    pg_restore --clean --if-exists --no-owner -d "<banco>" /tmp/pmo.dump && rm /tmp/pmo.dump
 """
 
 import argparse
@@ -36,7 +40,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL, make_url
 
 from app import registro
-from app import anexos
+from app import anexos, cifra
 from app.config import settings
 
 logger = logging.getLogger("pmo.backup")
@@ -109,10 +113,16 @@ def fazer_backup(pasta: Optional[Path] = None) -> Path:
         conteudo = _rodar([binario("pg_restore"), "--list", str(parcial)], ambiente).stdout
         if "TABLE DATA public projetos" not in conteudo or "alembic_version" not in conteudo:
             raise FalhaBackup("o arquivo gerado não tem as tabelas esperadas (projetos, alembic_version)")
-        parcial.rename(final)
+        cifrado = final.with_suffix(".cifrando")
+        with open(parcial, "rb") as origem, open(cifrado, "xb") as destino:
+            cifra.cifrar_fluxo(origem, destino, cifra.KID_PLATAFORMA)
+        os.chmod(cifrado, 0o600)
+        cifrado.rename(final)
     except Exception:
-        parcial.unlink(missing_ok=True)
+        final.with_suffix(".cifrando").unlink(missing_ok=True)
         raise
+    finally:
+        parcial.unlink(missing_ok=True)  # o dump em claro nunca fica no disco
 
     resumo = hashlib.sha256(final.read_bytes()).hexdigest()
     removidos = aplicar_retencao(pasta, settings.backup_retencao)
@@ -142,6 +152,14 @@ def aplicar_retencao(pasta: Path, manter: int) -> List[str]:
     return [a.name for a in antigos]
 
 
+def decifrar(arquivo: Path, destino: Path) -> None:
+    """O .dump original (para o pg_restore). Backup antigo, de antes da cifra, sai igual."""
+    with open(arquivo, "rb") as origem, open(destino, "xb") as saida:
+        os.chmod(destino, 0o600)
+        for pedaco in cifra.decifrar_fluxo(origem):
+            saida.write(pedaco)
+
+
 def testar_restauracao(arquivo: Path) -> Dict[str, int]:
     """
     Restaura o backup num banco TEMPORÁRIO, confere as tabelas principais e apaga o banco.
@@ -155,9 +173,11 @@ def testar_restauracao(arquivo: Path) -> Dict[str, int]:
         _rodar([binario("createdb"), *argumentos, temporario], ambiente)
     except FalhaBackup as exc:
         raise FalhaBackup(f"não foi possível criar o banco temporário (configure BACKUP_ADMIN_URL): {exc}")
+    claro = arquivo.with_suffix(".restaurando")
     try:
+        decifrar(arquivo, claro)
         _rodar([binario("pg_restore"), *argumentos, "-d", temporario, "--no-owner", "--no-privileges",
-                "--exit-on-error", str(arquivo)], ambiente)
+                "--exit-on-error", str(claro)], ambiente)
         motor = create_engine(make_url(url_admin).set(database=temporario))
         try:
             with motor.connect() as c:
@@ -173,6 +193,7 @@ def testar_restauracao(arquivo: Path) -> Dict[str, int]:
                     extra={"tipo": "backup_restaurado", "arquivo": arquivo.name, "contagens": contagens})
         return contagens
     finally:
+        claro.unlink(missing_ok=True)
         subprocess.run([binario("dropdb"), *argumentos, "--if-exists", temporario], env=ambiente,
                        capture_output=True, check=False)
 
@@ -195,7 +216,13 @@ def main(argv: Optional[list] = None) -> int:
     argumentos.add_argument("--testar-restauracao", action="store_true", help="restaura num banco temporário e confere")
     argumentos.add_argument("--listar", action="store_true", help="lista os backups existentes")
     argumentos.add_argument("--agendado", action="store_true", help="fica rodando: 1 backup por dia em BACKUP_HORA")
+    argumentos.add_argument("--decifrar", nargs=2, metavar=("BACKUP", "DESTINO"),
+                            help="grava o .dump original (para restaurar com pg_restore)")
     args = argumentos.parse_args(argv)
+    if args.decifrar:
+        decifrar(Path(args.decifrar[0]), Path(args.decifrar[1]))
+        print(f"Decifrado em {args.decifrar[1]}. Apague depois de restaurar.")
+        return 0
     registro.configurar(settings.log_arquivo_backup)
     if not settings.backup_dir:
         print("BACKUP_DIR não configurado.")

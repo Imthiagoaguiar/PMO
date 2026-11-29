@@ -13,8 +13,9 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
-from app import anexos, apresentacao, auditoria, curva_s, feedback, fila, gargalos, modelos_pptx, idempotencia, orcamento, relatorio, services, tempo
+from app import anexos, apresentacao, cifra, auditoria, curva_s, feedback, fila, gargalos, modelos_pptx, idempotencia, orcamento, relatorio, services, tempo
 from app.config import settings
+from app.texto import normalizar
 from app.routers.importacoes import ler_importacao
 from app.database import get_db
 from app.integracoes import ia, notificacoes
@@ -22,7 +23,6 @@ from app.deps import (
     IdPath,
     STATUS_ENCERRADOS,
     conferir_versao,
-    escapar_like,
     Paginacao,
     exigir_papel,
     exigir_projeto_aberto,
@@ -360,7 +360,11 @@ def listar_projetos(
     if status_projeto:
         query = query.where(Projeto.status == status_projeto)
     if busca and busca.strip():
-        query = query.where(Projeto.nome_projeto.ilike(f"%{escapar_like(busca.strip())}%", escape="\\"))
+        # O nome é cifrado no banco: a busca é feita aqui (sem acento e sem caixa), só entre os projetos visíveis.
+        termo = normalizar(busca)
+        casa = (lambda nome: termo in normalizar(nome)) if termo else (lambda nome: busca.strip().casefold() in nome.casefold())
+        nomes = db.execute(query.with_only_columns(Projeto.id, Projeto.nome_projeto)).all()
+        query = query.where(Projeto.id.in_([pid for pid, nome in nomes if casa(nome)]))
     resultado = paginar(db, query.order_by(Projeto.id.desc()), pagina)
     ids = [p.id for p in resultado["itens"]]
     andamento = services.andamento_por_projeto(db, ids)
@@ -556,7 +560,7 @@ def _apresentacao(db: Session, projeto_id: int, usuario: Usuario, slides: Option
         arquivo = modelos_pptx.caminho(registro_modelo.chave) if registro_modelo else None
         if arquivo is None or not arquivo.is_file():
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Modelo de apresentação não encontrado.")
-        modelo = arquivo.read_bytes()
+        modelo = cifra.ler_arquivo(arquivo)
     hoje = tempo.hoje()
     indicadores = services.calcular_indicadores(db, projeto, hoje)
     pct = {f.fase_id: f.percentual_conclusao for f in indicadores.fases}

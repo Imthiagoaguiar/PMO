@@ -36,6 +36,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Empresa, PapelUsuario, Usuario  # noqa: E402
+from app import presenca  # noqa: E402
 from app.rate_limit import resetar_todos  # noqa: E402
 from app.security import gerar_hash_senha  # noqa: E402
 
@@ -48,6 +49,7 @@ def banco_limpo():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     resetar_todos()
+    presenca.limpar()
     # SaaS: todo usuário de teste é da "Empresa de teste" (id 1), sem áreas: cada um só vê os projetos em que é
     # membro (como antes das empresas). Os testes de empresas/áreas criam as suas (tests/test_empresas_areas.py).
     with SessionLocal() as db:

@@ -4,17 +4,20 @@ import logging
 from typing import Annotated, Any, Callable, Dict, Optional
 
 import jwt
-from fastapi import Depends, HTTPException, Path, Query, status
+from fastapi import Depends, HTTPException, Path, Query, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm.exc import StaleDataError
 from sqlalchemy.orm import Session, selectinload
 
-from app import services
+from app import presenca, services
+from app.config import settings
 from app.database import get_db
 from app.integracoes import clerk
 from app.models import (
+    AcessoSuporte,
+    Auditoria,
     Fase,
     PapelProjeto,
     PapelUsuario,
@@ -25,7 +28,8 @@ from app.models import (
     Usuario,
     UsuarioArea,
 )
-from app.security import ID_MAXIMO, decodificar_access_token
+from app.rate_limit import ip_de
+from app.security import ID_MAXIMO, agora_utc, decodificar_access_token
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +94,7 @@ def salvar(db: Session, conflito: Optional[str] = None) -> None:
 
 
 def get_usuario_sessao(
-    token: Optional[str] = Depends(oauth2_scheme), db: Session = Depends(get_db)
+    request: Request, token: Optional[str] = Depends(oauth2_scheme), db: Session = Depends(get_db)
 ) -> Usuario:
     """Usuário do token, SEM exigir a troca de senha pendente (só para /auth/me e /auth/alterar-senha)."""
     nao_autenticado = HTTPException(
@@ -127,6 +131,9 @@ def get_usuario_sessao(
     # e o papel vem sempre do banco (nunca confiamos no que está dentro do token).
     if usuario is None or not usuario.ativo or usuario.aguardando_aprovacao:
         raise nao_autenticado
+    # Para a central de suporte: quem estava na requisição se der erro no servidor, e quem está online agora.
+    request.state.usuario_id, request.state.empresa_id = usuario.id, usuario.empresa_id
+    presenca.registrar(db, usuario, ip_de(request))
     return usuario
 
 
@@ -166,16 +173,48 @@ def filtrar_projetos_visiveis(query: Select, usuario: Usuario) -> Select:
     Isolamento do SaaS. Ninguém vê projeto de OUTRA empresa. Dentro da empresa, a pessoa vê os projetos das
     áreas em que está (sem ser membro, como visualizadora) e os projetos para os quais foi convidada.
     TI/RH (papel "acessos") cuida das contas e das áreas, mas só vê projeto se for convidado.
-    Admin = operador da plataforma: por enquanto ainda vê tudo (o plano A tira esse acesso na fase 2).
+    Admin = operador da plataforma: com OPERADOR_VE_CONTEUDO (o padrão, enquanto ele testa) vê tudo; sem, só os
+    projetos em que o cliente autorizou o acesso de suporte (só leitura, com prazo).
     """
     if usuario.papel == PapelUsuario.ADMIN:
-        return query
+        if settings.operador_ve_conteudo:
+            return query
+        return query.where(Projeto.id.in_(projetos_com_acesso_de_suporte()))
     convidado = Projeto.membros.any(ProjetoMembro.usuario_id == usuario.id)
     da_empresa = Projeto.empresa_id == usuario.empresa_id
     if usuario.papel == PapelUsuario.ACESSOS or usuario.empresa_id is None:
         return query.where(da_empresa, convidado)
     minhas_areas = select(UsuarioArea.area_id).where(UsuarioArea.usuario_id == usuario.id)
     return query.where(da_empresa, or_(convidado, Projeto.area_id.in_(minhas_areas)))
+
+
+def projetos_com_acesso_de_suporte() -> Select:
+    agora = agora_utc()
+    return select(AcessoSuporte.projeto_id).where(
+        AcessoSuporte.autorizado_em.is_not(None), AcessoSuporte.encerrado_em.is_(None), AcessoSuporte.expira_em > agora)
+
+
+def operador_com_conteudo(usuario: Usuario) -> bool:
+    """Admin que ainda vê (e edita) todos os projetos (OPERADOR_VE_CONTEUDO)."""
+    return usuario.papel == PapelUsuario.ADMIN and settings.operador_ve_conteudo
+
+
+def suporte_so_leitura(usuario: Usuario) -> bool:
+    """Admin sem acesso ao conteúdo: entra só no projeto autorizado pelo cliente, e só para ver."""
+    return usuario.papel == PapelUsuario.ADMIN and not settings.operador_ve_conteudo
+
+
+def _registrar_visita_do_suporte(db: Session, projeto: Projeto, usuario: Usuario) -> None:
+    """Cada dia em que o suporte abre o projeto fica no histórico do projeto (o cliente vê)."""
+    from app import auditoria
+
+    hoje = agora_utc().replace(hour=0, minute=0, second=0, microsecond=0)
+    ja = db.scalar(select(func.count()).select_from(Auditoria).where(
+        Auditoria.acao == "suporte.abriu_projeto", Auditoria.projeto_id == projeto.id, Auditoria.criado_em >= hoje))
+    if not ja:
+        auditoria.registrar(db, "suporte.abriu_projeto", "projeto", projeto.id, usuario=usuario, projeto_id=projeto.id,
+                            detalhes={"motivo": "acesso de suporte autorizado pelo cliente"})
+        db.commit()
 
 
 def obter_projeto_visivel(
@@ -199,6 +238,8 @@ def obter_projeto_visivel(
     if projeto is None:
         # 404 (e não 403) para não revelar que o projeto existe.
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Projeto não encontrado.")
+    if suporte_so_leitura(usuario):
+        _registrar_visita_do_suporte(db, projeto, usuario)
     return projeto
 
 
@@ -210,7 +251,7 @@ SECOES_PADRAO_VISUALIZADOR = frozenset({"pilares", "linha_do_tempo"})
 
 def secoes_visiveis(projeto: Projeto, usuario: Usuario) -> frozenset:
     """O que este usuário vê no projeto: quem edita vê tudo; o visualizador, só o que o editor liberou."""
-    if pode_editar(projeto, usuario):
+    if pode_editar(projeto, usuario) or suporte_so_leitura(usuario):  # o suporte autorizado vê tudo, sem editar
         return frozenset(SECOES_DO_PROJETO)
     if projeto.abas_visualizador is None:
         return SECOES_PADRAO_VISUALIZADOR
@@ -244,8 +285,8 @@ def mesma_empresa(usuario: Usuario, outro: Optional[Usuario]) -> bool:
 
 
 def pode_gerenciar(projeto: Projeto, usuario: Usuario) -> bool:
-    """Dono do projeto ou admin."""
-    return usuario.papel == PapelUsuario.ADMIN or projeto.dono_id == usuario.id
+    """Dono do projeto ou admin (o admin só enquanto OPERADOR_VE_CONTEUDO)."""
+    return operador_com_conteudo(usuario) or projeto.dono_id == usuario.id
 
 
 def pode_editar(projeto: Projeto, usuario: Usuario) -> bool:

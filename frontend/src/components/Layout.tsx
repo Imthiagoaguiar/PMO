@@ -1,5 +1,5 @@
 import { useIsFetching, useIsMutating, useMutation } from "@tanstack/react-query"
-import { Bell, BellOff, Building2, ChevronDown, FolderKanban, KeyRound, ListChecks, Loader2, LogOut, Radar, ScrollText, ShieldCheck, UserCheck, Users } from "lucide-react"
+import { Bell, BellOff, Building2, ChevronDown, FolderKanban, Headset, KeyRound, LifeBuoy, ListChecks, Loader2, LogOut, Radar, ScrollText, ShieldCheck, UserCheck, Users } from "lucide-react"
 import { toast } from "sonner"
 import { useState } from "react"
 import { NavLink, Outlet, useNavigate } from "react-router"
@@ -80,6 +80,8 @@ export function Layout() {
                 <ItemMenu para="/minhas-tarefas" icone={ListChecks}>Minhas tarefas</ItemMenu>
               </>
             )}
+            <ItemMenu para="/suporte" icone={LifeBuoy}>Suporte</ItemMenu>
+            {admin && <ItemMenu para="/central" icone={Headset}>Central</ItemMenu>}
             {admin && <ItemMenu para="/empresas" icone={Building2}>Empresas</ItemMenu>}
             {admin && <ItemMenu para="/usuarios" icone={Users}>Usuários</ItemMenu>}
             {admin && <ItemMenu para="/auditoria" icone={ScrollText}>Auditoria</ItemMenu>}

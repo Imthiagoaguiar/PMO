@@ -31,7 +31,7 @@ from sqlalchemy import select
 from app import auditoria, dois_fatores, idempotencia, services
 from app.database import engine
 from app.main import app
-from app.models import Auditoria, Fase, Importacao, Pilar, Projeto, ProjetoMembro, RefreshToken, Tarefa, Usuario
+from app.models import Auditoria, Fase, Importacao, Pilar, Projeto, ProjetoMembro, RefreshToken, Tarefa, Usuario, chave_do_pilar
 from app.routers import auth as rotas_auth
 from app.routers import pilares as pilares_rotas
 from tests.conftest import SENHA
@@ -313,4 +313,4 @@ def test_criar_o_mesmo_pilar_cinco_vezes_com_grafias_diferentes(gerente, projeto
         for n in grafias
     ])
     assert _status(respostas) == [201] + [409] * (N - 1), [r.text for r in respostas]
-    assert contar(db, Pilar, Pilar.projeto_id == projeto["id"], Pilar.nome_chave == "juridico") == 1
+    assert contar(db, Pilar, Pilar.projeto_id == projeto["id"], Pilar.nome_chave == chave_do_pilar("Jurídico")) == 1

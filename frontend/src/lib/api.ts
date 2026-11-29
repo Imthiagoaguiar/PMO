@@ -25,6 +25,11 @@ let accessToken: string | null = null
 let renovacaoEmAndamento: Promise<Renovacao> | null = null
 let aoExpirarSessao: (() => void) | null = null
 
+/** Há sessão aberta nesta aba (para enviar algo sem disparar a renovação/o logout). */
+export function temSessao(): boolean {
+  return accessToken !== null
+}
+
 export function definirAoExpirarSessao(callback: () => void) {
   aoExpirarSessao = callback
 }

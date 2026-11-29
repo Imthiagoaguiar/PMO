@@ -1,6 +1,7 @@
 import logging
 
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
@@ -11,7 +12,7 @@ from app.auditoria import ip_requisicao
 from app.config import settings
 from app.database import engine
 from app.limites import KB, MB, LimiteCorpo, LimiteSimultaneas, RecusaNul
-from app.routers import acessos, anexos, auditoria, auth, empresas, modelos, comentarios, dependencias, fases, importacoes, marcos, orcamento, pilares, projetos, tarefas, usuarios, vigia
+from app.routers import acessos, agentes, anexos, central, suporte, auditoria, auth, empresas, modelos, comentarios, dependencias, fases, importacoes, marcos, orcamento, pilares, projetos, tarefas, usuarios, vigia
 
 EM_PRODUCAO = settings.ambiente == "prod"
 
@@ -64,6 +65,30 @@ async def sistema_ocupado(request: Request, exc: PoolEsgotado) -> JSONResponse:
         content={"detail": "O sistema está com muitos acessos agora. Tente de novo em alguns segundos."},
         headers={"Retry-After": "5"},
     )
+
+
+def _registrar_erro_do_servidor(request: Request, exc: Exception) -> None:
+    """500: vira ocorrência na central de suporte (rota, tipo do erro e de onde veio; nunca dados da requisição)."""
+    from app import suporte as regras
+    from app.database import SessionLocal
+
+    rota = getattr(request.scope.get("route"), "path", None) or request.url.path
+    try:
+        with SessionLocal() as db:
+            regras.registrar_ocorrencia(
+                db, origem="servidor", tipo="erro_no_servidor", mensagem=f"{request.method} {rota}: {type(exc).__name__}",
+                empresa_id=getattr(request.state, "empresa_id", None), usuario_id=getattr(request.state, "usuario_id", None),
+                rota=rota, ip=request.client.host if request.client else None)
+            db.commit()
+    except Exception:  # a central nunca derruba a resposta de erro
+        logger.warning("Não foi possível registrar o erro na central de suporte", exc_info=True)
+
+
+@app.exception_handler(Exception)
+async def erro_inesperado(request: Request, exc: Exception) -> JSONResponse:
+    # O Starlette registra o erro no log normalmente (o handler só monta a resposta).
+    await run_in_threadpool(_registrar_erro_do_servidor, request, exc)
+    return JSONResponse(status_code=500, content={"detail": "Erro inesperado no servidor. O suporte já foi avisado."})
 
 
 @app.middleware("http")
@@ -134,8 +159,12 @@ app.include_router(orcamento.router)
 app.include_router(anexos.router)
 app.include_router(modelos.router)
 app.include_router(auditoria.router)
+app.include_router(agentes.ti_router)
 app.include_router(acessos.router)
 app.include_router(acessos.areas_router)
 app.include_router(empresas.router)
 app.include_router(vigia.router)
+app.include_router(suporte.router)
+app.include_router(central.router)
+app.include_router(agentes.router)
 app.include_router(importacoes.router)

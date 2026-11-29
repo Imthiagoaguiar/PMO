@@ -9,7 +9,7 @@ Anexos das tarefas e o histórico de arquivos do projeto.
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -82,7 +82,8 @@ def enviar_anexo(
         anexos.validar_nome(nome)
         if usado >= cota:
             raise anexos.AnexoInvalido(f"O projeto chegou ao limite de {settings.anexos_max_projeto_mb} MB em arquivos.", 413)
-        chave, tamanho, sha256 = anexos.gravar(projeto.id, arquivo.file, min(settings.anexos_max_mb * MB, cota - usado))
+        chave, tamanho, sha256 = anexos.gravar(projeto.id, arquivo.file, min(settings.anexos_max_mb * MB, cota - usado),
+                                               projeto.empresa_id)
     except anexos.AnexoInvalido as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc))
 
@@ -103,13 +104,13 @@ def enviar_anexo(
     return anexo
 
 
-@router.get("/anexos/{anexo_id}/download", response_class=FileResponse)
+@router.get("/anexos/{anexo_id}/download", response_class=StreamingResponse)
 def baixar_anexo(
     projeto_id: IdPath,
     anexo_id: IdPath,
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_usuario_atual),
-) -> FileResponse:
+) -> StreamingResponse:
     projeto = obter_projeto_com_secao(db, projeto_id, usuario, "arquivos")
     anexo = _anexo(db, projeto, anexo_id)
     arquivo = anexos.caminho(projeto.id, anexo.chave)
@@ -118,9 +119,11 @@ def baixar_anexo(
     auditoria.registrar(db, "anexo.baixado", "anexo", anexo.id, usuario=usuario, projeto_id=projeto.id,
                         detalhes={"arquivo": anexo.nome_original})
     salvar(db)
-    return FileResponse(
-        arquivo, media_type=anexo.tipo_mime,
+    # No disco o arquivo está cifrado com a chave da empresa: sai decifrado, em pedaços.
+    return StreamingResponse(
+        anexos.ler(arquivo), media_type=anexo.tipo_mime,
         headers={
+            "Content-Length": str(anexo.tamanho),
             "Content-Disposition": content_disposition(anexo.nome_original),
             "X-Content-Type-Options": "nosniff",
             # Mesmo aberto direto na aba, nada roda na origem do PMO (HTML/SVG anexado viram inofensivos).

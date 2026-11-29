@@ -4,11 +4,15 @@ Comandos administrativos.
     python -m app.cli criar-admin --email admin@empresa.com.br --nome "Administrador"
     python -m app.cli limpar-tokens
     python -m app.cli redefinir-senha --email admin@empresa.com.br [--desligar-2fa]
+    python -m app.cli gerar-chave-mestra
+    python -m app.cli cifrar-arquivos
 
 `criar-admin` pede a senha no terminal (não fica no histórico do shell).
 `redefinir-senha` é a saída para quem esqueceu a senha e não recebe o e-mail de "Esqueci minha senha" (ex.: o único
 admin): pede a nova senha no terminal, desbloqueia a conta e derruba as sessões abertas. `--desligar-2fa` também
 desliga a verificação em duas etapas (celular perdido); um admin terá de ativá-la de novo ao entrar.
+`gerar-chave-mestra` mostra uma CHAVE_MESTRA nova (só no primeiro uso: trocar depois torna os dados ilegíveis).
+`cifrar-arquivos` cifra os anexos e modelos de slides gravados antes da cifra (os novos já nascem cifrados).
 `limpar-tokens` apaga refresh tokens vencidos ou revogados — agende para rodar 1x por dia (cron).
 """
 
@@ -105,6 +109,25 @@ def limpar_tokens() -> None:
     print(f"{resultado.rowcount} refresh token(s) removido(s).")
 
 
+def cifrar_arquivos() -> None:
+    """Anexos e modelos de slides de antes da cifra: cada um com a chave da empresa dele."""
+    from app import anexos, cifra, modelos_pptx
+    from app.models import AnexoTarefa, ModeloApresentacao, Projeto
+
+    cifrados = 0
+    with SessionLocal() as db:
+        empresas = dict(db.execute(select(Projeto.id, Projeto.empresa_id)).all())
+        for projeto_id, chave in db.execute(select(AnexoTarefa.projeto_id, AnexoTarefa.chave)):
+            arquivo = anexos.caminho(projeto_id, chave)
+            if arquivo.is_file() and cifra.cifrar_arquivo_no_lugar(arquivo, empresas.get(projeto_id)):
+                cifrados += 1
+        for empresa_id, chave in db.execute(select(ModeloApresentacao.empresa_id, ModeloApresentacao.chave)):
+            arquivo = modelos_pptx.caminho(chave)
+            if arquivo.is_file() and cifra.cifrar_arquivo_no_lugar(arquivo, empresa_id):
+                cifrados += 1
+    print(f"{cifrados} arquivo(s) cifrado(s).")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python3 -m app.cli")
     sub = parser.add_subparsers(dest="comando", required=True)
@@ -115,6 +138,8 @@ def main() -> None:
     redefinir = sub.add_parser("redefinir-senha", help="Define uma nova senha (pedida no terminal) para um usuário")
     redefinir.add_argument("--email", required=True)
     redefinir.add_argument("--desligar-2fa", action="store_true", help="Também desliga a verificação em duas etapas")
+    sub.add_parser("gerar-chave-mestra", help="Mostra uma CHAVE_MESTRA nova para o .env (só no primeiro uso)")
+    sub.add_parser("cifrar-arquivos", help="Cifra os anexos e modelos gravados antes da cifra")
 
     args = parser.parse_args()
     if args.comando == "criar-admin":
@@ -123,6 +148,12 @@ def main() -> None:
         redefinir_senha(args.email, args.desligar_2fa)
     elif args.comando == "limpar-tokens":
         limpar_tokens()
+    elif args.comando == "gerar-chave-mestra":
+        from app.cifra import gerar_chave_mestra
+
+        print(gerar_chave_mestra())
+    elif args.comando == "cifrar-arquivos":
+        cifrar_arquivos()
 
 
 if __name__ == "__main__":

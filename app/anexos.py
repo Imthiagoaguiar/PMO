@@ -19,8 +19,9 @@ import shutil
 import time
 import unicodedata
 from pathlib import Path
-from typing import BinaryIO, Iterable, List, Set, Tuple
+from typing import BinaryIO, Iterable, Iterator, List, Optional, Set, Tuple
 
+from app import cifra
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -82,29 +83,48 @@ def tipo_mime(nome: str) -> str:
     return mimetypes.guess_type(nome)[0] or "application/octet-stream"
 
 
-def gravar(projeto_id: int, origem: BinaryIO, limite_bytes: int) -> Tuple[str, int, str]:
-    """Grava o conteúdo e devolve (chave, tamanho, sha256). Passou do limite ou vazio: apaga e recusa."""
+class _Leitor:
+    """Lê a origem contando o tamanho e calculando o SHA-256 do conteúdo ORIGINAL (antes da cifra)."""
+
+    def __init__(self, origem: BinaryIO, limite_bytes: int) -> None:
+        self.origem, self.limite, self.total, self.resumo = origem, limite_bytes, 0, hashlib.sha256()
+
+    def read(self, n: int = -1) -> bytes:
+        pedaco = self.origem.read(n)
+        self.total += len(pedaco)
+        if self.total > self.limite:
+            raise AnexoInvalido(f"Arquivo maior que o permitido ({self.limite // (1024 * 1024)} MB).", 413)
+        self.resumo.update(pedaco)
+        return pedaco
+
+
+def gravar(projeto_id: int, origem: BinaryIO, limite_bytes: int, empresa_id: Optional[int]) -> Tuple[str, int, str]:
+    """
+    Grava o conteúdo CIFRADO com a chave da empresa (app/cifra.py) e devolve (chave, tamanho, sha256) do
+    original. Passou do limite ou vazio: apaga e recusa.
+    """
     chave = secrets.token_hex(16)
     destino = caminho(projeto_id, chave)
     destino.parent.mkdir(parents=True, exist_ok=True)
     parcial = destino.with_name(chave + ".parcial")
-    resumo, total = hashlib.sha256(), 0
+    leitor = _Leitor(origem, limite_bytes)
     try:
         with open(parcial, "xb") as saida:
-            while pedaco := origem.read(PEDACO):
-                total += len(pedaco)
-                if total > limite_bytes:
-                    raise AnexoInvalido(f"Arquivo maior que o permitido ({limite_bytes // (1024 * 1024)} MB).", 413)
-                resumo.update(pedaco)
-                saida.write(pedaco)
-        if total == 0:
+            cifra.cifrar_fluxo(leitor, saida, empresa_id)
+        if leitor.total == 0:
             raise AnexoInvalido("O arquivo está vazio.")
         os.chmod(parcial, 0o600)
         parcial.rename(destino)
     except BaseException:
         parcial.unlink(missing_ok=True)
         raise
-    return chave, total, resumo.hexdigest()
+    return chave, leitor.total, leitor.resumo.hexdigest()
+
+
+def ler(arquivo: Path) -> Iterator[bytes]:
+    """O conteúdo original, decifrado em pedaços (para a resposta do download)."""
+    with open(arquivo, "rb") as f:
+        yield from cifra.decifrar_fluxo(f)
 
 
 def apagar(projeto_id: int, chaves: Iterable[str]) -> None:

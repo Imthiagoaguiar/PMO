@@ -580,7 +580,7 @@ def exportar_planilha(db: Session, projeto: Projeto, financeiro: bool = True) ->
     consulta = (
         select(
             Fase.titulo, Tarefa.descricao, Tarefa.data_inicio, Tarefa.data_fim,
-            func.coalesce(Usuario.nome, Tarefa.responsavel), Tarefa.percentual_conclusao, Pilar.nome,
+            Usuario.nome, Tarefa.responsavel, Tarefa.percentual_conclusao, Pilar.nome,  # responsável cifrado: coalesce no Python
         )
         .join(Fase, Tarefa.fase_id == Fase.id)
         .outerjoin(Usuario, Tarefa.responsavel_id == Usuario.id)
@@ -595,7 +595,8 @@ def exportar_planilha(db: Session, projeto: Projeto, financeiro: bool = True) ->
     for letra, largura in zip("ABCDEFG", LARGURAS_EXPORTACAO):
         planilha.column_dimensions[letra].width = largura
     planilha.append(COLUNAS_EXPORTACAO)
-    for fase, descricao, inicio, fim, responsavel, percentual, pilar in db.execute(consulta):
+    for fase, descricao, inicio, fim, nome_usuario, responsavel_livre, percentual, pilar in db.execute(consulta):
+        responsavel = nome_usuario or responsavel_livre
         planilha.append([
             celula_texto_seguro(planilha, fase), celula_texto_seguro(planilha, descricao),
             celula_data(planilha, inicio), celula_data(planilha, fim),

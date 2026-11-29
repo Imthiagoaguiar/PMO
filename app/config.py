@@ -111,6 +111,22 @@ class Settings(BaseSettings):
     # Separada da SECRET_KEY de propósito: trocar a SECRET_KEY não pode apagar o 2FA de todos.
     # Em dev, se vazia, é derivada da SECRET_KEY; em produção é obrigatória.
     chave_2fa: Optional[str] = None
+    # Chave mestra da cifra dos dados dos clientes (app/cifra.py): dela saem as chaves de cada empresa.
+    # 32 bytes em base64. Gere com: python -m app.cli gerar-chave-mestra
+    # SEM ELA OS DADOS NÃO VOLTAM: guarde uma cópia num cofre de senhas, longe do servidor e dos backups.
+    # Em dev, se vazia, é derivada da SECRET_KEY; em produção é obrigatória.
+    chave_mestra: Optional[str] = None
+
+    # ---------- Central de suporte (operador) ----------
+
+    # Base offline de localização por IP (MaxMind DB; padrão: DB-IP Lite, baixada por scripts/baixar-geoip.sh).
+    # Vazia ou sem o arquivo: a central funciona, só sem o mapa. Nenhum IP é enviado para fora.
+    geoip_arquivo: Optional[str] = "dados/geoip/dbip-city-lite.mmdb"
+    # Enquanto o operador ainda testa a plataforma, ele vê todos os projetos (como hoje). Com false, o operador
+    # (admin) só vê um projeto quando o cliente autoriza, e só para ler (acesso de suporte, com prazo).
+    operador_ve_conteudo: bool = True
+    # De quanto em quanto tempo o agente manda o status; sem notícia por 3 intervalos, aparece como desligado.
+    agente_intervalo_segundos: int = Field(60, ge=10, le=3600)
 
     # ---------- Integrações externas (todas opcionais: sem a chave, a integração fica desligada) ----------
 
@@ -170,6 +186,8 @@ class Settings(BaseSettings):
                 raise ValueError("CORS_ORIGENS não pode conter '*' em produção.")
             if not self.chave_2fa:
                 raise ValueError("CHAVE_2FA é obrigatória em produção.")
+            if not self.chave_mestra:
+                raise ValueError("CHAVE_MESTRA é obrigatória em produção (cifra dos dados dos clientes).")
             if not self.url_do_front.startswith("https://"):
                 raise ValueError("Em produção, o link dos e-mails (FRONTEND_URL ou a 1ª de CORS_ORIGENS) deve usar https://.")
         if self.clerk_emissor:

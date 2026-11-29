@@ -86,6 +86,10 @@ def test_backup_real_conferido_e_restauravel(tmp_path, monkeypatch, criar_usuari
         assert stat.S_IMODE(arquivo.stat().st_mode) == 0o600  # só o dono lê
         assert stat.S_IMODE(arquivo.parent.stat().st_mode) == 0o700
         assert not list(arquivo.parent.glob("*.parcial"))
+        assert arquivo.read_bytes().startswith(b"OMPYC1")  # o .dump fica cifrado
+        claro = tmp_path / "claro.dump"
+        backup.decifrar(arquivo, claro)
+        assert claro.read_bytes().startswith(b"PGDMP")  # e volta ao formato do pg_restore
         assert (copia / arquivo.name).exists()
         if os.environ.get("BACKUP_ADMIN_URL_TESTE") or os.environ.get("CI"):
             monkeypatch.setattr(settings, "backup_admin_url", os.environ.get("BACKUP_ADMIN_URL_TESTE"))

@@ -9,10 +9,10 @@ from sqlalchemy import (
     Date,
     DateTime,
     Enum,
+    Float,
     ForeignKey,
     Integer,
     JSON,
-    LargeBinary,
     Numeric,
     String,
     Text,
@@ -23,6 +23,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
+from app import cifra_orm
+from app.cifra import BinarioCifrado, JsonCifrado, TextoCifrado, indice
 from app.database import Base
 from app.texto import normalizar
 
@@ -36,7 +38,7 @@ MAX_ITENS_ORCAMENTO = 200
 
 def chave_da_fase(titulo: str) -> str:
     """Nome comparável: "Execução", "execucao" e " EXECUÇÃO " são a mesma fase."""
-    return "".join(normalizar(titulo).split())[:50]
+    return indice("".join(normalizar(titulo).split())[:50])
 
 
 def _enum(classe: Type[enum.Enum], tamanho: int = 20) -> Enum:
@@ -70,7 +72,7 @@ MAX_PILARES = 20
 
 def chave_do_pilar(nome: str) -> str:
     """Nome comparável: sem acento, sem caixa, sem espaços ("Jurídico " == "juridico")."""
-    return "".join(normalizar(nome).split())[:60]
+    return indice("".join(normalizar(nome).split())[:60])
 
 
 class TipoDependencia(str, enum.Enum):
@@ -140,6 +142,9 @@ class Empresa(Base):
     dominios: Mapped[list] = mapped_column(JSON, nullable=False, default=list)  # ex.: ["empresaa.com.br"]
     ativa: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
     criada_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    # Código que o TI/RH usa para instalar o agente de monitoramento nos computadores (só o hash fica aqui).
+    codigo_agente_hash: Mapped[Optional[str]] = mapped_column(String(64), unique=True)
+    codigo_agente_criado_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
     areas: Mapped[List["Area"]] = relationship(back_populates="empresa", order_by="Area.nome")
 
@@ -296,7 +301,7 @@ class Projeto(Base):
     __tablename__ = "projetos"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    nome_projeto: Mapped[str] = mapped_column(String(200), nullable=False)
+    nome_projeto: Mapped[str] = mapped_column(TextoCifrado, nullable=False)
     orcamento_aprovado: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2))
     data_inicio: Mapped[Optional[date]] = mapped_column(Date)
     status: Mapped[StatusProjeto] = mapped_column(
@@ -382,9 +387,9 @@ class Fase(Base):
     projeto_id: Mapped[int] = mapped_column(
         ForeignKey("projetos.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    titulo: Mapped[str] = mapped_column(String(50), nullable=False)
+    titulo: Mapped[str] = mapped_column(TextoCifrado, nullable=False)
     # Duas fases com o mesmo nome confundiriam a importação e os relatórios: unicidade no banco.
-    titulo_chave: Mapped[str] = mapped_column(String(50), nullable=False)
+    titulo_chave: Mapped[str] = mapped_column(String(64), nullable=False)  # índice cego (app/cifra.py)
     ordem_sequencia: Mapped[int] = mapped_column(Integer, nullable=False)
 
     projeto: Mapped["Projeto"] = relationship(back_populates="fases")
@@ -413,11 +418,11 @@ class Tarefa(Base):
     fase_id: Mapped[int] = mapped_column(
         ForeignKey("fases.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    descricao: Mapped[str] = mapped_column(String(500), nullable=False)
+    descricao: Mapped[str] = mapped_column(TextoCifrado, nullable=False)
     data_inicio: Mapped[Optional[date]] = mapped_column(Date)
     data_fim: Mapped[Optional[date]] = mapped_column(Date)
     # Nome livre (vem da planilha ou é alguém sem conta no sistema).
-    responsavel: Mapped[Optional[str]] = mapped_column(String(150))
+    responsavel: Mapped[Optional[str]] = mapped_column(TextoCifrado)
     # Usuário do sistema responsável (precisa ser membro do projeto).
     responsavel_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("usuarios.id", ondelete="SET NULL"), index=True
@@ -459,13 +464,13 @@ class Pilar(Base):
     projeto_id: Mapped[int] = mapped_column(
         ForeignKey("projetos.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    nome: Mapped[str] = mapped_column(String(60), nullable=False)
+    nome: Mapped[str] = mapped_column(TextoCifrado, nullable=False)
     # "TI", "ti" e " T I " são o mesmo pilar. A unicidade fica no BANCO (sobre esta chave), então
     # vale até para duas pessoas criando "TI" e "ti" no mesmo instante.
-    nome_chave: Mapped[str] = mapped_column(String(60), nullable=False)
+    nome_chave: Mapped[str] = mapped_column(String(64), nullable=False)  # índice cego (app/cifra.py)
     ordem: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     farol: Mapped[Optional[FarolPilar]] = mapped_column(_enum(FarolPilar))
-    status_texto: Mapped[Optional[str]] = mapped_column(Text)
+    status_texto: Mapped[Optional[str]] = mapped_column(TextoCifrado)
     status_atualizado_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     status_atualizado_por_id: Mapped[Optional[int]] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"))
     valor_orcado: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2))
@@ -535,8 +540,8 @@ class MarcoLinhaTempo(Base):
     projeto_id: Mapped[int] = mapped_column(
         ForeignKey("projetos.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    titulo: Mapped[str] = mapped_column(String(80), nullable=False)
-    descricao: Mapped[Optional[str]] = mapped_column(String(500))
+    titulo: Mapped[str] = mapped_column(TextoCifrado, nullable=False)
+    descricao: Mapped[Optional[str]] = mapped_column(TextoCifrado)
     data: Mapped[date] = mapped_column(Date, nullable=False)
     data_fim: Mapped[Optional[date]] = mapped_column(Date)  # só na faixa
     forma: Mapped[FormaMarco] = mapped_column(_enum(FormaMarco), default=FormaMarco.BANDEIRA, nullable=False)
@@ -564,7 +569,7 @@ class ItemOrcamento(Base):
     projeto_id: Mapped[int] = mapped_column(
         ForeignKey("projetos.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    descricao: Mapped[str] = mapped_column(String(150), nullable=False)
+    descricao: Mapped[str] = mapped_column(TextoCifrado, nullable=False)
     categoria: Mapped[CategoriaOrcamento] = mapped_column(
         _enum(CategoriaOrcamento), default=CategoriaOrcamento.OPEX, nullable=False
     )
@@ -626,11 +631,11 @@ class LancamentoOrcamento(Base):
         ForeignKey("itens_orcamento.id", ondelete="CASCADE"), nullable=False, index=True
     )
     data: Mapped[date] = mapped_column(Date, nullable=False, index=True)
-    descricao: Mapped[str] = mapped_column(String(200), nullable=False)
-    documento: Mapped[Optional[str]] = mapped_column(String(60))  # NF, pedido de compra...
+    descricao: Mapped[str] = mapped_column(TextoCifrado, nullable=False)
+    documento: Mapped[Optional[str]] = mapped_column(TextoCifrado)  # NF, pedido de compra...
     valor: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     projetado: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
-    justificativa: Mapped[Optional[str]] = mapped_column(Text)
+    justificativa: Mapped[Optional[str]] = mapped_column(TextoCifrado)
     criado_por_id: Mapped[Optional[int]] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"))
     criado_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -656,8 +661,8 @@ class AnexoTarefa(Base):
         ForeignKey("projetos.id", ondelete="CASCADE"), nullable=False, index=True
     )
     tarefa_id: Mapped[Optional[int]] = mapped_column(ForeignKey("tarefas.id", ondelete="SET NULL"), index=True)
-    tarefa_descricao: Mapped[str] = mapped_column(String(500), nullable=False)
-    nome_original: Mapped[str] = mapped_column(String(255), nullable=False)
+    tarefa_descricao: Mapped[str] = mapped_column(TextoCifrado, nullable=False)
+    nome_original: Mapped[str] = mapped_column(TextoCifrado, nullable=False)
     chave: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)  # nome no disco (aleatório)
     tamanho: Mapped[int] = mapped_column(Integer, nullable=False)
     tipo_mime: Mapped[str] = mapped_column(String(127), nullable=False)
@@ -706,7 +711,7 @@ class Comentario(Base):
     )
     # SET NULL: o comentário continua no histórico se o usuário for excluído.
     autor_id: Mapped[Optional[int]] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"))
-    texto: Mapped[str] = mapped_column(Text, nullable=False)
+    texto: Mapped[str] = mapped_column(TextoCifrado, nullable=False)
     criado_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
     )
@@ -739,7 +744,7 @@ class Auditoria(Base):
     entidade: Mapped[str] = mapped_column(String(30), nullable=False)
     entidade_id: Mapped[Optional[int]] = mapped_column(Integer)
     projeto_id: Mapped[Optional[int]] = mapped_column(Integer, index=True)
-    detalhes: Mapped[Optional[dict]] = mapped_column(JSON)
+    detalhes: Mapped[Optional[dict]] = mapped_column(JsonCifrado)
     ip: Mapped[Optional[str]] = mapped_column(String(45))  # cabe IPv6
 
     usuario: Mapped[Optional["Usuario"]] = relationship()
@@ -822,13 +827,13 @@ class Importacao(Base):
     progresso: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     etapa: Mapped[Optional[str]] = mapped_column(String(100))
     # Dados do formulário, já validados na hora do envio.
-    nome_projeto: Mapped[str] = mapped_column(String(200), nullable=False)
+    nome_projeto: Mapped[str] = mapped_column(TextoCifrado, nullable=False)
     orcamento_aprovado: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2))
     data_inicio: Mapped[Optional[date]] = mapped_column(Date)
     area_id: Mapped[Optional[int]] = mapped_column(ForeignKey("areas.id", ondelete="SET NULL"))  # área do projeto novo
-    arquivo_nome: Mapped[str] = mapped_column(String(255), nullable=False)
+    arquivo_nome: Mapped[str] = mapped_column(TextoCifrado, nullable=False)
     arquivo_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
-    conteudo: Mapped[Optional[bytes]] = mapped_column(LargeBinary)  # apagado ao terminar
+    conteudo: Mapped[Optional[bytes]] = mapped_column(BinarioCifrado)  # apagado ao terminar
     ip: Mapped[Optional[str]] = mapped_column(String(45))  # para a auditoria feita pelo worker
     # Idempotency-Key: o mesmo envio repetido devolve a MESMA importação.
     chave_idempotencia: Mapped[Optional[str]] = mapped_column(String(100))
@@ -837,7 +842,7 @@ class Importacao(Base):
     total_linhas: Mapped[Optional[int]] = mapped_column(Integer)
     projeto_id: Mapped[Optional[int]] = mapped_column(ForeignKey("projetos.id", ondelete="SET NULL"))
     mensagem: Mapped[Optional[str]] = mapped_column(String(500))
-    erros: Mapped[Optional[list]] = mapped_column(JSON)
+    erros: Mapped[Optional[list]] = mapped_column(JsonCifrado)
     criada_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     iniciada_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     concluida_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
@@ -846,3 +851,167 @@ class Importacao(Base):
         UniqueConstraint("usuario_id", "chave_idempotencia", name="uq_importacao_usuario_chave"),
         CheckConstraint("progresso BETWEEN 0 AND 100", name="ck_importacao_progresso"),
     )
+
+
+# ---------- Central de suporte (operador) ----------
+
+
+class GravidadeChamado(str, enum.Enum):
+    BAIXA = "baixa"
+    MEDIA = "media"
+    ALTA = "alta"
+    CRITICA = "critica"
+
+
+class StatusChamado(str, enum.Enum):
+    ABERTO = "aberto"
+    EM_ATENDIMENTO = "em_atendimento"
+    AGUARDANDO_CLIENTE = "aguardando_cliente"
+    RESOLVIDO = "resolvido"
+
+
+class Chamado(Base):
+    """Chamado de suporte: aberto pelo cliente no app ou registrado pelo operador (SAC, e-mail, telefone)."""
+
+    __tablename__ = "chamados"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresas.id", ondelete="CASCADE"), nullable=False, index=True)
+    aberto_por_id: Mapped[Optional[int]] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"), index=True)
+    registrado_por_id: Mapped[Optional[int]] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"))
+    canal: Mapped[str] = mapped_column(String(20), nullable=False, default="app")  # app, sac, email, telefone
+    titulo: Mapped[str] = mapped_column(TextoCifrado, nullable=False)
+    descricao: Mapped[str] = mapped_column(TextoCifrado, nullable=False)
+    gravidade: Mapped[GravidadeChamado] = mapped_column(_enum(GravidadeChamado), nullable=False, default=GravidadeChamado.MEDIA)
+    status: Mapped[StatusChamado] = mapped_column(_enum(StatusChamado, 30), nullable=False, default=StatusChamado.ABERTO,
+                                                  index=True)
+    projeto_id: Mapped[Optional[int]] = mapped_column(ForeignKey("projetos.id", ondelete="SET NULL"))
+    agente_id: Mapped[Optional[int]] = mapped_column(ForeignKey("agentes.id", ondelete="SET NULL"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    resolvido_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+    empresa: Mapped["Empresa"] = relationship()
+    aberto_por: Mapped[Optional["Usuario"]] = relationship(foreign_keys=[aberto_por_id])
+    mensagens: Mapped[List["MensagemChamado"]] = relationship(
+        back_populates="chamado", cascade="all, delete-orphan", order_by="MensagemChamado.id")
+    acessos: Mapped[List["AcessoSuporte"]] = relationship(back_populates="chamado", order_by="AcessoSuporte.id")
+
+
+class MensagemChamado(Base):
+    __tablename__ = "mensagens_chamados"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chamado_id: Mapped[int] = mapped_column(ForeignKey("chamados.id", ondelete="CASCADE"), nullable=False, index=True)
+    autor_id: Mapped[Optional[int]] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"))
+    do_suporte: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    texto: Mapped[str] = mapped_column(TextoCifrado, nullable=False)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    chamado: Mapped["Chamado"] = relationship(back_populates="mensagens")
+    autor: Mapped[Optional["Usuario"]] = relationship()
+
+
+class AcessoSuporte(Base):
+    """
+    Consentimento do cliente: o suporte pode VER (nunca editar) o projeto até `expira_em`. Pedido pelo suporte
+    (autorizado_em nulo) ou dado direto por quem edita o projeto. Cada abertura fica no histórico do projeto.
+    """
+
+    __tablename__ = "acessos_suporte"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    projeto_id: Mapped[int] = mapped_column(ForeignKey("projetos.id", ondelete="CASCADE"), nullable=False, index=True)
+    chamado_id: Mapped[Optional[int]] = mapped_column(ForeignKey("chamados.id", ondelete="CASCADE"), index=True)
+    pedido_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    autorizado_por_id: Mapped[Optional[int]] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"))
+    autorizado_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    expira_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    encerrado_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))  # revogado ou recusado
+    encerrado_por_id: Mapped[Optional[int]] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"))
+
+    chamado: Mapped[Optional["Chamado"]] = relationship(back_populates="acessos")
+    projeto: Mapped["Projeto"] = relationship()
+    autorizado_por: Mapped[Optional["Usuario"]] = relationship(foreign_keys=[autorizado_por_id])
+
+
+class Agente(Base):
+    """Agente de monitoramento instalado num computador do cliente. Manda só dados técnicos, nunca conteúdo."""
+
+    __tablename__ = "agentes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresas.id", ondelete="CASCADE"), nullable=False, index=True)
+    nome: Mapped[str] = mapped_column(String(100), nullable=False)  # nome do computador
+    sistema: Mapped[str] = mapped_column(String(100), nullable=False)
+    versao: Mapped[str] = mapped_column(String(30), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    registrado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    visto_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), index=True)
+    ip: Mapped[Optional[str]] = mapped_column(String(45))
+    cidade: Mapped[Optional[str]] = mapped_column(String(100))
+    estado: Mapped[Optional[str]] = mapped_column(String(100))
+    pais: Mapped[Optional[str]] = mapped_column(String(2))
+    latitude: Mapped[Optional[float]] = mapped_column(Float)
+    longitude: Mapped[Optional[float]] = mapped_column(Float)
+    metricas: Mapped[Optional[dict]] = mapped_column(JSON)  # cpu, memória, disco, latência até o OMPY
+    situacao: Mapped[str] = mapped_column(String(20), nullable=False, default="ok")  # ok, alerta, erro
+    ultimo_erro: Mapped[Optional[str]] = mapped_column(String(500))
+    revogado_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+    empresa: Mapped["Empresa"] = relationship()
+
+
+class Ocorrencia(Base):
+    """Problema detectado (agente, erro no servidor, erro no app): onde foi, quando e com quem."""
+
+    __tablename__ = "ocorrencias"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    empresa_id: Mapped[Optional[int]] = mapped_column(ForeignKey("empresas.id", ondelete="CASCADE"), index=True)
+    agente_id: Mapped[Optional[int]] = mapped_column(ForeignKey("agentes.id", ondelete="SET NULL"), index=True)
+    usuario_id: Mapped[Optional[int]] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"))
+    origem: Mapped[str] = mapped_column(String(20), nullable=False)  # agente, servidor, app
+    tipo: Mapped[str] = mapped_column(String(60), nullable=False)
+    mensagem: Mapped[str] = mapped_column(String(500), nullable=False)
+    rota: Mapped[Optional[str]] = mapped_column(String(200))
+    ip: Mapped[Optional[str]] = mapped_column(String(45))
+    cidade: Mapped[Optional[str]] = mapped_column(String(100))
+    estado: Mapped[Optional[str]] = mapped_column(String(100))
+    pais: Mapped[Optional[str]] = mapped_column(String(2))
+    latitude: Mapped[Optional[float]] = mapped_column(Float)
+    longitude: Mapped[Optional[float]] = mapped_column(Float)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+    resolvida_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+    empresa: Mapped[Optional["Empresa"]] = relationship()
+    agente: Mapped[Optional["Agente"]] = relationship()
+
+
+class Presenca(Base):
+    """
+    Período em que a pessoa esteve usando o OMPY (de um IP): começa na primeira requisição, `fim` avança a cada
+    minuto de uso; 30 min parado (ou sair) encerra. Base dos indicadores "logados agora" e "tempo médio".
+    """
+
+    __tablename__ = "presencas"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), nullable=False, index=True)
+    empresa_id: Mapped[Optional[int]] = mapped_column(ForeignKey("empresas.id", ondelete="CASCADE"), index=True)
+    inicio: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    fim: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    encerrada: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    ip: Mapped[Optional[str]] = mapped_column(String(45))
+    cidade: Mapped[Optional[str]] = mapped_column(String(100))
+    estado: Mapped[Optional[str]] = mapped_column(String(100))
+    pais: Mapped[Optional[str]] = mapped_column(String(2))
+    latitude: Mapped[Optional[float]] = mapped_column(Float)
+    longitude: Mapped[Optional[float]] = mapped_column(Float)
+
+    usuario: Mapped["Usuario"] = relationship()
+    empresa: Mapped[Optional["Empresa"]] = relationship()
+
+
+# Textos dos projetos cifrados com a chave da empresa (app/cifra_orm.py).
+cifra_orm.registrar(Base)

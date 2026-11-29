@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import auditoria, modelos_pptx
+from app import auditoria, cifra, modelos_pptx
 from app.database import get_db
 from app.deps import IdPath, get_usuario_atual, salvar
 from app.models import ModeloApresentacao, PapelUsuario, Usuario
@@ -57,7 +57,7 @@ def enviar_modelo(
     chave = secrets.token_hex(16)
     destino = modelos_pptx.caminho(chave)
     destino.parent.mkdir(parents=True, exist_ok=True)
-    destino.write_bytes(limpo)
+    cifra.gravar_arquivo(destino, limpo, usuario.empresa_id)  # cifrado com a chave da empresa
     modelo = ModeloApresentacao(nome=" ".join(nome.split())[:100], chave=chave, tamanho=len(limpo), enviado_por_id=usuario.id,
                                 empresa_id=usuario.empresa_id)
     db.add(modelo)

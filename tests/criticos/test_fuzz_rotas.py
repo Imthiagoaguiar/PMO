@@ -71,11 +71,14 @@ def alvo(client, criar_usuario, login) -> Dict:
     lanc = client.post(f"/projetos/{p['id']}/orcamento/lancamentos",
                        json={"item_id": item["id"], "valor": "1.00", "data": "2026-01-01", "descricao": "L"}, headers=h).json()
     anexo = client.post(f"/projetos/{p['id']}/tarefas/{tarefa['id']}/anexos", files={"arquivo": ("a.txt", b"a")}, headers=h).json()
+    chamado = client.post("/suporte/chamados", json={"titulo": "Chamado", "descricao": "x", "projeto_id": p["id"],
+                                                     "autorizar_horas": 24}, headers=h).json()
     ids = {"projeto_id": p["id"], "fase_id": p["fases"][0]["id"], "tarefa_id": tarefa["id"],
            "comentario_id": comentario["id"], "usuario_id": membro.id, "pilar_id": p["pilares"][0]["id"],
            "rodada_id": 1, "importacao_id": 1, "dependencia_id": dep["id"], "marco_id": marco["id"],
            "item_id": item["id"], "lancamento_id": lanc["id"], "anexo_id": anexo["id"],
-           "area_id": 1, "empresa_id": 1}
+           "area_id": 1, "empresa_id": 1, "chamado_id": chamado["id"], "acesso_id": chamado["acessos"][0]["id"],
+           "agente_id": 1, "ocorrencia_id": 1}
     return {"h": h, "ids": ids}
 
 

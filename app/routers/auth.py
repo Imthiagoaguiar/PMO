@@ -21,7 +21,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app import auditoria, dois_fatores, senhas, services
+from app import auditoria, dois_fatores, presenca, senhas, services
 from app.config import settings
 from app.database import get_db
 from app.deps import get_usuario_atual, get_usuario_sessao
@@ -343,6 +343,7 @@ def logout(
                 db, "auth.logout", "usuario", registro.usuario_id,
                 usuario=db.get(Usuario, registro.usuario_id),
             )
+            presenca.encerrar(db, registro.usuario_id)
             db.commit()
     _apagar_cookie(response)
 
