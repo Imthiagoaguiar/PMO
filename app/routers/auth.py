@@ -26,12 +26,13 @@ from app.config import settings
 from app.database import get_db
 from app.deps import get_usuario_atual, get_usuario_sessao
 from app.integracoes import notificacoes
-from app.models import PapelUsuario, ProvedorAuth, RefreshToken, Usuario
+from app.models import Empresa, PapelUsuario, ProvedorAuth, RefreshToken, Usuario
 from app.rate_limit import (
     falhas_login,
     ip_de,
     limite_config_2fa,
     limite_esqueci_senha,
+    limite_cadastro,
     limite_esqueci_senha_email,
     limite_login,
     limite_login_2fa,
@@ -41,6 +42,7 @@ from app.rate_limit import (
 from app.schemas import (
     SENHA_MAX,
     AlterarSenha,
+    CadastroConta,
     CodigoDoisFatores,
     CodigosRecuperacao,
     ConfiguracaoDoisFatores,
@@ -185,6 +187,10 @@ def login(
     motivo_barrado = _barrado(usuario, email, ip)
     senha_correta = verificar_senha(form.password, usuario.senha_hash if usuario else None)
 
+    if senha_correta and not motivo_barrado and usuario.ativo and usuario.aguardando_aprovacao:
+        # Só depois da senha certa (por fora não dá para saber se um e-mail tem conta pendente).
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail="Sua conta ainda aguarda a aprovação do TI/RH da sua empresa.")
     if motivo_barrado or not senha_correta or not usuario.ativo:
         if motivo_barrado:
             # Tentativa durante o bloqueio: registra, mas não conta de novo (não prolonga o bloqueio).
@@ -398,6 +404,42 @@ def reativar_lembretes(usuario: Usuario = Depends(get_usuario_atual), db: Sessio
 
 
 # ---------- Esqueci minha senha (link por e-mail) ----------
+
+MENSAGEM_CADASTRO = (
+    "O TI/RH da sua empresa vai conferir e aprovar o seu acesso. Você recebe um e-mail quando estiver liberado."
+)
+
+
+@router.post("/cadastro", response_model=PedidoRecebido, status_code=status.HTTP_202_ACCEPTED,
+             dependencies=[Depends(limite_cadastro)])
+def cadastro(payload: CadastroConta, tarefas: BackgroundTasks, db: Session = Depends(get_db)) -> PedidoRecebido:
+    """
+    Conta nova: CNPJ da empresa + e-mail do domínio dela + senha. A conta fica PENDENTE até o TI/RH aprovar
+    (e só então entra). E-mail que já tem conta recebe a mesma resposta, sem criar nada (não revela quem existe).
+    """
+    from app import acessos
+
+    empresa = db.scalar(select(Empresa).where(Empresa.cnpj == payload.cnpj, Empresa.ativa.is_(True)))
+    if empresa is None:
+        raise HTTPException(status_code=422, detail="Este CNPJ não usa o OMPY. Fale com o TI/RH da sua empresa.")
+    email = str(payload.email).strip().lower()
+    acessos.exigir_dominio(empresa, email)
+    acessos.validar_senha(payload.senha, email, payload.nome)
+    if db.scalar(select(Usuario.id).where(Usuario.email == email)) is not None:
+        auditoria.registrar(db, "auth.cadastro_repetido", "usuario", None, detalhes={"email": email})
+        db.commit()
+        return PedidoRecebido(mensagem=MENSAGEM_CADASTRO)
+    novo = Usuario(email=email, nome=payload.nome, senha_hash=gerar_hash_senha(payload.senha), papel=PapelUsuario.MEMBRO,
+                   empresa_id=empresa.id, aguardando_aprovacao=True)
+    db.add(novo)
+    db.flush()
+    auditoria.registrar(db, "auth.cadastro_pedido", "usuario", novo.id, usuario=novo, detalhes={"email": email, "empresa": empresa.nome})
+    db.commit()
+    for ti in db.scalars(select(Usuario).where(Usuario.empresa_id == empresa.id, Usuario.papel == PapelUsuario.ACESSOS,
+                                               Usuario.ativo.is_(True), Usuario.aguardando_aprovacao.is_(False))):
+        tarefas.add_task(notificacoes.enviar_conta_pendente, ti.email, ti.nome, novo.nome, novo.email)
+    return PedidoRecebido(mensagem=MENSAGEM_CADASTRO)
+
 
 MENSAGEM_PEDIDO_RECEBIDO = (
     "Se o e-mail estiver cadastrado, enviamos um link para criar uma nova senha. "

@@ -274,5 +274,6 @@ limite_relatorio = LimitadorTaxa("relatorio", max_requisicoes=10, janela_segundo
 # tela não virar um jeito de lotar a caixa de alguém nem revelar se o e-mail existe).
 limite_esqueci_senha = LimitadorTaxa("esqueci-senha", max_requisicoes=5, janela_segundos=15 * 60)
 limite_esqueci_senha_email = LimitadorTaxa("esqueci-senha-email", max_requisicoes=3, janela_segundos=60 * 60)
+limite_cadastro = LimitadorTaxa("cadastro", max_requisicoes=5, janela_segundos=15 * 60)  # contas novas por IP
 limite_redefinir_senha = LimitadorTaxa("redefinir-senha", max_requisicoes=10, janela_segundos=60)
 falhas_login = FalhasLogin()

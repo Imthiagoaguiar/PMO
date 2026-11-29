@@ -22,9 +22,10 @@ export function StatusBadge({ status }: { status: StatusProjeto }) {
 }
 
 export const NOMES_PAPEL_USUARIO: Record<PapelUsuario, string> = {
-  admin: "Administrador",
-  gerente: "Gerente",
+  admin: "Operador da plataforma",
+  gerente: "PMO",
   membro: "Membro",
+  acessos: "TI/RH (acessos)",
 }
 
 export const NOMES_PAPEL_PROJETO: Record<PapelProjeto, string> = {

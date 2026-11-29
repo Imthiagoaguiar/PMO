@@ -256,7 +256,7 @@ export function ProjetoDetalhe() {
             {!permissoes.editar && <StatusBadge status={p.status} />}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Início {fmt.data(p.data_inicio)}{ve("orcamento") && <> · Orçamento {fmt.moeda(p.orcamento_aprovado)}</>}
+            {p.area_nome && <>Área {p.area_nome} · </>}Início {fmt.data(p.data_inicio)}{ve("orcamento") && <> · Orçamento {fmt.moeda(p.orcamento_aprovado)}</>}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -27,9 +27,10 @@ import type { Pagina, PapelUsuario, Usuario } from "@/lib/tipos"
 const LIMITE = 20
 const PAPEIS = Object.keys(NOMES_PAPEL_USUARIO) as PapelUsuario[]
 const DESCRICAO_PAPEL: Record<PapelUsuario, string> = {
-  admin: "Gerencia usuários e vê todos os projetos",
-  gerente: "Cria projetos e gerencia os seus",
-  membro: "Participa dos projetos para os quais for adicionado",
+  admin: "Operador da plataforma: cadastra empresas (por enquanto ainda vê todos os projetos)",
+  gerente: "Cargo PMO: cria projetos nas suas áreas e gerencia os seus",
+  membro: "Vê os projetos das suas áreas e participa dos que for convidado",
+  acessos: "TI/RH: aprova contas e cuida das áreas; não vê projetos",
 }
 
 function NovoUsuario({ aoFechar }: { aoFechar: () => void }) {

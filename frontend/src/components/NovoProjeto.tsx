@@ -9,28 +9,49 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { api, ApiError, criarGeradorDeChave } from "@/lib/api"
 import { notificarErro } from "@/lib/formato"
 import { cn } from "@/lib/utils"
-import type { Importacao, Projeto, Sugestao } from "@/lib/tipos"
+import type { AreaResumo, Importacao, Projeto, Sugestao } from "@/lib/tipos"
 
 interface DadosBasicos {
   nome: string
   orcamento: string
   dataInicio: string
+  /** Área do projeto (id); vazio = a única área da pessoa (ou nenhuma). */
+  area: string
 }
 
-const VAZIO: DadosBasicos = { nome: "", orcamento: "", dataInicio: "" }
+const VAZIO: DadosBasicos = { nome: "", orcamento: "", dataInicio: "", area: "" }
+
+/** As áreas de quem cria: o projeto nasce numa delas (quem é da área vê o projeto). */
+function useMinhasAreas() {
+  return useQuery({ queryKey: ["areas", "minhas"], queryFn: () => api<AreaResumo[]>("/areas/minhas"), staleTime: 60_000 })
+}
 
 function CamposBasicos({ dados, aoMudar, dataObrigatoria = false }: {
   dados: DadosBasicos
   aoMudar: (d: DadosBasicos) => void
   dataObrigatoria?: boolean
 }) {
+  const areas = useMinhasAreas().data ?? []
   return (
     <div className="grid gap-4 sm:grid-cols-3">
+      {areas.length > 1 ? (
+        <Campo label="Área do projeto" className="sm:col-span-3" dica="Quem é da área vê o projeto; de outras áreas, só quem você convidar.">
+          <Select value={dados.area} onValueChange={(v) => aoMudar({ ...dados, area: v })}>
+            <SelectTrigger className="w-full" aria-label="Área do projeto"><SelectValue placeholder="Escolha a área" /></SelectTrigger>
+            <SelectContent>
+              {areas.map((a) => <SelectItem key={a.id} value={String(a.id)}>{a.nome}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </Campo>
+      ) : areas.length === 1 ? (
+        <p className="text-sm text-muted-foreground sm:col-span-3">Área do projeto: <span className="font-medium text-foreground">{areas[0].nome}</span></p>
+      ) : null}
       <Campo label="Nome do projeto" htmlFor="np-nome" className="sm:col-span-3">
         <Input id="np-nome" required minLength={3} maxLength={200} value={dados.nome} onChange={(e) => aoMudar({ ...dados, nome: e.target.value })} />
       </Campo>
@@ -58,6 +79,7 @@ function corpoBasico(d: DadosBasicos) {
     nome_projeto: d.nome.trim(),
     orcamento_aprovado: d.orcamento === "" ? null : d.orcamento,
     data_inicio: d.dataInicio || null,
+    area_id: d.area ? Number(d.area) : null,
   }
 }
 
@@ -220,6 +242,7 @@ export function NovoProjeto({ aberto, aoFechar }: { aberto: boolean; aoFechar: (
       form.append("nome_projeto", basico.nome_projeto)
       if (basico.orcamento_aprovado) form.append("orcamento_aprovado", basico.orcamento_aprovado)
       if (basico.data_inicio) form.append("data_inicio", basico.data_inicio)
+      if (basico.area_id) form.append("area_id", String(basico.area_id))
       const planilha = arquivo as File
       const chave = chaves.para(
         "importar:" + JSON.stringify([basico, planilha.name, planilha.size, planilha.lastModified]),

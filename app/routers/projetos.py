@@ -30,6 +30,7 @@ from app.deps import (
     get_usuario_atual,
     obter_projeto_editavel,
     obter_projeto_gerenciavel,
+    mesma_empresa,
     obter_projeto_com_secao,
     obter_projeto_visivel,
     pode_editar,
@@ -42,6 +43,7 @@ from app.deps import (
 )
 from app.models import (
     AnexoTarefa,
+    Area,
     Auditoria,
     ModeloApresentacao,
     Comentario,
@@ -118,6 +120,7 @@ def _projeto_read(db: Session, projeto: Projeto, usuario: Usuario) -> ProjetoRea
         permissoes=PermissoesProjeto(editar=pode_editar(projeto, usuario), gerenciar=pode_gerenciar(projeto, usuario),
                                      comentar="comentarios" in secoes, secoes=[s_ for s_ in SECOES_DO_PROJETO if s_ in secoes]),
         abas_visualizador=[s_ for s_ in SECOES_DO_PROJETO if s_ in liberadas],
+        area_nome=db.scalar(select(Area.nome).where(Area.id == projeto.area_id)) if projeto.area_id else None,
     )
 
 
@@ -194,7 +197,11 @@ def criar_projeto_manual(
     if repetido is not None:
         return _projeto_read(db, repetido, usuario)
 
-    projeto = services.criar_projeto_com_fases(db, usuario, **payload.model_dump(exclude={"fases"}))
+    try:
+        area_id = services.area_do_novo_projeto(db, usuario, payload.area_id)
+    except services.AreaInvalida as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    projeto = services.criar_projeto_com_fases(db, usuario, **payload.model_dump(exclude={"fases", "area_id"}), area_id=area_id)
     total_tarefas = services.adicionar_cronograma(projeto, payload.fases, payload.data_inicio)
     db.flush()  # gera o id para a auditoria
     auditoria.registrar(
@@ -248,6 +255,7 @@ def importar_projeto(
     nome_projeto: str = Form(..., max_length=300),
     orcamento_aprovado: Optional[Decimal] = Form(None),
     data_inicio: Optional[str] = Form(None, description="AAAA-MM-DD"),
+    area_id: Optional[int] = Form(None, ge=1, le=2_147_483_647, description="Área do projeto"),
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(pode_criar_projeto),
 ) -> ImportacaoRead:
@@ -265,6 +273,10 @@ def importar_projeto(
         )
     except ValidationError as exc:
         raise RequestValidationError(exc.errors(include_url=False, include_context=False))
+    try:
+        area_id = services.area_do_novo_projeto(db, usuario, area_id)
+    except services.AreaInvalida as exc:
+        raise HTTPException(status_code=422, detail={"mensagem": str(exc), "erros": []})
 
     limite = settings.importacao_max_mb * 1024 * 1024
     conteudo = arquivo.file.read(limite + 1)
@@ -286,7 +298,7 @@ def importar_projeto(
 
     importacao = Importacao(
         usuario_id=usuario.id, nome_projeto=dados.nome_projeto, orcamento_aprovado=dados.orcamento_aprovado,
-        data_inicio=dados.data_inicio, arquivo_nome=nome_arquivo, arquivo_bytes=len(conteudo), conteudo=conteudo,
+        data_inicio=dados.data_inicio, area_id=area_id, arquivo_nome=nome_arquivo, arquivo_bytes=len(conteudo), conteudo=conteudo,
         ip=request.client.host if request.client else None, chave_idempotencia=chave, hash_corpo=hash_corpo,
         etapa="Na fila",
     )
@@ -539,6 +551,8 @@ def _apresentacao(db: Session, projeto_id: int, usuario: Usuario, slides: Option
     modelo = None
     if modelo_id is not None:
         registro_modelo = db.get(ModeloApresentacao, modelo_id)
+        if registro_modelo is not None and registro_modelo.empresa_id != projeto.empresa_id:
+            registro_modelo = None  # modelo de outra empresa: como se não existisse
         arquivo = modelos_pptx.caminho(registro_modelo.chave) if registro_modelo else None
         if arquivo is None or not arquivo.is_file():
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Modelo de apresentação não encontrado.")
@@ -722,7 +736,9 @@ def adicionar_membro(
     projeto = obter_projeto_gerenciavel(db, projeto_id, usuario, carregar_membros=True)
 
     novo = db.get(Usuario, payload.usuario_id)
-    if novo is None or not novo.ativo:
+    # Só gente da MESMA empresa (e já aprovada): de outra empresa, nem a existência aparece.
+    if novo is None or not novo.ativo or novo.aguardando_aprovacao or not mesma_empresa(usuario, novo) \
+            or novo.empresa_id != projeto.empresa_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado.")
     if any(m.usuario_id == novo.id for m in projeto.membros):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Usuário já é membro do projeto.")

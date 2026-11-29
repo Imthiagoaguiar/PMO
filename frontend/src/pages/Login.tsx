@@ -100,6 +100,9 @@ export function Login() {
                 <Button carregando={enviando} type="submit" disabled={enviando}>
                   {enviando ? "Entrando..." : "Entrar"}
                 </Button>
+                <p className="text-center text-sm text-muted-foreground">
+                  Primeiro acesso? <Link to="/cadastro" className="font-medium text-foreground underline-offset-4 hover:underline">Criar conta</Link>
+                </p>
               </form>
             </CardContent>
           </>

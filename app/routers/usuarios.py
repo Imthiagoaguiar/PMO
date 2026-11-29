@@ -32,11 +32,11 @@ admin_ou_gerente = exigir_papel(PapelUsuario.ADMIN, PapelUsuario.GERENTE)
 def buscar_no_diretorio(
     busca: str = Query(..., min_length=2, max_length=100, description="Parte do nome ou e-mail"),
     db: Session = Depends(get_db),
-    _: Usuario = Depends(admin_ou_gerente),
+    usuario: Usuario = Depends(admin_ou_gerente),
 ) -> List[Usuario]:
     """
     Para o dono do projeto encontrar quem adicionar como membro.
-    Só nome e e-mail de usuários ativos, no máximo 20: não é uma listagem do cadastro inteiro.
+    Só nome e e-mail de usuários ativos DA MESMA EMPRESA, no máximo 20: não é uma listagem do cadastro inteiro.
     """
     busca = busca.strip()
     if len(busca) < 2:  # "  " passaria no min_length e listaria todo mundo
@@ -44,7 +44,7 @@ def buscar_no_diretorio(
     termo = f"%{escapar_like(busca)}%"
     query = (
         select(Usuario)
-        .where(Usuario.ativo.is_(True))
+        .where(Usuario.ativo.is_(True), Usuario.aguardando_aprovacao.is_(False), Usuario.empresa_id == usuario.empresa_id)
         .where(or_(Usuario.nome.ilike(termo, escape="\\"), Usuario.email.ilike(termo, escape="\\")))
         .order_by(Usuario.nome, Usuario.id)
         .limit(20)
@@ -88,6 +88,7 @@ def criar_usuario(
         provedor_auth=payload.provedor_auth,
         # Quem escolheu a senha foi o admin: a pessoa troca no primeiro acesso.
         trocar_senha=payload.senha is not None,
+        empresa_id=admin.empresa_id,  # mesma empresa do operador (contas de clientes: painel de Empresas)
     )
     db.add(usuario)
     try:

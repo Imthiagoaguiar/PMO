@@ -82,6 +82,36 @@ def enviar_redefinicao_senha(destinatario: str, nome_destinatario: str, link: st
     )
 
 
+def enviar_conta_pendente(destinatario: str, nome_destinatario: str, nome_pessoa: str, email_pessoa: str) -> bool:
+    """Para o TI/RH da empresa: alguém pediu uma conta e espera a aprovação."""
+    link = f"{settings.url_do_front}/acessos"
+    pessoa_html, quem_html = html.escape(_linha_unica(nome_destinatario)), html.escape(_linha_unica(nome_pessoa))
+    email_html = html.escape(_linha_unica(email_pessoa))
+    return _enviar(
+        destinatario,
+        "OMPY: conta nova esperando aprovação",
+        f"<p>Olá, {pessoa_html}.</p><p><strong>{quem_html}</strong> ({email_html}) pediu acesso ao OMPY da sua empresa.</p>"
+        f'<p><a href="{html.escape(link, quote=True)}">Aprovar ou recusar</a></p>'
+        "<p>Só aprove quem você reconhece como funcionário da empresa.</p>",
+        f"Olá, {nome_destinatario}.\n\n{nome_pessoa} ({email_pessoa}) pediu acesso ao OMPY da sua empresa.\n"
+        f"Aprove ou recuse em: {link}\n\nSó aprove quem você reconhece como funcionário da empresa.",
+        "conta pendente",
+    )
+
+
+def enviar_conta_aprovada(destinatario: str, nome_destinatario: str) -> bool:
+    link = f"{settings.url_do_front}/login"
+    pessoa_html = html.escape(_linha_unica(nome_destinatario))
+    return _enviar(
+        destinatario,
+        "OMPY: sua conta foi aprovada",
+        f"<p>Olá, {pessoa_html}.</p><p>O TI/RH da sua empresa aprovou o seu acesso ao OMPY.</p>"
+        f'<p><a href="{html.escape(link, quote=True)}">Entrar</a></p>',
+        f"Olá, {nome_destinatario}.\n\nO TI/RH da sua empresa aprovou o seu acesso ao OMPY.\nEntre em: {link}",
+        "conta aprovada",
+    )
+
+
 def enviar_lembrete_atrasadas(destinatario: str, nome_destinatario: str, tarefas: list) -> bool:
     """
     Um e-mail com TODAS as tarefas atrasadas da pessoa (lista de dicts: tarefa, projeto, prazo, dias,

@@ -18,6 +18,9 @@ const MinhasTarefas = lazy(() => import("@/pages/MinhasTarefas").then((m) => ({ 
 const ProjetoDetalhe = lazy(() => import("@/pages/ProjetoDetalhe").then((m) => ({ default: m.ProjetoDetalhe })))
 const Projetos = lazy(() => import("@/pages/Projetos").then((m) => ({ default: m.Projetos })))
 const Usuarios = lazy(() => import("@/pages/Usuarios").then((m) => ({ default: m.Usuarios })))
+const Acessos = lazy(() => import("@/pages/Acessos").then((m) => ({ default: m.Acessos })))
+const Empresas = lazy(() => import("@/pages/Empresas").then((m) => ({ default: m.Empresas })))
+const Cadastro = lazy(() => import("@/pages/Cadastro").then((m) => ({ default: m.Cadastro })))
 
 function Pagina({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Carregando />}>{children}</Suspense>
@@ -43,15 +46,29 @@ function SomenteVigia({ children }: { children: ReactNode }) {
 
 function SomentePapel({ papeis, children }: { papeis: PapelUsuario[]; children: ReactNode }) {
   const { usuario } = useAuth()
-  if (!usuario || !papeis.includes(usuario.papel)) return <Navigate to="/projetos" replace />
+  if (!usuario || !papeis.includes(usuario.papel)) return <Navigate to={inicio(usuario?.papel)} replace />
   return children
 }
+
+/** TI/RH não usa projetos: a casa dele é o portal de acessos. */
+function inicio(papel: PapelUsuario | undefined) {
+  return papel === "acessos" ? "/acessos" : "/projetos"
+}
+
+function Inicio() {
+  const { usuario } = useAuth()
+  return <Navigate to={inicio(usuario?.papel)} replace />
+}
+
+const QUEM_USA_PROJETOS: PapelUsuario[] = ["admin", "gerente", "membro"]
 
 export const rotas = [
   { path: "/login", element: <Login />, errorElement: <ErroDeTela /> },
   // Abertas sem sessão: quem esqueceu a senha não consegue entrar.
   { path: "/esqueci-senha", element: <EsqueciSenha />, errorElement: <ErroDeTela /> },
   { path: "/redefinir-senha", element: <RedefinirSenha />, errorElement: <ErroDeTela /> },
+  // Conta nova com o CNPJ da empresa: fica pendente até o TI/RH aprovar.
+  { path: "/cadastro", element: <Pagina><Cadastro /></Pagina>, errorElement: <ErroDeTela /> },
   {
     element: (
       <ComSessao>
@@ -64,14 +81,16 @@ export const rotas = [
         // Erro numa tela: aparece DENTRO do layout, com o menu para sair dali.
         errorElement: <ErroDeTela />,
         children: [
-          { index: true, element: <Navigate to="/projetos" replace /> },
-          { path: "/projetos", element: <Pagina><Projetos /></Pagina> },
-          { path: "/projetos/:id", element: <Pagina><ProjetoDetalhe /></Pagina> },
-          { path: "/minhas-tarefas", element: <Pagina><MinhasTarefas /></Pagina> },
+          { index: true, element: <Inicio /> },
+          { path: "/projetos", element: <SomentePapel papeis={QUEM_USA_PROJETOS}><Pagina><Projetos /></Pagina></SomentePapel> },
+          { path: "/projetos/:id", element: <SomentePapel papeis={QUEM_USA_PROJETOS}><Pagina><ProjetoDetalhe /></Pagina></SomentePapel> },
+          { path: "/minhas-tarefas", element: <SomentePapel papeis={QUEM_USA_PROJETOS}><Pagina><MinhasTarefas /></Pagina></SomentePapel> },
+          { path: "/acessos", element: <SomentePapel papeis={["acessos"]}><Pagina><Acessos /></Pagina></SomentePapel> },
+          { path: "/empresas", element: <SomentePapel papeis={["admin"]}><Pagina><Empresas /></Pagina></SomentePapel> },
           { path: "/usuarios", element: <SomentePapel papeis={["admin"]}><Pagina><Usuarios /></Pagina></SomentePapel> },
           { path: "/auditoria", element: <SomentePapel papeis={["admin"]}><Pagina><Auditoria /></Pagina></SomentePapel> },
           { path: "/vigia", element: <SomenteVigia><Pagina><Vigia /></Pagina></SomenteVigia> },
-          { path: "*", element: <Navigate to="/projetos" replace /> },
+          { path: "*", element: <Inicio /> },
         ],
       },
     ],

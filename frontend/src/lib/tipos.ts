@@ -1,6 +1,7 @@
 // Espelho dos schemas Pydantic do back (app/schemas.py).
 
-export type PapelUsuario = "admin" | "gerente" | "membro"
+/** admin = operador da plataforma; gerente = cargo PMO (cria projetos); acessos = TI/RH (aprova contas, não vê projetos). */
+export type PapelUsuario = "admin" | "gerente" | "membro" | "acessos"
 export type ProvedorAuth = "local" | "entra_id" | "google" | "clerk"
 export type StatusProjeto = "Planejado" | "Em andamento" | "Concluído" | "Cancelado"
 export type PapelProjeto = "editor" | "visualizador"
@@ -86,6 +87,8 @@ export interface ProjetoResumo {
   versao: number
   /** Andamento geral: só vem na listagem de projetos. */
   percentual_conclusao?: number | null
+  /** Área do projeto (quem é da área vê o projeto). */
+  area_id?: number | null
 }
 
 /** Partes do projeto que o editor libera (ou não) para os visualizadores. O cronograma é sempre visível. */
@@ -133,6 +136,43 @@ export interface Projeto extends ProjetoResumo {
   permissoes: Permissoes | null
   /** O que os visualizadores deste projeto podem ver (configurado por quem edita). */
   abas_visualizador: SecaoProjeto[]
+  area_nome: string | null
+}
+
+// ---------- Empresas, áreas e acessos (SaaS) ----------
+
+export interface AreaResumo {
+  id: number
+  nome: string
+}
+
+export interface AreaComContagem extends AreaResumo {
+  pessoas: number
+  projetos: number
+}
+
+export type PapelNaEmpresa = "gerente" | "membro" | "acessos"
+
+export interface PessoaEmpresa {
+  id: number
+  nome: string
+  email: string
+  papel: PapelUsuario
+  ativo: boolean
+  aguardando_aprovacao: boolean
+  areas: AreaResumo[]
+  criado_em: string
+}
+
+export interface Empresa {
+  id: number
+  nome: string
+  cnpj: string | null
+  dominios: string[]
+  ativa: boolean
+  areas: AreaResumo[]
+  pessoas: number
+  pendentes: number
 }
 
 export interface FaseIndicadores {

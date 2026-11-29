@@ -109,6 +109,7 @@ class ProjetoManualCreate(BaseModel):
     nome_projeto: str = Field(..., min_length=3, max_length=200)
     orcamento_aprovado: Optional[Decimal] = Field(None, ge=0, max_digits=14, decimal_places=2)
     data_inicio: Optional[DataProjeto] = Field(None, description="Também é o início do cronograma encadeado")
+    area_id: Optional[IdBanco] = Field(None, description="Área do projeto (obrigatória para quem está em mais de uma)")
     modelo_fases: Literal["waterfall", "em_branco"] = Field(
         "waterfall",
         description='"waterfall": nasce com as 5 fases (Iniciação... Encerramento); "em_branco": só com as fases de `fases`',
@@ -840,6 +841,7 @@ class ProjetoResumo(BaseModel):
     dono_id: int
     seguir_ordem_fases: bool = True
     versao: int = Field(..., description="Envie de volta no PATCH (bloqueio otimista)")
+    area_id: Optional[int] = Field(None, description="Área do projeto (quem é dela vê o projeto)")
     percentual_conclusao: Optional[float] = Field(None, description="Andamento geral (só na listagem de projetos)")
 
 
@@ -869,6 +871,7 @@ class ProjetoRead(ProjetoResumo):
     fases: List[FaseRead]
     pilares: List[PilarResumo] = []
     permissoes: Optional[PermissoesProjeto] = None
+    area_nome: Optional[str] = None
     abas_visualizador: List[str] = Field(default_factory=list, description="O que os visualizadores podem ver (além do cronograma)")
 
 
@@ -1280,3 +1283,163 @@ class VigiaSituacao(BaseModel):
 LancamentoRead.model_rebuild()
 AnexoRead.model_rebuild()
 ModeloApresentacaoRead.model_rebuild()
+
+
+# ---------- Empresas, áreas e acessos (SaaS) ----------
+
+
+def _dominio_valido(d: str) -> str:
+    d = d.strip().lower().lstrip("@")
+    if not re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+", d) or len(d) > 253:
+        raise ValueError(f"domínio inválido: {d!r} (ex.: empresa.com.br)")
+    return d
+
+
+def _cnpj_valido(v: Optional[str]) -> Optional[str]:
+    from app import cnpj
+
+    if v is None:
+        return None
+    if not cnpj.valido(v):
+        raise ValueError("CNPJ inválido (confira os números)")
+    return cnpj.normalizar(v)
+
+
+class AreaResumo(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nome: str
+
+
+class AreaRead(AreaResumo):
+    pessoas: int = 0
+    projetos: int = 0
+
+
+class AreaNova(BaseModel):
+    nome: str = Field(..., min_length=2, max_length=100)
+
+    @field_validator("nome", mode="before")
+    @classmethod
+    def _limpar(cls, v: Any) -> Any:
+        return _strip_ou_none(v)
+
+
+class EmpresaNova(BaseModel):
+    nome: str = Field(..., min_length=2, max_length=200)
+    cnpj: str = Field(..., description="Com ou sem pontuação")
+    dominios: List[str] = Field(..., min_length=1, max_length=10, description='Domínios de e-mail aceitos, ex.: ["empresa.com.br"]')
+    areas: List[str] = Field(default_factory=list, max_length=50, description="Áreas iniciais (ex.: PMO de TI)")
+
+    @field_validator("nome", mode="before")
+    @classmethod
+    def _limpar(cls, v: Any) -> Any:
+        return _strip_ou_none(v)
+
+    _cnpj = field_validator("cnpj")(classmethod(lambda cls, v: _cnpj_valido(v)))
+
+    @field_validator("dominios")
+    @classmethod
+    def _dominios(cls, v: List[str]) -> List[str]:
+        return sorted({_dominio_valido(d) for d in v})
+
+    @field_validator("areas")
+    @classmethod
+    def _areas(cls, v: List[str]) -> List[str]:
+        nomes = [a.strip() for a in v if a and a.strip()]
+        if any(len(a) > 100 or len(a) < 2 for a in nomes):
+            raise ValueError("cada área precisa ter de 2 a 100 caracteres")
+        return list(dict.fromkeys(nomes))
+
+
+class EmpresaAtualizar(BaseModel):
+    nome: Optional[str] = Field(None, min_length=2, max_length=200)
+    dominios: Optional[List[str]] = Field(None, min_length=1, max_length=10)
+    ativa: Optional[bool] = None
+
+    @field_validator("dominios")
+    @classmethod
+    def _dominios(cls, v: Optional[List[str]]) -> Optional[List[str]]:
+        return None if v is None else sorted({_dominio_valido(d) for d in v})
+
+    @model_validator(mode="after")
+    def _obrigatorios(self) -> "EmpresaAtualizar":
+        _proibir_nulos(self, ("nome", "dominios", "ativa"))
+        return self
+
+
+class EmpresaRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nome: str
+    cnpj: Optional[str]
+    dominios: List[str]
+    ativa: bool
+    areas: List[AreaResumo] = []
+    pessoas: int = 0
+    pendentes: int = 0
+
+
+class CadastroConta(BaseModel):
+    """Conta nova pela tela de cadastro: entra como pendente até o TI/RH da empresa aprovar."""
+
+    cnpj: str
+    nome: str = Field(..., min_length=2, max_length=150)
+    email: EmailStr
+    senha: str = Field(..., min_length=SENHA_MIN, max_length=SENHA_MAX)
+
+    @field_validator("nome", mode="before")
+    @classmethod
+    def _limpar(cls, v: Any) -> Any:
+        return _strip_ou_none(v)
+
+    _cnpj = field_validator("cnpj")(classmethod(lambda cls, v: _cnpj_valido(v)))
+
+
+PapelNaEmpresa = Literal["gerente", "membro", "acessos"]
+
+
+class PessoaEmpresa(BaseModel):
+    """O que o TI/RH vê de cada pessoa: dados de acesso, nunca projetos."""
+
+    id: int
+    nome: str
+    email: str
+    papel: PapelUsuario
+    ativo: bool
+    aguardando_aprovacao: bool
+    areas: List[AreaResumo]
+    criado_em: InstanteUTC
+
+
+class AprovarConta(BaseModel):
+    papel: PapelNaEmpresa = Field("membro", description='"gerente" = PMO (cria projetos); "acessos" = TI/RH')
+    area_ids: List[IdBanco] = Field(default_factory=list, max_length=50)
+
+
+class AtualizarPessoa(BaseModel):
+    papel: Optional[PapelNaEmpresa] = None
+    area_ids: Optional[List[IdBanco]] = Field(None, max_length=50)
+    ativo: Optional[bool] = None
+
+    @model_validator(mode="after")
+    def _obrigatorios(self) -> "AtualizarPessoa":
+        _proibir_nulos(self, ("papel", "area_ids", "ativo"))
+        return self
+
+
+class PessoaNova(BaseModel):
+    """Conta criada direto (pelo TI/RH ou pelo operador), com senha provisória: troca obrigatória no 1º login."""
+
+    nome: str = Field(..., min_length=2, max_length=150)
+    email: EmailStr
+    senha_provisoria: str = Field(..., min_length=SENHA_MIN, max_length=SENHA_MAX)
+    papel: PapelNaEmpresa = "membro"
+    area_ids: List[IdBanco] = Field(default_factory=list, max_length=50)
+
+    @field_validator("nome", mode="before")
+    @classmethod
+    def _limpar(cls, v: Any) -> Any:
+        return _strip_ou_none(v)

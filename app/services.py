@@ -26,6 +26,7 @@ from app.models import (
     PILARES_PADRAO,
     Fase,
     ItemOrcamento,
+    UsuarioArea,
     Pilar,
     PapelProjeto,
     PapelUsuario,
@@ -88,6 +89,27 @@ class PlanilhaInvalida(Exception):
 # ---------- Modo 1 e base do Modo 2 ----------
 
 
+class AreaInvalida(ValueError):
+    """Área do projeto novo: a pessoa não está nela (ou tem várias e não escolheu)."""
+
+
+def area_do_novo_projeto(db: Session, usuario: Usuario, area_id: Optional[int]) -> Optional[int]:
+    """
+    O projeto nasce numa das áreas de quem cria. Com uma área só, ela; com várias, é preciso escolher.
+    Sem área nenhuma (ex.: empresa sem áreas), o projeto fica sem área: só os convidados o veem.
+    """
+    if usuario.empresa_id is None:
+        raise AreaInvalida("Sua conta não está ligada a uma empresa: fale com o TI/RH.")
+    minhas = list(db.scalars(select(UsuarioArea.area_id).where(UsuarioArea.usuario_id == usuario.id)))
+    if area_id is not None:
+        if area_id not in minhas:
+            raise AreaInvalida("Escolha uma das suas áreas para o projeto.")
+        return area_id
+    if len(minhas) > 1:
+        raise AreaInvalida("Você está em mais de uma área: escolha em qual o projeto vai ficar.")
+    return minhas[0] if minhas else None
+
+
 def criar_projeto_com_fases(
     db: Session,
     dono: Usuario,
@@ -95,16 +117,20 @@ def criar_projeto_com_fases(
     orcamento_aprovado: Optional[Decimal] = None,
     data_inicio: Optional[date] = None,
     modelo_fases: str = "waterfall",
+    area_id: Optional[int] = None,
 ) -> Projeto:
     """
     Cria o projeto com as 5 fases do Waterfall (modelo "waterfall") ou sem fases ("em_branco");
-    o criador vira dono e membro. Não faz commit (responsabilidade de quem chama).
+    o criador vira dono e membro. O projeto fica na empresa do dono e na área indicada (já validada:
+    ver `area_do_novo_projeto`). Não faz commit (responsabilidade de quem chama).
     """
     projeto = Projeto(
         nome_projeto=nome_projeto,
         orcamento_aprovado=orcamento_aprovado,
         data_inicio=data_inicio,
         dono=dono,
+        empresa_id=dono.empresa_id,
+        area_id=area_id,
     )
     titulos = FASES_WATERFALL if modelo_fases == "waterfall" else ()
     projeto.fases = [Fase(titulo=titulo, ordem_sequencia=ordem) for ordem, titulo in enumerate(titulos, start=1)]

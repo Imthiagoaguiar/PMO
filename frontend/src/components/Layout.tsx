@@ -1,5 +1,5 @@
 import { useIsFetching, useIsMutating, useMutation } from "@tanstack/react-query"
-import { Bell, BellOff, ChevronDown, FolderKanban, KeyRound, ListChecks, Loader2, LogOut, Radar, ScrollText, ShieldCheck, Users } from "lucide-react"
+import { Bell, BellOff, Building2, ChevronDown, FolderKanban, KeyRound, ListChecks, Loader2, LogOut, Radar, ScrollText, ShieldCheck, UserCheck, Users } from "lucide-react"
 import { toast } from "sonner"
 import { useState } from "react"
 import { NavLink, Outlet, useNavigate } from "react-router"
@@ -67,13 +67,20 @@ export function Layout() {
     <div className="min-h-svh">
       <header className="sticky top-0 z-30 border-t-[3px] border-b border-t-marca bg-card/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4">
-          <NavLink to="/projetos" className="mr-4 flex items-center gap-2" aria-label="OMPY: projetos">
+          <NavLink to={usuario.papel === "acessos" ? "/acessos" : "/projetos"} className="mr-4 flex items-center gap-2" aria-label="Página inicial do OMPY">
             <Logo />
             <span className="hidden text-lg font-extrabold tracking-tight md:inline">OMPY</span>
           </NavLink>
           <nav className="flex flex-1 items-center gap-1">
-            <ItemMenu para="/projetos" icone={FolderKanban}>Projetos</ItemMenu>
-            <ItemMenu para="/minhas-tarefas" icone={ListChecks}>Minhas tarefas</ItemMenu>
+            {usuario.papel === "acessos" ? (
+              <ItemMenu para="/acessos" icone={UserCheck}>Acessos</ItemMenu>
+            ) : (
+              <>
+                <ItemMenu para="/projetos" icone={FolderKanban}>Projetos</ItemMenu>
+                <ItemMenu para="/minhas-tarefas" icone={ListChecks}>Minhas tarefas</ItemMenu>
+              </>
+            )}
+            {admin && <ItemMenu para="/empresas" icone={Building2}>Empresas</ItemMenu>}
             {admin && <ItemMenu para="/usuarios" icone={Users}>Usuários</ItemMenu>}
             {admin && <ItemMenu para="/auditoria" icone={ScrollText}>Auditoria</ItemMenu>}
             {usuario.pode_ver_vigia && <ItemMenu para="/vigia" icone={Radar}>Vigia</ItemMenu>}

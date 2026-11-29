@@ -30,6 +30,7 @@ ROTAS_PUBLICAS = {
     ("POST", "/auth/logout"),         # só apaga o cookie; funciona mesmo com sessão expirada
     ("POST", "/auth/esqueci-senha"),  # quem esqueceu a senha não tem token; resposta igual para todo e-mail
     ("POST", "/auth/redefinir-senha"),  # usa o link de 30 min do e-mail, não o access token
+    ("POST", "/auth/cadastro"),       # pedido de conta (CNPJ + e-mail da empresa): fica pendente até o TI/RH aprovar
 }
 MENSAGEM_401 = {"detail": "Não autenticado."}
 

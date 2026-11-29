@@ -271,12 +271,12 @@ def test_modelo_potx_e_recusas(client, c):
     assert r.status_code == 422 and "não é um PowerPoint" in r.json()["detail"]
     r = _enviar_modelo(client, c, _modelo_pptx(macro=True))
     assert r.status_code == 422 and "macro" in r.json()["detail"]
-    assert _enviar_modelo(client, c, _modelo_pptx(), quem="gerente").status_code == 403
+    assert _enviar_modelo(client, c, _modelo_pptx(), quem="editora").status_code == 403
 
 
 def test_excluir_modelo_e_modelo_inexistente(client, c):
     modelo = _enviar_modelo(client, c, _modelo_pptx()).json()
-    assert client.delete(f"/modelos-apresentacao/{modelo['id']}", headers=c["h"]["gerente"]).status_code == 403
+    assert client.delete(f"/modelos-apresentacao/{modelo['id']}", headers=c["h"]["editora"]).status_code == 403
     assert client.delete(f"/modelos-apresentacao/{modelo['id']}", headers=c["h"]["admin"]).status_code == 204
     r = client.post(f"/projetos/{c['id']}/apresentacao", json={"slides": [{"tipo": "capa"}], "modelo_id": modelo["id"]},
                     headers=c["h"]["gerente"])

@@ -58,7 +58,8 @@ def processar(importacao_id: int) -> Optional[int]:
             tarefas = services.validar_tarefas(df)
 
             _progresso(40, "Gravando o cronograma")
-            projeto = services.criar_projeto_com_fases(db, usuario, imp.nome_projeto, imp.orcamento_aprovado, imp.data_inicio)
+            projeto = services.criar_projeto_com_fases(db, usuario, imp.nome_projeto, imp.orcamento_aprovado, imp.data_inicio,
+                                                       area_id=imp.area_id)
             db.flush()
             services.gravar_tarefas_em_lote(
                 db, projeto, tarefas,

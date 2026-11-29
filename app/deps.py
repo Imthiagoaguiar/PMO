@@ -6,7 +6,7 @@ from typing import Annotated, Any, Callable, Dict, Optional
 import jwt
 from fastapi import Depends, HTTPException, Path, Query, status
 from fastapi.security import OAuth2PasswordBearer
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm.exc import StaleDataError
 from sqlalchemy.orm import Session, selectinload
@@ -23,6 +23,7 @@ from app.models import (
     StatusProjeto,
     Tarefa,
     Usuario,
+    UsuarioArea,
 )
 from app.security import ID_MAXIMO, decodificar_access_token
 
@@ -124,7 +125,7 @@ def get_usuario_sessao(
 
     # Busca no banco a cada requisição: desativar um usuário corta o acesso na hora,
     # e o papel vem sempre do banco (nunca confiamos no que está dentro do token).
-    if usuario is None or not usuario.ativo:
+    if usuario is None or not usuario.ativo or usuario.aguardando_aprovacao:
         raise nao_autenticado
     return usuario
 
@@ -161,10 +162,20 @@ def exigir_papel(*papeis: PapelUsuario) -> Callable[..., Usuario]:
 
 
 def filtrar_projetos_visiveis(query: Select, usuario: Usuario) -> Select:
-    """Admin vê tudo; os demais só veem projetos dos quais são membros."""
+    """
+    Isolamento do SaaS. Ninguém vê projeto de OUTRA empresa. Dentro da empresa, a pessoa vê os projetos das
+    áreas em que está (sem ser membro, como visualizadora) e os projetos para os quais foi convidada.
+    TI/RH (papel "acessos") cuida das contas e das áreas, mas só vê projeto se for convidado.
+    Admin = operador da plataforma: por enquanto ainda vê tudo (o plano A tira esse acesso na fase 2).
+    """
     if usuario.papel == PapelUsuario.ADMIN:
         return query
-    return query.where(Projeto.membros.any(ProjetoMembro.usuario_id == usuario.id))
+    convidado = Projeto.membros.any(ProjetoMembro.usuario_id == usuario.id)
+    da_empresa = Projeto.empresa_id == usuario.empresa_id
+    if usuario.papel == PapelUsuario.ACESSOS or usuario.empresa_id is None:
+        return query.where(da_empresa, convidado)
+    minhas_areas = select(UsuarioArea.area_id).where(UsuarioArea.usuario_id == usuario.id)
+    return query.where(da_empresa, or_(convidado, Projeto.area_id.in_(minhas_areas)))
 
 
 def obter_projeto_visivel(
@@ -225,6 +236,11 @@ def obter_projeto_com_secao(db: Session, projeto_id: int, usuario: Usuario, seca
 #                   (só com o que pode ver) e comentar (se os comentários estiverem liberados)
 #   editor       -> + alterar dados do projeto (inclusive status) e o cronograma
 #   dono / admin -> + gerenciar membros e excluir o projeto
+
+
+def mesma_empresa(usuario: Usuario, outro: Optional[Usuario]) -> bool:
+    """Para convidar, escolher responsável etc.: só gente da mesma empresa (o admin da plataforma, qualquer uma)."""
+    return outro is not None and (usuario.papel == PapelUsuario.ADMIN or outro.empresa_id == usuario.empresa_id)
 
 
 def pode_gerenciar(projeto: Projeto, usuario: Usuario) -> bool:

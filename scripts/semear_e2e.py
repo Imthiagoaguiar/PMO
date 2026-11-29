@@ -7,7 +7,7 @@ import os
 import sys
 
 from app.database import Base, SessionLocal, engine
-from app.models import PapelProjeto, PapelUsuario, ProjetoMembro, Tarefa, Usuario
+from app.models import Area, Empresa, PapelProjeto, PapelUsuario, ProjetoMembro, Tarefa, Usuario
 from app.security import gerar_hash_senha
 from app import services
 
@@ -19,6 +19,12 @@ if not os.environ.get("DATABASE_URL", "").startswith("sqlite:///") or "e2e" not 
 Base.metadata.create_all(engine)
 with SessionLocal() as db:
     hash_ = gerar_hash_senha(SENHA)
+    # SaaS: todos na "Empresa E2E" (CNPJ válido, domínio e2e.com). Sem áreas para os de sempre: cada um só vê
+    # os projetos em que é membro. A área "PMO de Teste" é do teste de cadastro/aprovação (acessos.spec.ts).
+    empresa = Empresa(nome="Empresa E2E", cnpj="11222333000181", dominios=["e2e.com"])
+    empresa.areas = [Area(nome="PMO de Teste")]
+    db.add(empresa)
+    db.flush()
     gil = Usuario(email="gerente@e2e.com", nome="Gil Gerente", senha_hash=hash_, papel=PapelUsuario.GERENTE)
     eva = Usuario(email="editora@e2e.com", nome="Eva Editora", senha_hash=hash_, papel=PapelUsuario.MEMBRO)
     lia = Usuario(email="leitora@e2e.com", nome="Lia Leitora", senha_hash=hash_, papel=PapelUsuario.MEMBRO)
@@ -26,7 +32,11 @@ with SessionLocal() as db:
     rui = Usuario(email="esqueceu@e2e.com", nome="Rui Esquecido", senha_hash=hash_, papel=PapelUsuario.MEMBRO)
     # Admin só para a varredura das telas de administração (Usuários, Auditoria, Vigia).
     ana = Usuario(email="admin@e2e.com", nome="Ana Admin", senha_hash=hash_, papel=PapelUsuario.ADMIN)
-    db.add_all([gil, eva, lia, rui, ana])
+    # TI/RH da empresa: aprova as contas criadas pelo cadastro (não vê projetos).
+    rh = Usuario(email="rh@e2e.com", nome="Rita RH", senha_hash=hash_, papel=PapelUsuario.ACESSOS)
+    for u in (gil, eva, lia, rui, ana, rh):
+        u.empresa_id = empresa.id
+    db.add_all([gil, eva, lia, rui, ana, rh])
     db.flush()
     projeto = services.criar_projeto_com_fases(db, gil, "Implantação ERP")
     db.flush()

@@ -28,18 +28,19 @@ os.environ["GROQ_API_KEY"] = ""
 os.environ["CLERK_EMISSOR"] = ""
 os.environ["FILA_SINCRONA"] = "true"  # importação roda na hora (fakeredis): sem Redis nem worker  # ligado só nos testes de 2FA (test_dois_fatores.py)
 
-from typing import Callable, Dict  # noqa: E402
+from typing import Callable, Dict, Optional  # noqa: E402
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models import PapelUsuario, Usuario  # noqa: E402
+from app.models import Empresa, PapelUsuario, Usuario  # noqa: E402
 from app.rate_limit import resetar_todos  # noqa: E402
 from app.security import gerar_hash_senha  # noqa: E402
 
 SENHA = "SenhaForte!2026"
+EMPRESA_TESTE = 1
 
 
 @pytest.fixture(autouse=True)
@@ -47,6 +48,14 @@ def banco_limpo():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     resetar_todos()
+    # SaaS: todo usuário de teste é da "Empresa de teste" (id 1), sem áreas: cada um só vê os projetos em que é
+    # membro (como antes das empresas). Os testes de empresas/áreas criam as suas (tests/test_empresas_areas.py).
+    with SessionLocal() as db:
+        empresa = Empresa(nome="Empresa de teste", cnpj=None, dominios=["empresa.com.br"])
+        db.add(empresa)
+        db.commit()
+        # Id gerado pelo banco (com id fixo, o Postgres não avançaria a sequência e a próxima empresa colidiria).
+        assert empresa.id == EMPRESA_TESTE
     yield
 
 
@@ -58,11 +67,12 @@ def client():
 
 @pytest.fixture
 def criar_usuario() -> Callable[..., Usuario]:
-    def _criar(email: str, papel: PapelUsuario = PapelUsuario.MEMBRO, ativo: bool = True) -> Usuario:
+    def _criar(email: str, papel: PapelUsuario = PapelUsuario.MEMBRO, ativo: bool = True,
+               empresa_id: Optional[int] = EMPRESA_TESTE) -> Usuario:
         with SessionLocal() as db:
             usuario = Usuario(
                 email=email, nome=email.split("@")[0], senha_hash=gerar_hash_senha(SENHA),
-                papel=papel, ativo=ativo,
+                papel=papel, ativo=ativo, empresa_id=empresa_id,
             )
             db.add(usuario)
             db.commit()

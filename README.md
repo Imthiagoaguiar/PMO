@@ -13,7 +13,17 @@ Os nomes técnicos continuam `pmo` (pasta, pacote do front, serviços `com.pmo.*
   A planilha aceita fases próprias (criadas na ordem em que aparecem).
 - **Dependências entre tarefas**: "B só começa depois que A terminar" ou "C só termina depois de A". O sistema bloqueia
   o avanço que quebraria a regra, recusa ciclos e empurra as datas das sucessoras (dias úteis, em cascata).
-- Login próprio (JWT + refresh token em cookie httpOnly) ou Clerk; papéis admin/gerente/membro e, em cada projeto, editor ou visualizador. O visualizador vê o cronograma e só as partes que o editor liberar em
+- **SaaS com empresas isoladas** (plano A de privacidade, fase 1):
+  - Cada **empresa** (CNPJ + domínios de e-mail) é isolada: ninguém vê nada de outra empresa.
+  - Dentro dela, **áreas** (ex.: PMO de TI, PMO de ADM): quem é de uma área vê os projetos dela (sem ser membro, como
+    visualizador); projetos de outra área, só se for convidado. Uma pessoa pode estar em várias áreas.
+  - Cargos: **PMO** (cria projetos nas suas áreas), **membro** e **TI/RH** (portal **Acessos**: aprova contas, cria
+    áreas, define cargos, desativa quem sai; não vê projetos). Não existe "admin da empresa" que vê tudo.
+  - **Cadastro**: a pessoa informa o CNPJ e o e-mail do domínio da empresa; a conta fica pendente até o TI/RH aprovar.
+  - **Operador da plataforma** (papel admin): cadastra as empresas em **Empresas** e cria as primeiras contas com senha
+    provisória (troca obrigatória). Por enquanto ainda vê todos os projetos; a fase 2 tira esse acesso.
+  - Dados de antes das empresas ficaram em "Minha empresa", área "Geral" (migração `6bd353ebf51d`).
+- Login próprio (JWT + refresh token em cookie httpOnly) ou Clerk; em cada projeto, editor ou visualizador. O visualizador vê o cronograma e só as partes que o editor liberar em
   "Membros e histórico" → "O que os visualizadores podem ver" (padrão: pilares e linha do tempo; comentários, orçamento,
   Curva S, gargalos, arquivos, membros e histórico só se liberados). A regra vale na API e nas exportações (Excel, PDF,
   PowerPoint): sem o orçamento liberado, nem o financeiro dos pilares e da Curva S aparece.

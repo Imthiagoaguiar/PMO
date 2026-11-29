@@ -24,13 +24,15 @@ MAX_MODELOS = 20
 
 
 def _exigir_admin(usuario: Usuario) -> None:
-    if usuario.papel != PapelUsuario.ADMIN:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Só administradores gerenciam os modelos da empresa.")
+    """Modelos da empresa: quem cuida é o PMO (ou o operador). Cada empresa só vê e usa os seus."""
+    if usuario.papel not in (PapelUsuario.ADMIN, PapelUsuario.GERENTE):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Só o PMO gerencia os modelos da empresa.")
 
 
 @router.get("", response_model=List[ModeloApresentacaoRead])
 def listar_modelos(db: Session = Depends(get_db), usuario: Usuario = Depends(get_usuario_atual)) -> List[ModeloApresentacao]:
     return list(db.scalars(select(ModeloApresentacao).options(selectinload(ModeloApresentacao.enviado_por))
+                           .where(ModeloApresentacao.empresa_id == usuario.empresa_id)
                            .order_by(ModeloApresentacao.nome, ModeloApresentacao.id)))
 
 
@@ -42,7 +44,8 @@ def enviar_modelo(
     usuario: Usuario = Depends(get_usuario_atual),
 ) -> ModeloApresentacao:
     _exigir_admin(usuario)
-    if (db.scalar(select(func.count()).select_from(ModeloApresentacao)) or 0) >= MAX_MODELOS:
+    if (db.scalar(select(func.count()).select_from(ModeloApresentacao)
+                  .where(ModeloApresentacao.empresa_id == usuario.empresa_id)) or 0) >= MAX_MODELOS:
         raise HTTPException(status_code=422, detail=f"Limite de {MAX_MODELOS} modelos. Exclua um antes de enviar outro.")
     conteudo = arquivo.file.read(MAX_MB * 1024 * 1024 + 1)
     if len(conteudo) > MAX_MB * 1024 * 1024:
@@ -55,7 +58,8 @@ def enviar_modelo(
     destino = modelos_pptx.caminho(chave)
     destino.parent.mkdir(parents=True, exist_ok=True)
     destino.write_bytes(limpo)
-    modelo = ModeloApresentacao(nome=" ".join(nome.split())[:100], chave=chave, tamanho=len(limpo), enviado_por_id=usuario.id)
+    modelo = ModeloApresentacao(nome=" ".join(nome.split())[:100], chave=chave, tamanho=len(limpo), enviado_por_id=usuario.id,
+                                empresa_id=usuario.empresa_id)
     db.add(modelo)
     try:
         db.flush()
@@ -73,7 +77,7 @@ def enviar_modelo(
 def excluir_modelo(modelo_id: IdPath, db: Session = Depends(get_db), usuario: Usuario = Depends(get_usuario_atual)) -> None:
     _exigir_admin(usuario)
     modelo = db.get(ModeloApresentacao, modelo_id)
-    if modelo is None:
+    if modelo is None or modelo.empresa_id != usuario.empresa_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Modelo não encontrado.")
     chave = modelo.chave
     auditoria.registrar(db, "modelo_apresentacao.excluido", "modelo_apresentacao", modelo.id, usuario=usuario,

@@ -105,9 +105,10 @@ class CategoriaOrcamento(str, enum.Enum):
 
 
 class PapelUsuario(str, enum.Enum):
-    ADMIN = "admin"        # gerencia usuários e enxerga todos os projetos
-    GERENTE = "gerente"    # cria projetos (vira dono) e gerencia os membros deles
-    MEMBRO = "membro"      # enxerga apenas os projetos dos quais é membro
+    ADMIN = "admin"        # operador da plataforma (por enquanto ainda enxerga tudo; ver plano A)
+    GERENTE = "gerente"    # o cargo "PMO": cria projetos nas suas áreas (vira dono) e gerencia os membros deles
+    MEMBRO = "membro"      # vê os projetos das suas áreas (como visualizador) e participa dos que for convidado
+    ACESSOS = "acessos"    # TI/RH da empresa: aprova contas e cuida das áreas; NÃO vê projetos
 
 
 class PapelProjeto(str, enum.Enum):
@@ -120,6 +121,50 @@ class ProvedorAuth(str, enum.Enum):
     ENTRA_ID = "entra_id"  # Microsoft Entra ID (Azure AD) — futuro
     GOOGLE = "google"      # Google Workspace — futuro
     CLERK = "clerk"        # Clerk (claim "sub" = id do usuário no Clerk)
+
+
+# ---------- Empresas e áreas (SaaS) ----------
+
+
+class Empresa(Base):
+    """
+    Cliente do SaaS. Tudo é isolado por empresa: ninguém de uma empresa vê nada de outra.
+    Quem cria a conta informa o CNPJ e precisa de um e-mail de um dos `dominios` da empresa; o TI/RH aprova.
+    """
+
+    __tablename__ = "empresas"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nome: Mapped[str] = mapped_column(String(200), nullable=False)
+    cnpj: Mapped[Optional[str]] = mapped_column(String(14), unique=True)  # só os 14 dígitos
+    dominios: Mapped[list] = mapped_column(JSON, nullable=False, default=list)  # ex.: ["empresaa.com.br"]
+    ativa: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
+    criada_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    areas: Mapped[List["Area"]] = relationship(back_populates="empresa", order_by="Area.nome")
+
+
+class Area(Base):
+    """Área da empresa (ex.: PMO de TI, PMO de ADM): quem é de uma área não vê os projetos de outra."""
+
+    __tablename__ = "areas"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresas.id", ondelete="CASCADE"), nullable=False, index=True)
+    nome: Mapped[str] = mapped_column(String(100), nullable=False)
+
+    empresa: Mapped["Empresa"] = relationship(back_populates="areas")
+
+    __table_args__ = (UniqueConstraint("empresa_id", "nome", name="uq_area_empresa_nome"),)
+
+
+class UsuarioArea(Base):
+    """Em quais áreas cada pessoa está (pode estar em várias)."""
+
+    __tablename__ = "usuarios_areas"
+
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id", ondelete="CASCADE"), primary_key=True)
+    area_id: Mapped[int] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"), primary_key=True, index=True)
 
 
 # ---------- Usuários e sessões ----------
@@ -137,6 +182,9 @@ class Usuario(Base):
         _enum(PapelUsuario), default=PapelUsuario.MEMBRO, nullable=False
     )
     ativo: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    empresa_id: Mapped[Optional[int]] = mapped_column(ForeignKey("empresas.id", ondelete="RESTRICT"), index=True)
+    # Conta criada pela tela de cadastro: só entra depois que o TI/RH da empresa aprovar.
+    aguardando_aprovacao: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
 
     # Preparação para SSO: identificador do usuário no provedor externo (claim "sub"/"oid").
     provedor_auth: Mapped[ProvedorAuth] = mapped_column(
@@ -257,6 +305,9 @@ class Projeto(Base):
     dono_id: Mapped[int] = mapped_column(
         ForeignKey("usuarios.id", ondelete="RESTRICT"), nullable=False, index=True
     )
+    # Isolamento do SaaS: o projeto é da empresa e de UMA área dela (quem é da área vê; de fora, só convidado).
+    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresas.id", ondelete="RESTRICT"), nullable=False, index=True)
+    area_id: Mapped[Optional[int]] = mapped_column(ForeignKey("areas.id", ondelete="SET NULL"), index=True)
     # True: a "fase atual" é a primeira, na ordem, com tarefa pendente (Waterfall). False: as fases
     # são só agrupamentos, sem sequência (o projeto não segue a ordem).
     seguir_ordem_fases: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
@@ -627,6 +678,8 @@ class ModeloApresentacao(Base):
     __tablename__ = "modelos_apresentacao"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    # Modelo da empresa: cada empresa só vê (e usa) os seus.
+    empresa_id: Mapped[Optional[int]] = mapped_column(ForeignKey("empresas.id", ondelete="CASCADE"), index=True)
     nome: Mapped[str] = mapped_column(String(100), nullable=False)
     chave: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)  # nome do arquivo no disco
     tamanho: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -772,6 +825,7 @@ class Importacao(Base):
     nome_projeto: Mapped[str] = mapped_column(String(200), nullable=False)
     orcamento_aprovado: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2))
     data_inicio: Mapped[Optional[date]] = mapped_column(Date)
+    area_id: Mapped[Optional[int]] = mapped_column(ForeignKey("areas.id", ondelete="SET NULL"))  # área do projeto novo
     arquivo_nome: Mapped[str] = mapped_column(String(255), nullable=False)
     arquivo_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
     conteudo: Mapped[Optional[bytes]] = mapped_column(LargeBinary)  # apagado ao terminar
