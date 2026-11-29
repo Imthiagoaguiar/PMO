@@ -78,7 +78,7 @@ def alvo(client, criar_usuario, login) -> Dict:
            "rodada_id": 1, "importacao_id": 1, "dependencia_id": dep["id"], "marco_id": marco["id"],
            "item_id": item["id"], "lancamento_id": lanc["id"], "anexo_id": anexo["id"],
            "area_id": 1, "empresa_id": 1, "chamado_id": chamado["id"], "acesso_id": chamado["acessos"][0]["id"],
-           "agente_id": 1, "ocorrencia_id": 1}
+           "bug_id": 1, "mensagem_id": 1, "conversa_id": 1}
     return {"h": h, "ids": ids}
 
 

@@ -5,31 +5,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import * as fmt from "@/lib/formato"
-import {
-  NOMES_GRAVIDADE,
-  NOMES_SITUACAO_AGENTE,
-  NOMES_STATUS_CHAMADO,
-  type Chamado,
-  type Gravidade,
-  type SituacaoAgente,
-  type StatusChamado,
-} from "@/lib/tiposSuporte"
+import { NOMES_GRAVIDADE, NOMES_STATUS_CHAMADO, type Chamado, type Gravidade, type StatusChamado } from "@/lib/tiposSuporte"
 import { cn } from "@/lib/utils"
-
-/** Ponto + nome: a cor nunca é a única pista (o texto diz a situação). */
-export function Situacao({ situacao, className }: { situacao: SituacaoAgente; className?: string }) {
-  return (
-    <span className={cn("inline-flex items-center gap-1.5 text-sm", className)}>
-      <span aria-hidden className={cn("size-2.5 rounded-full", {
-        "bg-situacao-ok": situacao === "ok",
-        "bg-situacao-alerta": situacao === "alerta",
-        "bg-situacao-erro": situacao === "erro",
-        "bg-situacao-desligado": situacao === "desligado" || situacao === "revogado",
-      })} />
-      {NOMES_SITUACAO_AGENTE[situacao]}
-    </span>
-  )
-}
 
 export function GravidadeBadge({ gravidade }: { gravidade: Gravidade }) {
   return (
@@ -49,14 +26,21 @@ export function StatusChamadoBadge({ status }: { status: StatusChamado }) {
 }
 
 /** Descrição, conversa e o campo de resposta. `extra`: o que cada lado mostra (acesso ao projeto, ações). */
-export function ConversaChamado({ chamado, aoResponder, enviando, extra, lado }: {
+export function ConversaChamado({ chamado, aoResponder, enviando, extra, lado, sugestao }: {
   chamado: Chamado
   aoResponder: (texto: string) => Promise<unknown>
   enviando: boolean
   extra?: ReactNode
   lado: "cliente" | "suporte"
+  /** Texto para pôr no campo de resposta (ex.: o rascunho da triagem); `n` muda a cada clique. */
+  sugestao?: { texto: string; n: number } | null
 }) {
   const [texto, setTexto] = useState("")
+  const [sugestaoUsada, setSugestaoUsada] = useState(sugestao?.n)
+  if (sugestao && sugestao.n !== sugestaoUsada) {
+    setSugestaoUsada(sugestao.n)
+    setTexto(sugestao.texto)
+  }
   async function enviar(e: FormEvent) {
     e.preventDefault()
     if (!texto.trim()) return

@@ -22,6 +22,7 @@ const Acessos = lazy(() => import("@/pages/Acessos").then((m) => ({ default: m.A
 const Empresas = lazy(() => import("@/pages/Empresas").then((m) => ({ default: m.Empresas })))
 const Suporte = lazy(() => import("@/pages/Suporte").then((m) => ({ default: m.Suporte })))
 const Central = lazy(() => import("@/pages/Central").then((m) => ({ default: m.Central })))
+const Termos = lazy(() => import("@/pages/Termos").then((m) => ({ default: m.Termos })))
 const Cadastro = lazy(() => import("@/pages/Cadastro").then((m) => ({ default: m.Cadastro })))
 
 function Pagina({ children }: { children: ReactNode }) {
@@ -71,6 +72,7 @@ export const rotas = [
   { path: "/redefinir-senha", element: <RedefinirSenha />, errorElement: <ErroDeTela /> },
   // Conta nova com o CNPJ da empresa: fica pendente até o TI/RH aprovar.
   { path: "/cadastro", element: <Pagina><Cadastro /></Pagina>, errorElement: <ErroDeTela /> },
+  { path: "/termos", element: <Pagina><Termos /></Pagina>, errorElement: <ErroDeTela /> },
   // Central de suporte do operador: tela cheia, fora do layout dos clientes.
   {
     path: "/central",

@@ -5,7 +5,6 @@ import { toast } from "sonner"
 
 import { SENHA_MIN } from "@/components/AlterarSenha"
 import { Cabecalho, Campo, Carregando, ErroCarregar, NOMES_PAPEL_USUARIO, Vazio } from "@/components/comum"
-import { ComputadoresDaEmpresa } from "@/components/suporte/ComputadoresDaEmpresa"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -344,12 +343,10 @@ export function Acessos() {
           <TabsTrigger value="pendentes">Pedidos pendentes{pendentes ? ` (${pendentes})` : ""}</TabsTrigger>
           <TabsTrigger value="pessoas">Pessoas</TabsTrigger>
           <TabsTrigger value="areas">Áreas</TabsTrigger>
-          <TabsTrigger value="computadores">Computadores</TabsTrigger>
         </TabsList>
         <TabsContent value="pendentes"><Pendentes pessoas={pessoas.data} areas={areas.data} /></TabsContent>
         <TabsContent value="pessoas"><Pessoas pessoas={pessoas.data} areas={areas.data} /></TabsContent>
         <TabsContent value="areas" className="max-w-2xl"><Areas areas={areas.data} /></TabsContent>
-        <TabsContent value="computadores"><ComputadoresDaEmpresa /></TabsContent>
       </Tabs>
     </>
   )

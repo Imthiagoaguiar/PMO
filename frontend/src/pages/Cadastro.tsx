@@ -89,6 +89,9 @@ export function Cadastro() {
               <Button type="submit" carregando={enviando} disabled={enviando || senhasDiferentes}>
                 {enviando ? "Enviando..." : "Pedir acesso"}
               </Button>
+              <p className="text-center text-xs text-muted-foreground">
+                Ao pedir acesso você concorda com os <Link to="/termos" className="underline">termos de uso e privacidade</Link>.
+              </p>
               <Link to="/login" className="text-center text-sm text-muted-foreground hover:underline">Já tenho conta</Link>
             </form>
           )}

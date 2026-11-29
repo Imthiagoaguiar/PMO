@@ -142,9 +142,6 @@ class Empresa(Base):
     dominios: Mapped[list] = mapped_column(JSON, nullable=False, default=list)  # ex.: ["empresaa.com.br"]
     ativa: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
     criada_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    # Código que o TI/RH usa para instalar o agente de monitoramento nos computadores (só o hash fica aqui).
-    codigo_agente_hash: Mapped[Optional[str]] = mapped_column(String(64), unique=True)
-    codigo_agente_criado_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
     areas: Mapped[List["Area"]] = relationship(back_populates="empresa", order_by="Area.nome")
 
@@ -886,7 +883,8 @@ class Chamado(Base):
     status: Mapped[StatusChamado] = mapped_column(_enum(StatusChamado, 30), nullable=False, default=StatusChamado.ABERTO,
                                                   index=True)
     projeto_id: Mapped[Optional[int]] = mapped_column(ForeignKey("projetos.id", ondelete="SET NULL"))
-    agente_id: Mapped[Optional[int]] = mapped_column(ForeignKey("agentes.id", ondelete="SET NULL"))
+    # Triagem do agente do SAC (Groq): resumo, categoria, gravidade sugerida, bugs relacionados, rascunho de resposta.
+    triagem: Mapped[Optional[dict]] = mapped_column(JsonCifrado)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     resolvido_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
@@ -935,43 +933,42 @@ class AcessoSuporte(Base):
     autorizado_por: Mapped[Optional["Usuario"]] = relationship(foreign_keys=[autorizado_por_id])
 
 
-class Agente(Base):
-    """Agente de monitoramento instalado num computador do cliente. Manda só dados técnicos, nunca conteúdo."""
+class Bug(Base):
+    """
+    Erro do CÓDIGO, agrupado: todas as ocorrências com a mesma assinatura (tipo do erro + onde no código) são o
+    mesmo bug. Só dados técnicos: tipo, mensagem limpa (sem textos, números nem e-mails), pilha de chamadas, versão.
+    """
 
-    __tablename__ = "agentes"
+    __tablename__ = "bugs"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    empresa_id: Mapped[int] = mapped_column(ForeignKey("empresas.id", ondelete="CASCADE"), nullable=False, index=True)
-    nome: Mapped[str] = mapped_column(String(100), nullable=False)  # nome do computador
-    sistema: Mapped[str] = mapped_column(String(100), nullable=False)
-    versao: Mapped[str] = mapped_column(String(30), nullable=False)
-    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
-    registrado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    visto_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), index=True)
-    ip: Mapped[Optional[str]] = mapped_column(String(45))
-    cidade: Mapped[Optional[str]] = mapped_column(String(100))
-    estado: Mapped[Optional[str]] = mapped_column(String(100))
-    pais: Mapped[Optional[str]] = mapped_column(String(2))
-    latitude: Mapped[Optional[float]] = mapped_column(Float)
-    longitude: Mapped[Optional[float]] = mapped_column(Float)
-    metricas: Mapped[Optional[dict]] = mapped_column(JSON)  # cpu, memória, disco, latência até o OMPY
-    situacao: Mapped[str] = mapped_column(String(20), nullable=False, default="ok")  # ok, alerta, erro
-    ultimo_erro: Mapped[Optional[str]] = mapped_column(String(500))
-    revogado_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-
-    empresa: Mapped["Empresa"] = relationship()
+    assinatura: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)
+    origem: Mapped[str] = mapped_column(String(20), nullable=False)  # servidor, app
+    tipo: Mapped[str] = mapped_column(String(120), nullable=False)  # ex.: KeyError, TypeError
+    titulo: Mapped[str] = mapped_column(String(300), nullable=False)
+    onde: Mapped[Optional[str]] = mapped_column(String(300))  # primeira linha do NOSSO código na pilha
+    pilha: Mapped[Optional[list]] = mapped_column(JSON)  # ["app/routers/x.py:120 em f: codigo", ...]
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="aberto", index=True)  # aberto, resolvido, ignorado
+    ocorrencias: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    primeira_vez: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    ultima_vez: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+    ultima_versao: Mapped[Optional[str]] = mapped_column(String(40))
+    resolvido_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    nota: Mapped[Optional[str]] = mapped_column(Text)  # anotação do operador
 
 
 class Ocorrencia(Base):
-    """Problema detectado (agente, erro no servidor, erro no app): onde foi, quando e com quem."""
+    """Cada vez que um bug aconteceu: onde (cidade pelo IP), quando, em qual empresa, versão e navegador."""
 
     __tablename__ = "ocorrencias"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     empresa_id: Mapped[Optional[int]] = mapped_column(ForeignKey("empresas.id", ondelete="CASCADE"), index=True)
-    agente_id: Mapped[Optional[int]] = mapped_column(ForeignKey("agentes.id", ondelete="SET NULL"), index=True)
+    bug_id: Mapped[Optional[int]] = mapped_column(ForeignKey("bugs.id", ondelete="SET NULL"), index=True)
+    versao: Mapped[Optional[str]] = mapped_column(String(40))
+    navegador: Mapped[Optional[str]] = mapped_column(String(60))
     usuario_id: Mapped[Optional[int]] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"))
-    origem: Mapped[str] = mapped_column(String(20), nullable=False)  # agente, servidor, app
+    origem: Mapped[str] = mapped_column(String(20), nullable=False)  # servidor, app
     tipo: Mapped[str] = mapped_column(String(60), nullable=False)
     mensagem: Mapped[str] = mapped_column(String(500), nullable=False)
     rota: Mapped[Optional[str]] = mapped_column(String(200))
@@ -985,7 +982,7 @@ class Ocorrencia(Base):
     resolvida_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
     empresa: Mapped[Optional["Empresa"]] = relationship()
-    agente: Mapped[Optional["Agente"]] = relationship()
+    bug: Mapped[Optional["Bug"]] = relationship()
 
 
 class Presenca(Base):
@@ -1011,6 +1008,58 @@ class Presenca(Base):
 
     usuario: Mapped["Usuario"] = relationship()
     empresa: Mapped[Optional["Empresa"]] = relationship()
+
+
+class MensagemSac(Base):
+    """
+    Mensagem que chegou ao SAC por e-mail (webhook) e ainda não virou chamado, ou que virou (chamado_id). Sem empresa
+    reconhecida pelo domínio do remetente, fica na caixa de entrada da central para o operador decidir.
+    """
+
+    __tablename__ = "mensagens_sac"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    canal: Mapped[str] = mapped_column(String(20), nullable=False, default="email")
+    remetente: Mapped[str] = mapped_column(TextoCifrado, nullable=False)
+    assunto: Mapped[Optional[str]] = mapped_column(TextoCifrado)
+    texto: Mapped[str] = mapped_column(TextoCifrado, nullable=False)
+    recebida_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+    empresa_id: Mapped[Optional[int]] = mapped_column(ForeignKey("empresas.id", ondelete="CASCADE"), index=True)
+    chamado_id: Mapped[Optional[int]] = mapped_column(ForeignKey("chamados.id", ondelete="SET NULL"))
+    descartada_em: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+    empresa: Mapped[Optional["Empresa"]] = relationship()
+
+
+class ConversaMente(Base):
+    """Conversa do operador com a mente pensante (Claude, Managed Agents): só código e bugs, nunca dados de cliente."""
+
+    __tablename__ = "conversas_mente"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    titulo: Mapped[str] = mapped_column(String(200), nullable=False)
+    sessao_id: Mapped[Optional[str]] = mapped_column(String(100))  # sessão na Anthropic
+    bug_id: Mapped[Optional[int]] = mapped_column(ForeignKey("bugs.id", ondelete="SET NULL"))
+    situacao: Mapped[str] = mapped_column(String(20), nullable=False, default="parada")  # parada, pensando, erro
+    erro: Mapped[Optional[str]] = mapped_column(String(500))
+    criada_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    atualizada_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+
+    mensagens: Mapped[List["MensagemMente"]] = relationship(
+        back_populates="conversa", cascade="all, delete-orphan", order_by="MensagemMente.id")
+
+
+class MensagemMente(Base):
+    __tablename__ = "mensagens_mente"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conversa_id: Mapped[int] = mapped_column(ForeignKey("conversas_mente.id", ondelete="CASCADE"), nullable=False, index=True)
+    papel: Mapped[str] = mapped_column(String(20), nullable=False)  # operador, mente, ferramenta, arquivo
+    texto: Mapped[str] = mapped_column(Text, nullable=False)
+    evento_id: Mapped[Optional[str]] = mapped_column(String(100))  # id do evento na sessão (sem duplicar)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    conversa: Mapped["ConversaMente"] = relationship(back_populates="mensagens")
 
 
 # Textos dos projetos cifrados com a chave da empresa (app/cifra_orm.py).

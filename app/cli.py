@@ -6,6 +6,7 @@ Comandos administrativos.
     python -m app.cli redefinir-senha --email admin@empresa.com.br [--desligar-2fa]
     python -m app.cli gerar-chave-mestra
     python -m app.cli cifrar-arquivos
+    python -m app.cli mente-configurar
 
 `criar-admin` pede a senha no terminal (não fica no histórico do shell).
 `redefinir-senha` é a saída para quem esqueceu a senha e não recebe o e-mail de "Esqueci minha senha" (ex.: o único
@@ -13,6 +14,7 @@ admin): pede a nova senha no terminal, desbloqueia a conta e derruba as sessões
 desliga a verificação em duas etapas (celular perdido); um admin terá de ativá-la de novo ao entrar.
 `gerar-chave-mestra` mostra uma CHAVE_MESTRA nova (só no primeiro uso: trocar depois torna os dados ilegíveis).
 `cifrar-arquivos` cifra os anexos e modelos de slides gravados antes da cifra (os novos já nascem cifrados).
+`mente-configurar` cria (ou atualiza) na Anthropic o agente e o ambiente da mente pensante e mostra os ids para o .env.
 `limpar-tokens` apaga refresh tokens vencidos ou revogados — agende para rodar 1x por dia (cron).
 """
 
@@ -140,6 +142,7 @@ def main() -> None:
     redefinir.add_argument("--desligar-2fa", action="store_true", help="Também desliga a verificação em duas etapas")
     sub.add_parser("gerar-chave-mestra", help="Mostra uma CHAVE_MESTRA nova para o .env (só no primeiro uso)")
     sub.add_parser("cifrar-arquivos", help="Cifra os anexos e modelos gravados antes da cifra")
+    sub.add_parser("mente-configurar", help="Cria/atualiza o agente e o ambiente da mente pensante (Claude)")
 
     args = parser.parse_args()
     if args.comando == "criar-admin":
@@ -154,6 +157,16 @@ def main() -> None:
         print(gerar_chave_mestra())
     elif args.comando == "cifrar-arquivos":
         cifrar_arquivos()
+    elif args.comando == "mente-configurar":
+        from app import mente
+
+        try:
+            ids = mente.configurar()
+        except mente.MenteIndisponivel as exc:
+            sys.exit(str(exc))
+        print("Pronto. Coloque (ou confira) no .env e reinicie a API:")
+        for chave, valor in ids.items():
+            print(f"{chave}={valor}")
 
 
 if __name__ == "__main__":

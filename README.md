@@ -377,16 +377,14 @@ O arquivo sem cifra é apagado depois.
 
 ### Central de suporte (operador)
 
-`/central` é a tela do operador da plataforma, fora do app dos clientes, e se atualiza sozinha a cada 10 s. Ela mostra:
-- **Indicadores:** pessoas online, tempo médio logado (7 dias), IPs públicos (24 h), computadores ligados e com problema, chamados e problemas.
-- **Mapa ao vivo:** OpenStreetMap, com a cidade aproximada pelo IP.
-- **Abas:** chamados, computadores, IPs públicos e problemas.
+`/central` é a tela do operador da plataforma, fora do app dos clientes, e se atualiza sozinha a cada 10 s.
+- **Indicadores:** pessoas online, tempo médio logado (7 dias), IPs públicos (24 h), bugs abertos, chamados e caixa do SAC.
+- **Mapa ao vivo:** OpenStreetMap, com a cidade aproximada pelo IP. Mostra as pessoas online e onde os bugs aconteceram.
+- **Abas:** Visão geral, Chamados (com a triagem e o SAC), Bugs, Mente e IPs públicos.
 
-**Chamados**
-- O cliente abre pelo app, em **Suporte**. Um chamado que chegou pelo SAC, e-mail ou telefone, o operador registra na central.
+**Chamados e acesso de suporte**
+- O cliente abre pelo app, em **Suporte**. Também entram chamados pelo SAC (mensagem colada ou e-mail) e os que o operador registra.
 - Quem vê o chamado: quem abriu, o TI/RH da empresa e quem edita o projeto do chamado.
-
-**Acesso de suporte**
 - O operador só vê um projeto quando quem edita o projeto autoriza, por 4, 24 ou 72 h. O operador pode pedir.
 - O acesso é **só leitura**. Cada dia em que o suporte abre o projeto fica no histórico do projeto.
 - Termina quando o cliente corta, quando vence ou quando o chamado é resolvido.
@@ -395,14 +393,44 @@ O arquivo sem cifra é apagado depois.
 - `true` (o padrão enquanto o dono da plataforma testa): o admin ainda vê tudo.
 - `false` (o certo no lançamento): só com autorização. Nesse modo, a auditoria global também esconde os registros de projeto.
 
-**Agente de monitoramento** (`agente/ompy_agente.py`, instruções em `agente/README.md`)
-- O TI/RH gera o código de instalação em **Acessos → Computadores** e instala o agente em cada máquina.
-- A cada minuto o agente manda CPU, memória, disco, se alcança o OMPY, a demora e os erros. Nunca manda conteúdo.
-- Cada problema novo vira uma ocorrência no mapa.
+### Os agentes da central
 
-**Erros também viram ocorrência**
-- Erro 500 no servidor: registra a rota e o tipo do erro, nunca os dados da requisição.
-- Erro de tela no app: o próprio app avisa a central.
+Uma pessoa sempre decide. Os agentes sugerem, organizam e investigam.
+
+**1. Rastreador de bugs (lado do usuário, invisível; descrito em `/termos`)** — `app/rastreador.py`, `frontend/src/lib/rastreador.ts`
+- Registra **só código**: tipo do erro, mensagem limpa e pilha de chamadas (arquivo, linha, função e a linha do nosso código). Também anota a tela (sem números), a versão, o navegador e a cidade pelo IP.
+- **Mensagem limpa:** textos entre aspas, números, e-mails e endereços viram marcadores, no navegador e de novo na API.
+- **Nunca** registra o que a pessoa digitou, conteúdo de projeto, arquivos ou telas.
+- **Erro 500 no servidor:** o handler grava o bug sozinho.
+- **Erro de tela:** o app manda para `POST /rastreador/erros`. A rota é aberta (a tela de login também quebra) e tem limite por IP.
+- **Agrupamento:** erros com o mesmo tipo, nas mesmas funções do nosso código, são um único bug. A assinatura ignora o número da linha e o hash do build.
+- **Repetição:** o mesmo IP repetindo o erro em 10 min só aumenta a contagem.
+- **Bug resolvido que volta** é reaberto sozinho.
+
+**2. Agente do SAC (Groq, gratuito)** — `app/sac.py`
+- **Mensagem colada:** o botão **Ler mensagem do SAC** recebe o e-mail, a mensagem de WhatsApp ou a anotação da ligação. O agente reconhece a empresa e a pessoa pelo e-mail e monta o chamado (assunto, descrição, gravidade, categoria) para você conferir.
+- **E-mail encaminhado:** `POST /sac/email`, com o header `X-OMPY-SAC-Token` igual ao `SAC_WEBHOOK_TOKEN`.
+  - O corpo é `{"de", "assunto", "texto"}`. Mapeie o seu encaminhador (CloudMailin, Mailgun, Postmark, Apps Script) para esse formato.
+  - Remetente de uma empresa cliente: o chamado é criado e triado sozinho.
+  - Remetente desconhecido: a mensagem vai para a **Caixa do SAC**, para você decidir.
+- **Triagem de todo chamado novo ou respondido:** resumo, categoria, gravidade sugerida, próxima ação, rascunho de resposta e os **bugs do rastreador** que aconteceram naquela empresa nas últimas 48 h e podem ser a causa. Só o operador vê a triagem.
+- **Sem `GROQ_API_KEY`** (ou com a Groq fora do ar): regras simples por palavras-chave fazem o trabalho.
+- **O que vai para a Groq:** o texto do chamado (está nos termos de uso). Nada de projeto vai junto.
+
+**3. Mente pensante (Claude, Managed Agents da Anthropic)** — `app/mente.py`, aba **Mente**
+- Serve **só para corrigir código**. Atendimento é com a Groq ou com você.
+- **Como trabalha:** a cada conversa, o repositório é clonado numa área isolada da Anthropic, com token do GitHub **só de leitura**. A mente lê o código e os bugs do rastreador (`listar_bugs`, `ver_bug`, `registrar_diagnostico`), roda os testes e deixa a correção como diff em `correcao.patch`, que aparece na conversa. Você aplica com `git apply`; ela não publica nada.
+- **Botão "Analisar com a Mente"** na aba Bugs: começa a conversa já com o bug.
+- **O que ela recebe:** só código e erros limpos. Nunca chamados, empresas, IPs, cidades, pessoas ou projetos.
+- **Teto de gasto por conversa:** `MENTE_ORCAMENTO_USD` (padrão US$ 5). Ao chegar nele, a conversa pausa.
+- **Chamadas sem decisão do servidor:** é usada a política de permissão `auto` da Anthropic, e o que o servidor não decidir sozinho é negado, porque ninguém aprova em tempo real. A web fica desligada para ela; a rede só alcança os repositórios de pacotes.
+- **Ligar:**
+  1. Coloque `ANTHROPIC_API_KEY` no `.env`.
+  2. Rode `python -m app.cli mente-configurar`. Ele cria (ou atualiza) o agente e o ambiente e mostra `MENTE_AGENTE_ID` e `MENTE_AMBIENTE_ID` para o `.env`.
+  3. Preencha `MENTE_REPOSITORIO` (`https://github.com/<você>/PMO`) e `MENTE_GITHUB_TOKEN`: um token *fine-grained* com **Contents: Read** apenas.
+  4. Reinicie a API.
+- **Ver as sessões:** Console da Anthropic → Managed Agents → Sessions. O histórico de cada sessão fica guardado lá até você apagar.
+- **Se a API reiniciar no meio de uma conversa:** use o botão **Retomar**.
 
 **Mapa**
 - Usa a base offline DB-IP Lite (`scripts/baixar-geoip.sh`, cerca de 130 MB; atualize 1x por mês). Nenhum IP sai do servidor.

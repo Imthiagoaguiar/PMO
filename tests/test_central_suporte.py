@@ -1,18 +1,16 @@
 """
-Central de suporte (29/11/2026): agentes de monitoramento por computador, chamados (app e SAC), acesso de suporte
+Central de suporte (29/11/2026): chamados (app e SAC), acesso de suporte
 SÓ com autorização de quem edita o projeto (só leitura, com prazo), mapa por IP e indicadores do operador.
 """
 
 from datetime import timedelta
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import text, update
 
 from app import geoip
 from app.config import settings
 from app.database import SessionLocal, engine
-from app.main import app
 from app.models import AcessoSuporte, Empresa, Ocorrencia, PapelUsuario, Presenca
 from app.security import agora_utc
 
@@ -30,7 +28,7 @@ def ips_falsos(monkeypatch):
     monkeypatch.setattr(geoip, "localizar", lambda ip: LOCAIS.get(ip))
     monkeypatch.setattr(geoip, "eh_publico", lambda ip: ip in LOCAIS)
     monkeypatch.setattr(geoip, "_abrir", lambda: object())
-    for modulo in ("app.deps", "app.routers.agentes", "app.routers.suporte"):
+    for modulo in ("app.deps", "app.routers.rastreador"):
         monkeypatch.setattr(f"{modulo}.ip_de", lambda request: origem["ip"])
     return origem
 
@@ -60,72 +58,12 @@ def cenario(client, criar_usuario, login):
     return {"h": h, "projeto": projeto, "outra_id": outra_id}
 
 
-def _instalar(client, h_ti, nome="NOTE-FINANCEIRO"):
-    codigo = client.post("/acessos/agentes/codigo", headers=h_ti)
-    assert codigo.status_code == 201, codigo.text
-    r = client.post("/agentes/registrar", json={"codigo": codigo.json()["codigo"].lower().replace("-", " - "),
-                                                 "nome": nome, "sistema": "macOS 26", "versao": "0.1.0"})
-    assert r.status_code == 201, r.text
-    return {"Authorization": f"Bearer {r.json()['token']}"}, r.json()["agente_id"]
-
-
-# ---------- Agentes ----------
-
-
-def test_agente_instala_com_codigo_e_manda_status(client, cenario, ips_falsos):
-    h = cenario["h"]
-    assert client.post("/acessos/agentes/codigo", headers=h["pmo"]).status_code == 403  # só o TI/RH
-    assert client.post("/agentes/registrar", json={"codigo": "OMPY-XXXX-XXXX-XXXX", "nome": "x", "sistema": "x",
-                                                   "versao": "1"}).status_code == 401
-    token, agente_id = _instalar(client, h["ti"])
-    ok = client.post("/agentes/status", json={"metricas": {"cpu_pct": 12, "memoria_pct": 40, "disco_pct": 55,
-                                                           "latencia_ms": 80}, "api_ok": True}, headers=token)
-    assert ok.status_code == 200 and ok.json() == {"intervalo_segundos": settings.agente_intervalo_segundos, "situacao": "ok"}
-
-    ips_falsos["ip"] = IP_FORTALEZA  # o notebook viajou
-    for _ in range(3):  # o mesmo problema seguido vira UMA ocorrência
-        r = client.post("/agentes/status", json={"api_ok": True, "erros": ["Falha ao abrir o OMPY: tempo esgotado"]},
-                        headers=token)
-        assert r.json()["situacao"] == "erro"
-    agentes = client.get("/acessos/agentes", headers=h["ti"]).json()
-    assert [(a["id"], a["situacao"], a["cidade"], a["ultimo_erro"]) for a in agentes] == [
-        (agente_id, "erro", "Fortaleza", "Falha ao abrir o OMPY: tempo esgotado")]
-    ocorrencias = client.get("/central/ocorrencias", headers=h["op"]).json()
-    assert [(o["tipo"], o["cidade"], o["agente_nome"]) for o in ocorrencias] == [("agente.erro", "Fortaleza", "NOTE-FINANCEIRO")]
-
-    # Outra empresa não vê nem desliga; o TI/RH dela desliga e o token para de valer.
-    assert client.get("/acessos/agentes", headers=h["ti_outra"]).json() == []
-    assert client.delete(f"/acessos/agentes/{agente_id}", headers=h["ti_outra"]).status_code == 404
-    assert client.delete(f"/acessos/agentes/{agente_id}", headers=h["ti"]).status_code == 204
-    assert client.post("/agentes/status", json={}, headers=token).status_code == 401
-    assert client.post("/agentes/status", json={}, headers={"Authorization": "Bearer qualquer"}).status_code == 401
-
-
-def test_agente_sem_noticia_aparece_desligado(client, cenario):
-    token, agente_id = _instalar(client, cenario["h"]["ti"])
-    with SessionLocal() as db:
-        from app.models import Agente
-
-        db.execute(update(Agente).values(visto_em=agora_utc() - timedelta(minutes=10)))
-        db.commit()
-    resumo = client.get("/central/resumo", headers=cenario["h"]["op"]).json()
-    assert (resumo["agentes_total"], resumo["agentes_online"], resumo["agentes_desligados"]) == (1, 0, 1)
-
-
-def test_recursos_no_limite_viram_alerta(client, cenario):
-    token, _ = _instalar(client, cenario["h"]["ti"])
-    r = client.post("/agentes/status", json={"metricas": {"disco_pct": 97}}, headers=token)
-    assert r.json()["situacao"] == "alerta"
-    agente = client.get("/central/agentes", headers=cenario["h"]["op"]).json()[0]
-    assert agente["situacao"] == "alerta" and "disco" in agente["ultimo_erro"]
-
-
 # ---------- Central: indicadores, mapa, IPs ----------
 
 
 def test_central_so_para_o_operador(client, cenario):
-    for rota in ("/central/resumo", "/central/mapa", "/central/ips", "/central/agentes", "/central/chamados",
-                 "/central/ocorrencias", "/central/pessoas-online"):
+    for rota in ("/central/resumo", "/central/mapa", "/central/ips", "/central/bugs", "/central/chamados",
+                 "/central/ocorrencias", "/central/pessoas-online", "/central/sac/caixa", "/central/mente/conversas"):
         assert client.get(rota, headers=cenario["h"]["pmo"]).status_code == 403
         assert client.get(rota, headers=cenario["h"]["ti"]).status_code == 403
         assert client.get(rota, headers=cenario["h"]["op"]).status_code == 200
@@ -133,21 +71,20 @@ def test_central_so_para_o_operador(client, cenario):
 
 def test_indicadores_mapa_e_ips(client, cenario, ips_falsos):
     h = cenario["h"]
-    token, _ = _instalar(client, h["ti"])
-    client.post("/agentes/status", json={"api_ok": False}, headers=token)
+    assert client.post("/rastreador/erros", json={"tipo": "TypeError", "mensagem": "x is undefined", "pilha": [],
+                                                  "rota": "/projetos/3"}, headers=h["pmo"]).status_code == 204
     resumo = client.get("/central/resumo", headers=h["op"]).json()
-    assert resumo["logados_agora"] == 6 and resumo["agentes_com_problema"] == 1 and resumo["ips_publicos_24h"] == 1
+    assert resumo["logados_agora"] == 6 and resumo["bugs_abertos"] == 1 and resumo["ips_publicos_24h"] == 1
     assert resumo["tempo_medio_minutos_7d"] is not None and resumo["mapa_disponivel"] is True
 
     mapa = client.get("/central/mapa", headers=h["op"]).json()
-    tipos = {p["tipo"] for p in mapa}
-    assert tipos == {"agente", "pessoas", "ocorrencia"}
+    assert {p["tipo"] for p in mapa} == {"pessoas", "ocorrencia"}
     pessoas = [p for p in mapa if p["tipo"] == "pessoas"]
     assert sum(p["quantidade"] for p in pessoas) == 6 and all(p["rotulo"] == "São Paulo, São Paulo" for p in pessoas)
     assert not any(nome in str(pessoas) for nome in ("colega", "leitor", "operador", "@"))  # o mapa mostra onde, não quem
 
     ips = client.get("/central/ips", headers=h["op"]).json()
-    assert [(i["ip"], i["cidade"], i["agentes"], i["pessoas_agora"]) for i in ips] == [(IP_SP, "São Paulo", 1, 6)]
+    assert [(i["ip"], i["cidade"], i["erros_24h"], i["pessoas_agora"]) for i in ips] == [(IP_SP, "São Paulo", 1, 6)]
     online = client.get("/central/pessoas-online", headers=h["op"]).json()
     assert {p["cidade"] for p in online} == {"São Paulo"} and len(online) == 6
 
@@ -164,28 +101,6 @@ def test_sair_encerra_a_presenca(client, cenario):
     assert client.post("/auth/logout").status_code == 204
     resumo = client.get("/central/resumo", headers=h["op"]).json()
     assert resumo["logados_agora"] == 5
-
-
-def test_erro_no_servidor_e_na_tela_viram_ocorrencia(client, cenario):
-    def quebra():
-        raise RuntimeError("detalhe interno que não vai para a central")
-
-    app.add_api_route("/teste-erro-central", quebra, methods=["GET"])
-    try:
-        with TestClient(app, raise_server_exceptions=False) as c:
-            r = c.get("/teste-erro-central")
-        assert r.status_code == 500 and "suporte" in r.json()["detail"]
-    finally:
-        app.router.routes = [r for r in app.router.routes if getattr(r, "path", "") != "/teste-erro-central"]
-    assert client.post("/suporte/erros", json={"mensagem": "TypeError: x is undefined", "rota": "/projetos/3"},
-                       headers=cenario["h"]["pmo"]).status_code == 204
-    ocorrencias = client.get("/central/ocorrencias", headers=cenario["h"]["op"]).json()
-    assert [(o["origem"], o["tipo"]) for o in ocorrencias] == [("app", "erro_na_tela"), ("servidor", "erro_no_servidor")]
-    assert "detalhe interno" not in str(ocorrencias)
-    assert ocorrencias[0]["cidade"] == "São Paulo" and ocorrencias[0]["empresa_nome"] == "Empresa de teste"
-    r = client.post(f"/central/ocorrencias/{ocorrencias[0]['id']}/resolver", headers=cenario["h"]["op"])
-    assert r.json()["resolvida_em"] is not None
-    assert len(client.get("/central/ocorrencias", headers=cenario["h"]["op"]).json()) == 1
 
 
 # ---------- Chamados e acesso de suporte ----------

@@ -103,6 +103,7 @@ export function Login() {
                 <p className="text-center text-sm text-muted-foreground">
                   Primeiro acesso? <Link to="/cadastro" className="font-medium text-foreground underline-offset-4 hover:underline">Criar conta</Link>
                 </p>
+                <Link to="/termos" className="text-center text-xs text-muted-foreground hover:underline">Termos de uso e privacidade</Link>
               </form>
             </CardContent>
           </>

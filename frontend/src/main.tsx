@@ -7,7 +7,7 @@ import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { ApiError } from "@/lib/api"
 import { AuthProvider } from "@/lib/auth"
-import { instalarRelatorioDeErros } from "@/lib/relatarErros"
+import { instalarRastreador } from "@/lib/rastreador"
 import "@/index.css"
 
 const queryClient = new QueryClient({
@@ -21,7 +21,7 @@ const queryClient = new QueryClient({
   },
 })
 
-instalarRelatorioDeErros()
+instalarRastreador()
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

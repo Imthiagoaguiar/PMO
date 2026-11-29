@@ -1,14 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
-  AlertTriangle, ArrowLeft, Clock, Cpu, Eye, Globe, Headset, KeyRound, LogOut, MapPin, Monitor, Plus, Radio, Ticket, Users,
+  AlertTriangle, ArrowLeft, Brain, Bug as IconeBug, Clipboard, Clock, Globe, Headset, Inbox, LogOut, MapPin, MessageSquarePlus,
+  Radio, RefreshCw, Send, Sparkles, Square, Ticket, Trash2, Users,
 } from "lucide-react"
-import { lazy, Suspense, useMemo, useState, type FormEvent, type ReactNode } from "react"
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { Link, useNavigate } from "react-router"
 import { toast } from "sonner"
 
 import { Campo, Carregando, ErroCarregar, Vazio } from "@/components/comum"
 import { Logo } from "@/components/Logo"
-import { ConversaChamado, GravidadeBadge, Situacao, StatusChamadoBadge } from "@/components/suporte/comum"
+import { ConversaChamado, GravidadeBadge, StatusChamadoBadge } from "@/components/suporte/comum"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -23,9 +24,10 @@ import { useAuth } from "@/lib/auth"
 import * as fmt from "@/lib/formato"
 import type { Empresa } from "@/lib/tipos"
 import {
-  NOMES_CANAL, NOMES_GRAVIDADE, NOMES_STATUS_CHAMADO, local,
-  type Agente, type Chamado, type ChamadoResumo, type Gravidade, type IpPublico, type Ocorrencia, type PessoaCurta,
-  type PessoaOnline, type PontoMapa, type ResumoCentral, type StatusChamado,
+  NOMES_CANAL, NOMES_CATEGORIA, NOMES_GRAVIDADE, NOMES_STATUS_BUG, NOMES_STATUS_CHAMADO, local,
+  type Bug, type BugResumo, type Chamado, type ChamadoResumo, type ConversaMente, type ConversaMenteResumo, type Gravidade,
+  type IpPublico, type LeituraSac, type MensagemSac, type PessoaCurta, type PessoaOnline, type PontoMapa, type ResumoCentral,
+  type StatusBug, type StatusChamado,
 } from "@/lib/tiposSuporte"
 import { cn } from "@/lib/utils"
 
@@ -34,7 +36,7 @@ const MapaAoVivo = lazy(() => import("@/components/suporte/MapaAoVivo"))
 
 const AO_VIVO = 10_000
 
-function useCentral<T>(chave: string, caminho: string, intervalo = AO_VIVO) {
+function useCentral<T>(chave: string, caminho: string, intervalo: number | false = AO_VIVO) {
   return useQuery({ queryKey: ["central", chave], queryFn: () => api<T>(caminho), refetchInterval: intervalo })
 }
 
@@ -75,32 +77,22 @@ function Indicadores({ r }: { r: ResumoCentral }) {
       <Indicador titulo="Pessoas online" icone={Users} valor={r.logados_agora} detalhe={`${fmt.pluralizar(r.sessoes_24h, "sessão", "sessões")} em 24 h`} />
       <Indicador titulo="Tempo médio logado" icone={Clock} valor={minutos(r.tempo_medio_minutos_7d)} detalhe="média dos últimos 7 dias" />
       <Indicador titulo="IPs públicos" icone={Globe} valor={r.ips_publicos_24h} detalhe="nas últimas 24 h" />
-      <Indicador titulo="Computadores" icone={Monitor} alerta={r.agentes_com_problema > 0}
-        valor={<>{r.agentes_online}<span className="text-base font-medium text-muted-foreground">/{r.agentes_total}</span></>}
-        detalhe={r.agentes_com_problema ? `${r.agentes_com_problema} com problema · ${r.agentes_desligados} desligados` : `${r.agentes_desligados} desligados`} />
+      <Indicador titulo="Bugs abertos" icone={IconeBug} alerta={r.bugs_novos_24h > 0} valor={r.bugs_abertos}
+        detalhe={`${r.bugs_novos_24h} novos em 24 h · ${fmt.pluralizar(r.ocorrencias_24h, "erro", "erros")}`} />
       <Indicador titulo="Chamados abertos" icone={Ticket} alerta={r.chamados_criticos > 0} valor={r.chamados_abertos}
         detalhe={`${r.chamados_esperando_suporte} esperando você${r.chamados_criticos ? ` · ${r.chamados_criticos} críticos` : ""}`} />
-      <Indicador titulo="Problemas (24 h)" icone={AlertTriangle} alerta={r.ocorrencias_24h > 0} valor={r.ocorrencias_24h}
-        detalhe={`${fmt.pluralizar(r.empresas_ativas, "empresa ativa", "empresas ativas")}`} />
+      <Indicador titulo="Caixa do SAC" icone={Inbox} alerta={r.sac_na_caixa > 0} valor={r.sac_na_caixa}
+        detalhe={`e-mails sem empresa · ${fmt.pluralizar(r.empresas_ativas, "empresa", "empresas")}`} />
     </div>
   )
 }
 
 // ---------- Visão geral ----------
 
-function Legenda() {
-  const itens: [string, string][] = [["bg-situacao-ok", "Funcionando"], ["bg-situacao-alerta", "Alerta"], ["bg-situacao-erro", "Erro / problema"],
-    ["bg-situacao-desligado", "Desligado"], ["bg-situacao-pessoas", "Pessoas online"]]
-  return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Legenda do mapa">
-      {itens.map(([classe, nome]) => <li key={nome} className="flex items-center gap-1.5"><span aria-hidden className={cn("size-2.5 rounded-full", classe)} />{nome}</li>)}
-    </ul>
-  )
-}
-
-function VisaoGeral({ resumo, aoAbrirChamados }: { resumo: ResumoCentral; aoAbrirChamados: () => void }) {
+function VisaoGeral({ aoAbrirBug }: { aoAbrirBug: (id: number) => void }) {
+  const resumo = useCentral<ResumoCentral>("resumo", "/central/resumo")
   const mapa = useCentral<PontoMapa[]>("mapa", "/central/mapa")
-  const ocorrencias = useCentral<Ocorrencia[]>("ocorrencias", "/central/ocorrencias?limite=50")
+  const bugs = useCentral<BugResumo[]>("bugs-aberto", "/central/bugs?situacao=aberto")
   const online = useCentral<PessoaOnline[]>("online", "/central/pessoas-online")
   const [foco, setFoco] = useState<PontoMapa | null>(null)
   return (
@@ -108,10 +100,13 @@ function VisaoGeral({ resumo, aoAbrirChamados }: { resumo: ResumoCentral; aoAbri
       <Card className="gap-3 py-4">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4">
           <CardTitle className="flex items-center gap-2 text-base"><MapPin className="size-4" aria-hidden /> Mapa ao vivo</CardTitle>
-          <Legenda />
+          <ul className="flex gap-4 text-xs text-muted-foreground" aria-label="Legenda do mapa">
+            <li className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-full bg-situacao-pessoas" />Pessoas online</li>
+            <li className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-full border-2 border-dashed border-situacao-erro" />Onde deu erro (24 h)</li>
+          </ul>
         </CardHeader>
         <CardContent className="grid gap-2 px-4">
-          {!resumo.mapa_disponivel && (
+          {resumo.data && !resumo.data.mapa_disponivel && (
             <p className="rounded-md bg-muted px-3 py-2 text-sm">A base de localização por IP não está instalada: rode <code>scripts/baixar-geoip.sh</code>.</p>
           )}
           <div className="h-[460px]">
@@ -122,33 +117,28 @@ function VisaoGeral({ resumo, aoAbrirChamados }: { resumo: ResumoCentral; aoAbri
             )}
           </div>
           <p className="text-xs text-muted-foreground" aria-live="polite">
-            {foco ? <>Selecionado: <strong>{foco.tipo === "pessoas" ? `${foco.quantidade} online em ${foco.rotulo}` : foco.rotulo}</strong>
-              {foco.empresa_nome && ` · ${foco.empresa_nome}`}{foco.detalhe && ` · ${foco.detalhe}`}</>
+            {foco ? <>Selecionado: <strong>{foco.tipo === "pessoas" ? `${foco.quantidade} online em ${foco.rotulo}` : `${foco.quantidade} erro(s) em ${foco.rotulo}`}</strong>
+              {foco.empresa_nome && ` · ${foco.empresa_nome}`}{foco.detalhe && ` · ${foco.detalhe}`}
+              {foco.bug_id && <> · <button type="button" className="underline" onClick={() => aoAbrirBug(foco.bug_id!)}>ver o bug</button></>}</>
               : "Cidades aproximadas pelo IP público (rede interna não aparece). Clique num ponto para ver os detalhes."}
           </p>
         </CardContent>
       </Card>
       <div className="grid content-start gap-4">
         <Card className="gap-2 py-4">
-          <CardHeader className="px-4"><CardTitle className="flex items-center gap-2 text-base"><AlertTriangle className="size-4" aria-hidden /> Precisa de atenção</CardTitle></CardHeader>
+          <CardHeader className="px-4"><CardTitle className="flex items-center gap-2 text-base"><IconeBug className="size-4" aria-hidden /> Bugs recentes</CardTitle></CardHeader>
           <CardContent className="px-4">
-            {ocorrencias.isPending ? <Carregando /> : !ocorrencias.data?.length ? (
-              <p className="text-sm text-muted-foreground">Nenhum problema em aberto.</p>
-            ) : (
-              <ul className="grid max-h-72 gap-2 overflow-y-auto text-sm">
-                {ocorrencias.data.slice(0, 12).map((o) => (
-                  <li key={o.id} className="rounded-md border p-2">
-                    <p className="font-medium">{o.agente_nome ?? o.empresa_nome ?? "Plataforma"} <span className="font-normal text-muted-foreground">· {haQuanto(o.criado_em)}</span></p>
-                    <p>{o.mensagem}</p>
-                    <p className="text-xs text-muted-foreground">{local(o.cidade, o.estado, o.pais)}{o.ip ? ` · ${o.ip}` : ""}</p>
+            {bugs.isPending ? <Carregando /> : !bugs.data?.length ? <p className="text-sm text-muted-foreground">Nenhum bug em aberto.</p> : (
+              <ul className="grid max-h-80 gap-2 overflow-y-auto text-sm">
+                {bugs.data.slice(0, 10).map((b) => (
+                  <li key={b.id}>
+                    <button type="button" onClick={() => aoAbrirBug(b.id)} className="grid w-full gap-0.5 rounded-md border p-2 text-left hover:bg-accent/40">
+                      <span className="truncate font-medium">{b.titulo}</span>
+                      <span className="text-xs text-muted-foreground">{b.ocorrencias}x · {fmt.pluralizar(b.empresas, "empresa", "empresas")} · {haQuanto(b.ultima_vez)}</span>
+                    </button>
                   </li>
                 ))}
               </ul>
-            )}
-            {resumo.chamados_esperando_suporte > 0 && (
-              <Button variant="outline" size="sm" className="mt-3 w-full" onClick={aoAbrirChamados}>
-                <Ticket /> {fmt.pluralizar(resumo.chamados_esperando_suporte, "chamado esperando", "chamados esperando")} você
-              </Button>
             )}
           </CardContent>
         </Card>
@@ -172,24 +162,27 @@ function VisaoGeral({ resumo, aoAbrirChamados }: { resumo: ResumoCentral; aoAbri
   )
 }
 
-// ---------- Chamados ----------
+// ---------- Chamados, triagem e SAC ----------
 
-function RegistrarChamado({ aoFechar, aoCriar }: { aoFechar: () => void; aoCriar: (c: Chamado) => void }) {
+/** Formulário do chamado que o agente do SAC montou (mensagem colada ou da caixa de entrada): o operador confere e cria. */
+function ConferirChamado({ leitura, mensagemSacId, aoFechar, aoCriar }: {
+  leitura: LeituraSac; mensagemSacId?: number; aoFechar: () => void; aoCriar: (c: Chamado) => void
+}) {
   const qc = useQueryClient()
   const empresas = useQuery({ queryKey: ["empresas"], queryFn: () => api<Empresa[]>("/empresas") })
-  const [empresa, setEmpresa] = useState("")
-  const [pessoa, setPessoa] = useState("ninguem")
-  const [canal, setCanal] = useState("sac")
-  const [titulo, setTitulo] = useState("")
-  const [descricao, setDescricao] = useState("")
-  const [gravidade, setGravidade] = useState<Gravidade>("media")
+  const [empresa, setEmpresa] = useState(leitura.empresa_id ? String(leitura.empresa_id) : "")
+  const [pessoa, setPessoa] = useState(leitura.aberto_por_id ? String(leitura.aberto_por_id) : "ninguem")
+  const [canal, setCanal] = useState<string>(leitura.canal)
+  const [titulo, setTitulo] = useState(leitura.titulo)
+  const [descricao, setDescricao] = useState(leitura.descricao)
+  const [gravidade, setGravidade] = useState<Gravidade>(leitura.gravidade)
   const pessoas = useQuery({ queryKey: ["central", "pessoas", empresa], enabled: !!empresa,
     queryFn: () => api<PessoaCurta[]>(`/central/empresas/${empresa}/pessoas`) })
   const criar = useMutation({
     mutationFn: () => api<Chamado>("/central/chamados", { method: "POST", json: {
       empresa_id: Number(empresa), aberto_por_id: pessoa === "ninguem" ? null : Number(pessoa), canal, titulo: titulo.trim(),
-      descricao: descricao.trim(), gravidade } }),
-    onSuccess: (c) => { qc.invalidateQueries({ queryKey: ["central"] }); toast.success("Chamado registrado."); aoCriar(c) },
+      descricao: descricao.trim(), gravidade, mensagem_sac_id: mensagemSacId ?? null } }),
+    onSuccess: (c) => { qc.invalidateQueries({ queryKey: ["central"] }); toast.success("Chamado criado. O agente do SAC já está fazendo a triagem."); aoCriar(c) },
     onError: fmt.notificarErro,
   })
   function enviar(e: FormEvent) {
@@ -202,9 +195,13 @@ function RegistrarChamado({ aoFechar, aoCriar }: { aoFechar: () => void; aoCriar
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
         <form onSubmit={enviar} className="grid gap-4">
           <DialogHeader>
-            <DialogTitle>Registrar chamado</DialogTitle>
-            <DialogDescription>Para o que chegou pelo SAC, e-mail ou telefone. A pessoa acompanha pelo app, em Suporte.</DialogDescription>
+            <DialogTitle>Conferir o chamado</DialogTitle>
+            <DialogDescription>
+              O agente do SAC ({leitura.feita_por === "regras" ? "regras simples, sem IA" : leitura.feita_por}) montou isto a partir da mensagem.
+              Categoria: {NOMES_CATEGORIA[leitura.categoria]}. Confira antes de criar.
+            </DialogDescription>
           </DialogHeader>
+          {leitura.observacao && <p className="rounded-md border border-situacao-alerta px-3 py-2 text-sm">{leitura.observacao}</p>}
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo label="Empresa">
               <Select value={empresa} onValueChange={(v) => { setEmpresa(v); setPessoa("ninguem") }}>
@@ -238,11 +235,11 @@ function RegistrarChamado({ aoFechar, aoCriar }: { aoFechar: () => void; aoCriar
             <Input id="sac-titulo" required minLength={3} maxLength={150} value={titulo} onChange={(e) => setTitulo(e.target.value)} />
           </Campo>
           <Campo label="Descrição" htmlFor="sac-descricao">
-            <Textarea id="sac-descricao" required rows={4} maxLength={5000} value={descricao} onChange={(e) => setDescricao(e.target.value)} />
+            <Textarea id="sac-descricao" required rows={5} maxLength={5000} value={descricao} onChange={(e) => setDescricao(e.target.value)} />
           </Campo>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={aoFechar}>Cancelar</Button>
-            <Button type="submit" carregando={criar.isPending} disabled={criar.isPending}>Registrar</Button>
+            <Button type="submit" carregando={criar.isPending} disabled={criar.isPending}>Criar chamado</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -250,53 +247,124 @@ function RegistrarChamado({ aoFechar, aoCriar }: { aoFechar: () => void; aoCriar
   )
 }
 
-function ComputadorDoChamado({ chamado, agentes }: { chamado: Chamado; agentes: Agente[] }) {
-  const qc = useQueryClient()
-  const daEmpresa = agentes.filter((a) => a.empresa_id === chamado.empresa_id && a.situacao !== "revogado")
-  const ligado = daEmpresa.find((a) => a.id === chamado.agente_id)
-  const ligar = useMutation({
-    mutationFn: (agente_id: number | null) => api<Chamado>(`/central/chamados/${chamado.id}`, { method: "PATCH", json: { agente_id } }),
-    onSuccess: (c) => qc.setQueryData(["central", "chamado", c.id], c),
+/** "Ler mensagem do SAC": cola o que chegou (e-mail, WhatsApp, ligação anotada) e o agente monta o chamado. */
+function LerMensagemSac({ aoFechar, aoLer }: { aoFechar: () => void; aoLer: (l: LeituraSac) => void }) {
+  const [texto, setTexto] = useState("")
+  const [remetente, setRemetente] = useState("")
+  const ler = useMutation({
+    mutationFn: () => api<LeituraSac>("/central/sac/ler", { method: "POST", json: { texto, remetente: remetente.trim() || null } }),
+    onSuccess: aoLer,
     onError: fmt.notificarErro,
   })
   return (
-    <div className="grid gap-2 rounded-lg border p-3 text-sm">
+    <Dialog open onOpenChange={(abrir) => !abrir && aoFechar()}>
+      <DialogContent className="sm:max-w-lg">
+        <form onSubmit={(e) => { e.preventDefault(); ler.mutate() }} className="grid gap-4">
+          <DialogHeader>
+            <DialogTitle>Ler mensagem do SAC</DialogTitle>
+            <DialogDescription>Cole a mensagem como chegou. O agente do SAC identifica a empresa, a pessoa, o assunto e a gravidade.</DialogDescription>
+          </DialogHeader>
+          <Campo label="Remetente (opcional)" htmlFor="sac-remetente" dica="O e-mail de quem mandou ajuda a reconhecer a empresa.">
+            <Input id="sac-remetente" value={remetente} maxLength={254} onChange={(e) => setRemetente(e.target.value)} placeholder="pessoa@empresa.com.br" />
+          </Campo>
+          <Campo label="Mensagem" htmlFor="sac-texto">
+            <Textarea id="sac-texto" required minLength={3} rows={8} maxLength={20000} value={texto} onChange={(e) => setTexto(e.target.value)} />
+          </Campo>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={aoFechar}>Cancelar</Button>
+            <Button type="submit" carregando={ler.isPending} disabled={ler.isPending || texto.trim().length < 3}><Sparkles /> Ler</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function CaixaDoSac({ aoConferir }: { aoConferir: (l: LeituraSac, mensagemId: number) => void }) {
+  const qc = useQueryClient()
+  const caixa = useCentral<MensagemSac[]>("sac-caixa", "/central/sac/caixa", 30_000)
+  const ler = useMutation({
+    mutationFn: (id: number) => api<LeituraSac>(`/central/sac/caixa/${id}/ler`, { method: "POST" }).then((l) => ({ l, id })),
+    onSuccess: ({ l, id }) => aoConferir(l, id),
+    onError: fmt.notificarErro,
+  })
+  const descartar = useMutation({
+    mutationFn: (id: number) => api(`/central/sac/caixa/${id}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["central"] }),
+    onError: fmt.notificarErro,
+  })
+  if (!caixa.data?.length) return null
+  return (
+    <Card className="gap-2 py-3">
+      <CardHeader className="px-3"><CardTitle className="flex items-center gap-2 text-sm"><Inbox className="size-4" aria-hidden /> Caixa do SAC: e-mails sem empresa reconhecida</CardTitle></CardHeader>
+      <CardContent className="grid gap-2 px-3">
+        {caixa.data.map((m) => (
+          <div key={m.id} className="grid gap-1 rounded-md border p-2 text-sm">
+            <p className="truncate font-medium">{m.assunto ?? "(sem assunto)"} <span className="font-normal text-muted-foreground">· {m.remetente} · {haQuanto(m.recebida_em)}</span></p>
+            <p className="line-clamp-2 text-muted-foreground">{m.texto}</p>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" disabled={ler.isPending} onClick={() => ler.mutate(m.id)}><Ticket /> Virar chamado</Button>
+              <Button size="sm" variant="ghost" disabled={descartar.isPending} onClick={() => descartar.mutate(m.id)}><Trash2 /> Descartar</Button>
+            </div>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  )
+}
+
+function PainelTriagem({ chamado, aoUsarRascunho, aoAbrirBug }: { chamado: Chamado; aoUsarRascunho: (t: string) => void; aoAbrirBug: (id: number) => void }) {
+  const qc = useQueryClient()
+  const salvar = (c: Chamado) => { qc.setQueryData(["central", "chamado", c.id], c); qc.invalidateQueries({ queryKey: ["central", "chamados"] }) }
+  const refazer = useMutation({
+    mutationFn: () => api<Chamado>(`/central/chamados/${chamado.id}/triagem`, { method: "POST" }),
+    onSuccess: salvar, onError: fmt.notificarErro,
+  })
+  const aplicar = useMutation({
+    mutationFn: (gravidade: Gravidade) => api<Chamado>(`/central/chamados/${chamado.id}`, { method: "PATCH", json: { gravidade } }),
+    onSuccess: salvar, onError: fmt.notificarErro,
+  })
+  const t = chamado.triagem
+  return (
+    <div className="grid gap-2 rounded-lg border border-marca bg-accent/30 p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-2 font-medium"><Monitor className="size-4" aria-hidden /> Computador</p>
-        <Select value={chamado.agente_id ? String(chamado.agente_id) : "nenhum"} onValueChange={(v) => ligar.mutate(v === "nenhum" ? null : Number(v))}>
-          <SelectTrigger className="h-8 w-56" aria-label="Computador do chamado"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="nenhum">Nenhum ligado ao chamado</SelectItem>
-            {daEmpresa.map((a) => <SelectItem key={a.id} value={String(a.id)}>{a.nome}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        <p className="flex items-center gap-2 font-medium"><Sparkles className="size-4" aria-hidden /> Triagem do agente do SAC</p>
+        <Button size="sm" variant="ghost" disabled={refazer.isPending} onClick={() => refazer.mutate()}><RefreshCw /> Refazer</Button>
       </div>
-      {ligado ? (
-        <div className="grid gap-1">
-          <Situacao situacao={ligado.situacao} />
-          <p className="text-muted-foreground">{ligado.sistema} · agente {ligado.versao} · {local(ligado.cidade, ligado.estado, ligado.pais)} · visto {haQuanto(ligado.visto_em)}</p>
-          <Metricas agente={ligado} />
-          {ligado.ultimo_erro && <p className="text-situacao-erro">{ligado.ultimo_erro}</p>}
-        </div>
-      ) : daEmpresa.length === 0 ? <p className="text-muted-foreground">A empresa ainda não instalou o agente em nenhum computador.</p> : null}
+      {!t ? <p className="text-muted-foreground">Ainda lendo o chamado... (alguns segundos)</p> : (
+        <>
+          <p>{t.resumo}</p>
+          <p className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline">{NOMES_CATEGORIA[t.categoria]}</Badge>
+            <span>Gravidade sugerida: <strong>{NOMES_GRAVIDADE[t.gravidade_sugerida]}</strong></span>
+            {t.gravidade_sugerida !== chamado.gravidade && (
+              <Button size="sm" variant="outline" className="h-7" disabled={aplicar.isPending} onClick={() => aplicar.mutate(t.gravidade_sugerida)}>Usar</Button>
+            )}
+          </p>
+          <p className="text-muted-foreground">{t.motivo_gravidade}</p>
+          <p><strong>Próxima ação:</strong> {t.proxima_acao}</p>
+          {t.bugs_relacionados.length > 0 && (
+            <p className="flex flex-wrap items-center gap-2"><strong>Bugs que podem ser a causa:</strong>
+              {t.bugs_relacionados.map((id) => <Button key={id} size="sm" variant="outline" className="h-7" onClick={() => aoAbrirBug(id)}><IconeBug /> nº {id}</Button>)}
+            </p>
+          )}
+          <div className="grid gap-1 rounded-md bg-card p-2">
+            <p className="text-xs text-muted-foreground">Rascunho de resposta</p>
+            <p className="whitespace-pre-wrap">{t.rascunho_resposta}</p>
+            <Button size="sm" variant="outline" className="justify-self-start" onClick={() => aoUsarRascunho(t.rascunho_resposta)}>Usar o rascunho</Button>
+          </div>
+          <p className="text-xs text-muted-foreground">Feita por {t.feita_por === "regras" ? "regras simples (sem IA)" : t.feita_por} · {fmt.dataHora(t.feita_em)}</p>
+        </>
+      )}
     </div>
   )
 }
 
-function Metricas({ agente }: { agente: Agente }) {
-  const m = agente.metricas ?? {}
-  const pct = (v?: number) => (v === undefined ? "—" : `${Math.round(v)}%`)
-  return (
-    <p className="flex flex-wrap gap-x-3 text-xs tabular-nums">
-      <span>CPU {pct(m.cpu_pct)}</span><span>Memória {pct(m.memoria_pct)}</span><span>Disco {pct(m.disco_pct)}</span>
-      <span>Até o OMPY {m.latencia_ms === undefined ? "—" : `${Math.round(m.latencia_ms)} ms`}</span>
-    </p>
-  )
-}
-
-function DetalheChamadoSuporte({ id, agentes, operadorVeTudo }: { id: number; agentes: Agente[]; operadorVeTudo: boolean }) {
+function DetalheChamadoSuporte({ id, operadorVeTudo, aoAbrirBug }: { id: number; operadorVeTudo: boolean; aoAbrirBug: (id: number) => void }) {
   const qc = useQueryClient()
-  const consulta = useQuery({ queryKey: ["central", "chamado", id], queryFn: () => api<Chamado>(`/central/chamados/${id}`), refetchInterval: 15_000 })
+  const [rascunho, setRascunho] = useState<{ texto: string; n: number } | null>(null)
+  const consulta = useQuery({ queryKey: ["central", "chamado", id], queryFn: () => api<Chamado>(`/central/chamados/${id}`),
+    refetchInterval: (q) => (q.state.data && !q.state.data.triagem ? 3_000 : 15_000) })
   const salvar = (c: Chamado) => { qc.setQueryData(["central", "chamado", id], c); qc.invalidateQueries({ queryKey: ["central", "chamados"] }) }
   const responder = useMutation({
     mutationFn: (texto: string) => api<Chamado>(`/central/chamados/${id}/mensagens`, { method: "POST", json: { texto } }),
@@ -332,44 +400,43 @@ function DetalheChamadoSuporte({ id, agentes, operadorVeTudo }: { id: number; ag
           </Select>
         </div>
       </div>
-      <ConversaChamado chamado={c} lado="suporte" enviando={responder.isPending} aoResponder={(t) => responder.mutateAsync(t)} extra={
-        <>
-          <ComputadorDoChamado chamado={c} agentes={agentes} />
-          {c.projeto_id && (
-            <div className="grid gap-2 rounded-lg border p-3 text-sm">
-              <p className="flex items-center gap-2 font-medium"><Eye className="size-4" aria-hidden /> Projeto do chamado</p>
-              {ativo ? (
-                <>
-                  <p>O cliente liberou a visualização de <strong>{c.projeto_nome ?? `projeto nº ${c.projeto_id}`}</strong> até {fmt.dataHora(ativo.expira_em!)}
-                    {ativo.autorizado_por_nome ? ` (${ativo.autorizado_por_nome})` : ""}. Só leitura; cada entrada fica no histórico do projeto.</p>
-                  <Button asChild size="sm" className="justify-self-start"><Link to={`/projetos/${c.projeto_id}`} target="_blank"><Eye /> Abrir o projeto (só ver)</Link></Button>
-                </>
-              ) : pedido ? (
-                <p className="text-muted-foreground">Pedido enviado em {fmt.dataHora(pedido.pedido_em)}. Esperando quem edita o projeto autorizar.</p>
-              ) : (
-                <>
-                  <p className="text-muted-foreground">
-                    {operadorVeTudo ? "Modo de testes: você ainda vê todos os projetos. No lançamento, só com autorização." : "Você não vê o projeto sem a autorização do cliente."}
-                  </p>
-                  <Button size="sm" variant="outline" className="justify-self-start" disabled={pedir.isPending} onClick={() => pedir.mutate(c.projeto_id!)}>
-                    <KeyRound /> Pedir para ver o projeto
-                  </Button>
-                </>
-              )}
-            </div>
-          )}
-        </>
-      } />
+      <ConversaChamado chamado={c} lado="suporte" enviando={responder.isPending} aoResponder={(t) => responder.mutateAsync(t)} sugestao={rascunho}
+        extra={
+          <>
+            <PainelTriagem chamado={c} aoAbrirBug={aoAbrirBug} aoUsarRascunho={(texto) => setRascunho((r) => ({ texto, n: (r?.n ?? 0) + 1 }))} />
+            {c.projeto_id && (
+              <div className="grid gap-2 rounded-lg border p-3 text-sm">
+                <p className="font-medium">Projeto do chamado</p>
+                {ativo ? (
+                  <>
+                    <p>O cliente liberou a visualização de <strong>{c.projeto_nome ?? `projeto nº ${c.projeto_id}`}</strong> até {fmt.dataHora(ativo.expira_em!)}
+                      {ativo.autorizado_por_nome ? ` (${ativo.autorizado_por_nome})` : ""}. Só leitura; cada entrada fica no histórico do projeto.</p>
+                    <Button asChild size="sm" className="justify-self-start"><Link to={`/projetos/${c.projeto_id}`} target="_blank">Abrir o projeto (só ver)</Link></Button>
+                  </>
+                ) : pedido ? (
+                  <p className="text-muted-foreground">Pedido enviado em {fmt.dataHora(pedido.pedido_em)}. Esperando quem edita o projeto autorizar.</p>
+                ) : (
+                  <>
+                    <p className="text-muted-foreground">
+                      {operadorVeTudo ? "Modo de testes: você ainda vê todos os projetos. No lançamento, só com autorização." : "Você não vê o projeto sem a autorização do cliente."}
+                    </p>
+                    <Button size="sm" variant="outline" className="justify-self-start" disabled={pedir.isPending} onClick={() => pedir.mutate(c.projeto_id!)}>Pedir para ver o projeto</Button>
+                  </>
+                )}
+              </div>
+            )}
+          </>
+        } />
     </div>
   )
 }
 
-function Chamados({ operadorVeTudo }: { operadorVeTudo: boolean }) {
+function Chamados({ operadorVeTudo, aoAbrirBug }: { operadorVeTudo: boolean; aoAbrirBug: (id: number) => void }) {
   const [filtro, setFiltro] = useState("abertos")
   const [escolhido, setEscolhido] = useState<number | null>(null)
-  const [registrando, setRegistrando] = useState(false)
+  const [lendo, setLendo] = useState(false)
+  const [conferindo, setConferindo] = useState<{ leitura: LeituraSac; mensagemId?: number } | null>(null)
   const lista = useCentral<ChamadoResumo[]>(`chamados-${filtro}`, `/central/chamados?situacao=${filtro}`, 20_000)
-  const agentes = useCentral<Agente[]>("agentes", "/central/agentes")
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
       <div className="grid content-start gap-3">
@@ -378,21 +445,22 @@ function Chamados({ operadorVeTudo }: { operadorVeTudo: boolean }) {
             <SelectTrigger className="h-9 w-40" aria-label="Quais chamados"><SelectValue /></SelectTrigger>
             <SelectContent><SelectItem value="abertos">Em aberto</SelectItem><SelectItem value="resolvidos">Resolvidos</SelectItem><SelectItem value="todos">Todos</SelectItem></SelectContent>
           </Select>
-          <Button size="sm" className="ml-auto" onClick={() => setRegistrando(true)}><Plus /> Registrar (SAC)</Button>
+          <Button size="sm" className="ml-auto" onClick={() => setLendo(true)}><MessageSquarePlus /> Ler mensagem do SAC</Button>
         </div>
+        <CaixaDoSac aoConferir={(leitura, mensagemId) => setConferindo({ leitura, mensagemId })} />
         {lista.isPending ? <Carregando /> : lista.isError ? <ErroCarregar erro={lista.error} /> : !lista.data.length ? (
-          <Vazio titulo="Nenhum chamado">Os chamados abertos pelos clientes no app (em Suporte) e os do SAC aparecem aqui.</Vazio>
+          <Vazio titulo="Nenhum chamado">Os chamados do app (menu Suporte), do e-mail do SAC e os que você registrar aparecem aqui.</Vazio>
         ) : (
           <ul className="grid gap-2">
             {lista.data.map((c) => (
               <li key={c.id}>
                 <button type="button" onClick={() => setEscolhido(c.id)} aria-current={escolhido === c.id}
-                  className={cn("grid w-full gap-1 rounded-lg border bg-card p-3 text-left text-sm transition-colors hover:bg-accent/40",
-                    escolhido === c.id && "border-foreground")}>
+                  className={cn("grid w-full gap-1 rounded-lg border bg-card p-3 text-left text-sm transition-colors hover:bg-accent/40", escolhido === c.id && "border-foreground")}>
                   <span className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate font-medium">{c.titulo}</span><GravidadeBadge gravidade={c.gravidade} /></span>
                   <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <StatusChamadoBadge status={c.status} /> {c.empresa_nome} · {haQuanto(c.atualizado_em)} · {fmt.pluralizar(c.mensagens, "mensagem", "mensagens")}
-                    {c.acesso_ativo && <Badge variant="outline"><Eye /> projeto liberado</Badge>}
+                    <StatusChamadoBadge status={c.status} /> {c.categoria && <Badge variant="outline">{NOMES_CATEGORIA[c.categoria]}</Badge>}
+                    {c.empresa_nome} · {haQuanto(c.atualizado_em)} · {fmt.pluralizar(c.mensagens, "mensagem", "mensagens")}
+                    {c.acesso_ativo && <Badge variant="outline">projeto liberado</Badge>}
                   </span>
                 </button>
               </li>
@@ -402,79 +470,238 @@ function Chamados({ operadorVeTudo }: { operadorVeTudo: boolean }) {
       </div>
       <Card className="py-4">
         <CardContent className="px-4">
-          {escolhido === null ? <p className="py-10 text-center text-sm text-muted-foreground">Escolha um chamado para ver a conversa.</p>
-            : <DetalheChamadoSuporte key={escolhido} id={escolhido} agentes={agentes.data ?? []} operadorVeTudo={operadorVeTudo} />}
+          {escolhido === null ? <p className="py-10 text-center text-sm text-muted-foreground">Escolha um chamado para ver a triagem e a conversa.</p>
+            : <DetalheChamadoSuporte key={escolhido} id={escolhido} operadorVeTudo={operadorVeTudo} aoAbrirBug={aoAbrirBug} />}
         </CardContent>
       </Card>
-      {registrando && <RegistrarChamado aoFechar={() => setRegistrando(false)} aoCriar={(c) => { setRegistrando(false); setEscolhido(c.id) }} />}
+      {lendo && <LerMensagemSac aoFechar={() => setLendo(false)} aoLer={(leitura) => { setLendo(false); setConferindo({ leitura }) }} />}
+      {conferindo && <ConferirChamado leitura={conferindo.leitura} mensagemSacId={conferindo.mensagemId}
+        aoFechar={() => setConferindo(null)} aoCriar={(c) => { setConferindo(null); setEscolhido(c.id) }} />}
     </div>
   )
 }
 
-// ---------- Computadores, IPs, ocorrências ----------
+// ---------- Bugs ----------
 
-function CodigoInstalacao() {
-  const empresas = useQuery({ queryKey: ["empresas"], queryFn: () => api<Empresa[]>("/empresas") })
-  const [empresa, setEmpresa] = useState("")
-  const [codigo, setCodigo] = useState<string | null>(null)
-  const gerar = useMutation({
-    mutationFn: () => api<{ codigo: string }>(`/central/empresas/${empresa}/codigo-agente`, { method: "POST" }),
-    onSuccess: (r) => setCodigo(r.codigo),
+function DetalheBug({ id, aoAnalisar }: { id: number; aoAnalisar: (bug: Bug) => void }) {
+  const qc = useQueryClient()
+  const consulta = useQuery({ queryKey: ["central", "bug", id], queryFn: () => api<Bug>(`/central/bugs/${id}`), refetchInterval: 20_000 })
+  const [nota, setNota] = useState<string | null>(null)
+  const atualizar = useMutation({
+    mutationFn: (json: { status?: StatusBug; nota?: string }) => api<Bug>(`/central/bugs/${id}`, { method: "PATCH", json }),
+    onSuccess: (b) => { qc.setQueryData(["central", "bug", id], b); qc.invalidateQueries({ queryKey: ["central"] }); setNota(null) },
     onError: fmt.notificarErro,
   })
+  if (consulta.isPending) return <Carregando />
+  if (consulta.isError) return <ErroCarregar erro={consulta.error} />
+  const b = consulta.data
+  const lista = (titulo: string, itens: string[]) => (
+    <div><p className="text-xs font-medium text-muted-foreground">{titulo}</p><p className="text-sm">{itens.join(" · ") || "—"}</p></div>
+  )
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Select value={empresa} onValueChange={setEmpresa}>
-        <SelectTrigger className="h-9 w-56" aria-label="Empresa do código"><SelectValue placeholder="Empresa" /></SelectTrigger>
-        <SelectContent>{empresas.data?.map((e) => <SelectItem key={e.id} value={String(e.id)}>{e.nome}</SelectItem>)}</SelectContent>
-      </Select>
-      <Button size="sm" variant="outline" disabled={!empresa || gerar.isPending}
-        onClick={() => window.confirm("Gerar um código novo? O anterior deixa de valer (os computadores já instalados continuam).") && gerar.mutate()}>
-        <KeyRound /> Gerar código de instalação
-      </Button>
-      <Dialog open={codigo !== null} onOpenChange={(abrir) => !abrir && setCodigo(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Código de instalação</DialogTitle>
-            <DialogDescription>Só aparece agora. O TI da empresa usa para instalar o agente (agente/README.md).</DialogDescription>
-          </DialogHeader>
-          <p className="rounded-md bg-muted p-3 text-center font-mono text-lg tracking-wider select-all">{codigo}</p>
-        </DialogContent>
-      </Dialog>
+    <div className="grid gap-4">
+      <div className="grid gap-1">
+        <h2 className="text-lg font-semibold break-words">{b.titulo}</h2>
+        <p className="text-sm text-muted-foreground">
+          nº {b.id} · {b.origem === "servidor" ? "servidor (erro 500)" : "tela do app"} · {b.ocorrencias}x · {fmt.pluralizar(b.empresas, "empresa", "empresas")} ·
+          desde {fmt.dataHora(b.primeira_vez)} · último {haQuanto(b.ultima_vez)}
+        </p>
+        {b.onde && <p className="font-mono text-xs break-all">{b.onde}</p>}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" onClick={() => aoAnalisar(b)}><Brain /> Analisar com a Mente</Button>
+        {b.status !== "resolvido" && <Button size="sm" variant="outline" disabled={atualizar.isPending} onClick={() => atualizar.mutate({ status: "resolvido" })}>Marcar como resolvido</Button>}
+        {b.status === "aberto" && <Button size="sm" variant="ghost" disabled={atualizar.isPending} onClick={() => atualizar.mutate({ status: "ignorado" })}>Ignorar</Button>}
+        {b.status !== "aberto" && <Button size="sm" variant="ghost" disabled={atualizar.isPending} onClick={() => atualizar.mutate({ status: "aberto" })}>Reabrir</Button>}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {lista("Telas / rotas", b.rotas)}
+        {lista("Versões", b.versoes)}
+        {lista("Navegadores", b.navegadores)}
+        {lista("Onde (cidades)", b.cidades)}
+      </div>
+      <div>
+        <p className="mb-1 text-xs font-medium text-muted-foreground">Pilha de chamadas (só código)</p>
+        <pre className="max-h-72 overflow-auto rounded-md bg-muted p-3 font-mono text-xs leading-relaxed">{b.pilha.join("\n") || "(sem pilha)"}</pre>
+      </div>
+      <div className="grid gap-2">
+        <label htmlFor={`nota-${b.id}`} className="text-sm font-medium">Notas (suas e da Mente)</label>
+        <Textarea id={`nota-${b.id}`} rows={4} value={nota ?? b.nota ?? ""} onChange={(e) => setNota(e.target.value)} maxLength={5000} />
+        {nota !== null && <Button size="sm" className="justify-self-end" disabled={atualizar.isPending} onClick={() => atualizar.mutate({ nota })}>Salvar nota</Button>}
+      </div>
     </div>
   )
 }
 
-function Computadores() {
-  const agentes = useCentral<Agente[]>("agentes", "/central/agentes")
+function Bugs({ escolhido, aoEscolher, aoAnalisar }: { escolhido: number | null; aoEscolher: (id: number) => void; aoAnalisar: (b: Bug) => void }) {
+  const [filtro, setFiltro] = useState<StatusBug | "todos">("aberto")
+  const lista = useCentral<BugResumo[]>(`bugs-${filtro}`, `/central/bugs?situacao=${filtro}`)
   return (
-    <div className="grid gap-3">
-      <CodigoInstalacao />
-      {agentes.isPending ? <Carregando /> : agentes.isError ? <ErroCarregar erro={agentes.error} /> : !agentes.data.length ? (
-        <Vazio titulo="Nenhum computador com o agente">Gere o código de instalação de uma empresa e instale o agente (agente/README.md).</Vazio>
-      ) : (
-        <Card className="py-0"><Table>
-          <TableHeader><TableRow>
-            <TableHead>Situação</TableHead><TableHead>Computador</TableHead><TableHead>Empresa</TableHead><TableHead>Onde</TableHead>
-            <TableHead>Saúde</TableHead><TableHead>Visto</TableHead>
-          </TableRow></TableHeader>
-          <TableBody>
-            {agentes.data.map((a) => (
-              <TableRow key={a.id}>
-                <TableCell><Situacao situacao={a.situacao} /></TableCell>
-                <TableCell><p className="font-medium">{a.nome}</p><p className="text-xs text-muted-foreground">{a.sistema} · agente {a.versao}</p></TableCell>
-                <TableCell>{a.empresa_nome}</TableCell>
-                <TableCell><p>{local(a.cidade, a.estado, a.pais)}</p><p className="font-mono text-xs text-muted-foreground">{a.ip ?? "—"}</p></TableCell>
-                <TableCell className="max-w-72"><Metricas agente={a} />{a.ultimo_erro && a.situacao !== "ok" && <p className="truncate text-xs text-situacao-erro" title={a.ultimo_erro}>{a.ultimo_erro}</p>}</TableCell>
-                <TableCell className="text-sm text-muted-foreground">{haQuanto(a.visto_em)}</TableCell>
-              </TableRow>
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <div className="grid content-start gap-3">
+        <Select value={filtro} onValueChange={(v) => setFiltro(v as StatusBug | "todos")}>
+          <SelectTrigger className="h-9 w-40" aria-label="Quais bugs"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {(["aberto", "resolvido", "ignorado"] as StatusBug[]).map((s) => <SelectItem key={s} value={s}>{NOMES_STATUS_BUG[s]}</SelectItem>)}
+            <SelectItem value="todos">Todos</SelectItem>
+          </SelectContent>
+        </Select>
+        {lista.isPending ? <Carregando /> : !lista.data?.length ? (
+          <Vazio titulo="Nenhum bug">O rastreador registra aqui os erros 500 do servidor e os erros de tela do app, só com o código.</Vazio>
+        ) : (
+          <ul className="grid gap-2">
+            {lista.data.map((b) => (
+              <li key={b.id}>
+                <button type="button" onClick={() => aoEscolher(b.id)} aria-current={escolhido === b.id}
+                  className={cn("grid w-full gap-1 rounded-lg border bg-card p-3 text-left text-sm hover:bg-accent/40", escolhido === b.id && "border-foreground")}>
+                  <span className="truncate font-medium">{b.titulo}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {b.origem === "servidor" ? "Servidor" : "Tela"} · {b.ocorrencias}x · {fmt.pluralizar(b.empresas, "empresa", "empresas")} · {haQuanto(b.ultima_vez)}
+                  </span>
+                </button>
+              </li>
             ))}
-          </TableBody>
-        </Table></Card>
-      )}
+          </ul>
+        )}
+      </div>
+      <Card className="py-4">
+        <CardContent className="px-4">
+          {escolhido === null ? <p className="py-10 text-center text-sm text-muted-foreground">Escolha um bug para ver a pilha e onde aconteceu.</p>
+            : <DetalheBug key={escolhido} id={escolhido} aoAnalisar={aoAnalisar} />}
+        </CardContent>
+      </Card>
     </div>
   )
 }
+
+// ---------- Mente pensante ----------
+
+function MensagemDaMente({ m }: { m: ConversaMente["mensagens"][number] }) {
+  if (m.papel === "ferramenta") return <li className="text-xs text-muted-foreground">↳ {m.texto}</li>
+  if (m.papel === "arquivo") {
+    const [nome, ...resto] = m.texto.split("\n")
+    const conteudo = resto.join("\n")
+    return (
+      <li className="grid gap-1">
+        <div className="flex items-center justify-between gap-2 text-xs font-medium">
+          <span>Arquivo: {nome}</span>
+          <Button size="sm" variant="ghost" className="h-7" onClick={() => navigator.clipboard.writeText(conteudo).then(() => toast.success("Copiado."))}><Clipboard /> Copiar</Button>
+        </div>
+        <pre className="max-h-96 overflow-auto rounded-md bg-muted p-3 font-mono text-xs">{conteudo}</pre>
+      </li>
+    )
+  }
+  const meu = m.papel === "operador"
+  return (
+    <li className={cn("flex max-w-[90%]", meu ? "justify-self-end" : "justify-self-start")}>
+      <div className={cn("rounded-lg px-3 py-2 text-sm", meu ? "bg-primary text-primary-foreground" : "border bg-card")}>
+        <p className={cn("mb-0.5 text-xs", meu ? "text-primary-foreground/70" : "text-muted-foreground")}>{meu ? "Você" : "Mente"} · {fmt.dataHora(m.criado_em)}</p>
+        <p className="whitespace-pre-wrap">{m.texto}</p>
+      </div>
+    </li>
+  )
+}
+
+function ConversaDaMente({ id }: { id: number }) {
+  const qc = useQueryClient()
+  const [texto, setTexto] = useState("")
+  const fim = useRef<HTMLDivElement>(null)
+  const consulta = useQuery({ queryKey: ["central", "mente", id], queryFn: () => api<ConversaMente>(`/central/mente/conversas/${id}`),
+    refetchInterval: (q) => (q.state.data?.situacao === "pensando" ? 3_000 : false) })
+  const atualizar = (c: ConversaMente) => { qc.setQueryData(["central", "mente", id], c); qc.invalidateQueries({ queryKey: ["central", "mente-lista"] }) }
+  const enviar = useMutation({
+    mutationFn: () => api<ConversaMente>(`/central/mente/conversas/${id}/mensagens`, { method: "POST", json: { texto } }),
+    onSuccess: (c) => { atualizar(c); setTexto("") }, onError: fmt.notificarErro,
+  })
+  const parar = useMutation({ mutationFn: () => api(`/central/mente/conversas/${id}/parar`, { method: "POST" }), onError: fmt.notificarErro })
+  const retomar = useMutation({ mutationFn: () => api<ConversaMente>(`/central/mente/conversas/${id}/retomar`, { method: "POST" }), onSuccess: atualizar, onError: fmt.notificarErro })
+  const quantas = consulta.data?.mensagens.length ?? 0
+  useEffect(() => {
+    if (quantas > 0) fim.current?.scrollIntoView({ block: "end" })
+  }, [quantas])
+  if (consulta.isPending) return <Carregando />
+  if (consulta.isError) return <ErroCarregar erro={consulta.error} />
+  const c = consulta.data
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{c.titulo}</h2>
+        {c.situacao === "pensando" && <Button size="sm" variant="outline" disabled={parar.isPending} onClick={() => parar.mutate()}><Square /> Parar</Button>}
+        {c.situacao === "erro" && <Button size="sm" variant="outline" disabled={retomar.isPending} onClick={() => retomar.mutate()}><RefreshCw /> Retomar</Button>}
+      </div>
+      {c.erro && <p className="rounded-md border border-situacao-erro px-3 py-2 text-sm">{c.erro}</p>}
+      <ol className="grid max-h-[60svh] gap-2 overflow-y-auto pr-1" aria-label="Conversa com a mente">
+        {c.mensagens.map((m) => <MensagemDaMente key={m.id} m={m} />)}
+        {c.situacao === "pensando" && <li className="text-sm text-muted-foreground" aria-live="polite">A mente está lendo o código e pensando...</li>}
+        <div ref={fim} />
+      </ol>
+      <form onSubmit={(e) => { e.preventDefault(); if (texto.trim()) enviar.mutate() }} className="grid gap-2">
+        <label htmlFor={`mente-${id}`} className="sr-only">Mensagem para a mente</label>
+        <Textarea id={`mente-${id}`} rows={3} value={texto} maxLength={20000} onChange={(e) => setTexto(e.target.value)} disabled={c.situacao === "pensando"}
+          placeholder={c.situacao === "pensando" ? "Espere a mente terminar (ou pare)..." : "Pergunte, peça um teste, peça para ajustar a correção..."} />
+        <Button type="submit" className="justify-self-end" disabled={!texto.trim() || c.situacao === "pensando" || enviar.isPending} carregando={enviar.isPending}><Send /> Enviar</Button>
+      </form>
+    </div>
+  )
+}
+
+function Mente({ configurada, escolhida, aoEscolher }: { configurada: boolean; escolhida: number | null; aoEscolher: (id: number | null) => void }) {
+  const qc = useQueryClient()
+  const lista = useCentral<ConversaMenteResumo[]>("mente-lista", "/central/mente/conversas", 15_000)
+  const [texto, setTexto] = useState("")
+  const nova = useMutation({
+    mutationFn: () => api<ConversaMente>("/central/mente/conversas", { method: "POST", json: { texto } }),
+    onSuccess: (c) => { qc.invalidateQueries({ queryKey: ["central", "mente-lista"] }); setTexto(""); aoEscolher(c.id) },
+    onError: fmt.notificarErro,
+  })
+  if (!configurada) {
+    return (
+      <Card className="py-4"><CardContent className="grid gap-2 px-4 text-sm">
+        <p className="flex items-center gap-2 font-medium"><Brain className="size-4" aria-hidden /> A mente pensante (Claude) ainda não está ligada</p>
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>Crie uma chave na Anthropic e coloque em <code>ANTHROPIC_API_KEY</code> no <code>.env</code>.</li>
+          <li>Rode <code>python -m app.cli mente-configurar</code> e copie os ids que ele mostrar para o <code>.env</code>.</li>
+          <li>Para ela ler o código: <code>MENTE_REPOSITORIO</code> e um token do GitHub só de leitura em <code>MENTE_GITHUB_TOKEN</code>.</li>
+          <li>Reinicie a API (<code>scripts/instalar-servicos.sh</code>).</li>
+        </ol>
+        <p className="text-muted-foreground">Ela só vê código e os bugs do rastreador: nunca chamados, empresas, IPs ou projetos.</p>
+      </CardContent></Card>
+    )
+  }
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.6fr)]">
+      <div className="grid content-start gap-3">
+        <Button variant="outline" onClick={() => aoEscolher(null)}><MessageSquarePlus /> Nova conversa</Button>
+        {!lista.data?.length ? <p className="text-sm text-muted-foreground">Nenhuma conversa ainda.</p> : (
+          <ul className="grid gap-2">
+            {lista.data.map((c) => (
+              <li key={c.id}>
+                <button type="button" onClick={() => aoEscolher(c.id)} aria-current={escolhida === c.id}
+                  className={cn("grid w-full gap-0.5 rounded-lg border bg-card p-3 text-left text-sm hover:bg-accent/40", escolhida === c.id && "border-foreground")}>
+                  <span className="truncate font-medium">{c.titulo}</span>
+                  <span className="text-xs text-muted-foreground">{c.situacao === "pensando" ? "pensando..." : c.situacao === "erro" ? "parou com erro" : "parada"} · {haQuanto(c.atualizada_em)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <Card className="py-4"><CardContent className="px-4">
+        {escolhida !== null ? <ConversaDaMente key={escolhida} id={escolhida} /> : (
+          <form onSubmit={(e) => { e.preventDefault(); nova.mutate() }} className="grid gap-3">
+            <p className="flex items-center gap-2 font-medium"><Brain className="size-4" aria-hidden /> Nova conversa com a mente</p>
+            <p className="text-sm text-muted-foreground">Ela lê o código do OMPY e os bugs do rastreador, investiga e deixa a correção como um diff para você aplicar. Cada conversa tem um teto de gasto.</p>
+            <Textarea rows={5} value={texto} maxLength={20000} onChange={(e) => setTexto(e.target.value)} aria-label="Mensagem para a mente"
+              placeholder="Ex.: o bug do exportar está acontecendo para várias empresas desde ontem. Ache a causa e proponha a correção com teste." />
+            <Button type="submit" className="justify-self-end" disabled={!texto.trim() || nova.isPending} carregando={nova.isPending}><Send /> Começar</Button>
+          </form>
+        )}
+      </CardContent></Card>
+    </div>
+  )
+}
+
+// ---------- IPs ----------
 
 function Ips() {
   const ips = useCentral<IpPublico[]>("ips", "/central/ips", 30_000)
@@ -485,7 +712,7 @@ function Ips() {
     <Card className="py-0"><Table>
       <TableHeader><TableRow><TableHead>IP público</TableHead><TableHead>Onde</TableHead><TableHead>Empresas</TableHead>
         <TableHead className="text-right">Online</TableHead><TableHead className="text-right">Pessoas (24 h)</TableHead>
-        <TableHead className="text-right">Computadores</TableHead><TableHead>Último acesso</TableHead></TableRow></TableHeader>
+        <TableHead className="text-right">Erros (24 h)</TableHead><TableHead>Último acesso</TableHead></TableRow></TableHeader>
       <TableBody>
         {ips.data.map((i) => (
           <TableRow key={i.ip}>
@@ -494,52 +721,12 @@ function Ips() {
             <TableCell>{i.empresas.join(", ") || "—"}</TableCell>
             <TableCell className="text-right tabular-nums">{i.pessoas_agora}</TableCell>
             <TableCell className="text-right tabular-nums">{i.pessoas_24h}</TableCell>
-            <TableCell className="text-right tabular-nums">{i.agentes}</TableCell>
+            <TableCell className={cn("text-right tabular-nums", i.erros_24h > 0 && "font-semibold text-situacao-erro")}>{i.erros_24h}</TableCell>
             <TableCell className="text-sm text-muted-foreground">{haQuanto(i.visto_em)}</TableCell>
           </TableRow>
         ))}
       </TableBody>
     </Table></Card>
-  )
-}
-
-const NOMES_ORIGEM = { agente: "Computador", servidor: "Servidor", app: "Tela do app" } as const
-
-function Ocorrencias() {
-  const qc = useQueryClient()
-  const [abertas, setAbertas] = useState(true)
-  const lista = useCentral<Ocorrencia[]>(`ocorrencias-${abertas}`, `/central/ocorrencias?abertas=${abertas}&limite=300`)
-  const resolver = useMutation({
-    mutationFn: (id: number) => api(`/central/ocorrencias/${id}/resolver`, { method: "POST" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["central"] }),
-    onError: fmt.notificarErro,
-  })
-  return (
-    <div className="grid gap-3">
-      <Select value={abertas ? "abertas" : "todas"} onValueChange={(v) => setAbertas(v === "abertas")}>
-        <SelectTrigger className="h-9 w-40" aria-label="Quais problemas"><SelectValue /></SelectTrigger>
-        <SelectContent><SelectItem value="abertas">Em aberto</SelectItem><SelectItem value="todas">Todas</SelectItem></SelectContent>
-      </Select>
-      {lista.isPending ? <Carregando /> : !lista.data?.length ? <Vazio titulo="Nenhum problema">Erros dos computadores, do servidor e das telas aparecem aqui, com o local.</Vazio> : (
-        <Card className="py-0"><Table>
-          <TableHeader><TableRow><TableHead>Quando</TableHead><TableHead>Origem</TableHead><TableHead>O que houve</TableHead>
-            <TableHead>Quem / onde</TableHead><TableHead /></TableRow></TableHeader>
-          <TableBody>
-            {lista.data.map((o) => (
-              <TableRow key={o.id} className={cn(o.resolvida_em && "opacity-60")}>
-                <TableCell className="text-sm whitespace-nowrap">{fmt.dataHora(o.criado_em)}</TableCell>
-                <TableCell>{NOMES_ORIGEM[o.origem]}</TableCell>
-                <TableCell className="max-w-96"><p className="truncate" title={o.mensagem}>{o.mensagem}</p>{o.rota && <p className="font-mono text-xs text-muted-foreground">{o.rota}</p>}</TableCell>
-                <TableCell><p>{o.agente_nome ?? o.empresa_nome ?? "—"}</p><p className="text-xs text-muted-foreground">{local(o.cidade, o.estado, o.pais)}{o.ip ? ` · ${o.ip}` : ""}</p></TableCell>
-                <TableCell className="text-right">
-                  {!o.resolvida_em && <Button size="sm" variant="ghost" disabled={resolver.isPending} onClick={() => resolver.mutate(o.id)}>Resolvido</Button>}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table></Card>
-      )}
-    </div>
   )
 }
 
@@ -549,9 +736,19 @@ function Ocorrencias() {
 export function Central() {
   const { sair } = useAuth()
   const navigate = useNavigate()
+  const qc = useQueryClient()
   const [aba, setAba] = useState("geral")
+  const [bug, setBug] = useState<number | null>(null)
+  const [conversa, setConversa] = useState<number | null>(null)
   const resumo = useCentral<ResumoCentral>("resumo", "/central/resumo")
   const atualizadoEm = useMemo(() => (resumo.dataUpdatedAt ? new Date(resumo.dataUpdatedAt) : null), [resumo.dataUpdatedAt])
+  const analisar = useMutation({
+    mutationFn: (b: Bug) => api<ConversaMente>("/central/mente/conversas", { method: "POST", json: {
+      bug_id: b.id, texto: "Investigue este bug: ache a causa no código, proponha a correção mínima com um teste e grave o diff em correcao.patch." } }),
+    onSuccess: (c) => { qc.invalidateQueries({ queryKey: ["central", "mente-lista"] }); setConversa(c.id); setAba("mente") },
+    onError: fmt.notificarErro,
+  })
+  const abrirBug = (id: number) => { setBug(id); setAba("bugs") }
   return (
     <div className="min-h-svh bg-background">
       <header className="sticky top-0 z-[1000] bg-primary text-primary-foreground">
@@ -584,15 +781,17 @@ export function Central() {
               <TabsList>
                 <TabsTrigger value="geral"><MapPin /> Visão geral</TabsTrigger>
                 <TabsTrigger value="chamados"><Headset /> Chamados{resumo.data.chamados_abertos ? ` (${resumo.data.chamados_abertos})` : ""}</TabsTrigger>
-                <TabsTrigger value="computadores"><Cpu /> Computadores</TabsTrigger>
+                <TabsTrigger value="bugs"><IconeBug /> Bugs{resumo.data.bugs_abertos ? ` (${resumo.data.bugs_abertos})` : ""}</TabsTrigger>
+                <TabsTrigger value="mente"><Brain /> Mente</TabsTrigger>
                 <TabsTrigger value="ips"><Globe /> IPs públicos</TabsTrigger>
-                <TabsTrigger value="problemas"><AlertTriangle /> Problemas</TabsTrigger>
               </TabsList>
-              <TabsContent value="geral" className="mt-4"><VisaoGeral resumo={resumo.data} aoAbrirChamados={() => setAba("chamados")} /></TabsContent>
-              <TabsContent value="chamados" className="mt-4"><Chamados operadorVeTudo={resumo.data.operador_ve_conteudo} /></TabsContent>
-              <TabsContent value="computadores" className="mt-4"><Computadores /></TabsContent>
+              <TabsContent value="geral" className="mt-4"><VisaoGeral aoAbrirBug={abrirBug} /></TabsContent>
+              <TabsContent value="chamados" className="mt-4"><Chamados operadorVeTudo={resumo.data.operador_ve_conteudo} aoAbrirBug={abrirBug} /></TabsContent>
+              <TabsContent value="bugs" className="mt-4">
+                <Bugs escolhido={bug} aoEscolher={setBug} aoAnalisar={(b) => (resumo.data.mente_configurada ? analisar.mutate(b) : setAba("mente"))} />
+              </TabsContent>
+              <TabsContent value="mente" className="mt-4"><Mente configurada={resumo.data.mente_configurada} escolhida={conversa} aoEscolher={setConversa} /></TabsContent>
               <TabsContent value="ips" className="mt-4"><Ips /></TabsContent>
-              <TabsContent value="problemas" className="mt-4"><Ocorrencias /></TabsContent>
             </Tabs>
           </>
         )}

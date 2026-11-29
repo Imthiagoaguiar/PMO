@@ -5,22 +5,21 @@ projeto, por um prazo. Quem vê o chamado: quem abriu, o TI/RH da empresa e quem
 
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app import auditoria, suporte
+from app import auditoria, sac, suporte
 from app.database import get_db
 from app.deps import IdPath, get_usuario_atual, pode_editar, salvar
 from app.models import AcessoSuporte, Chamado, MensagemChamado, PapelUsuario, Projeto, ProjetoMembro, StatusChamado, Usuario
-from app.rate_limit import LimitadorTaxa, ip_de
-from app.schemas_suporte import Autorizacao, ChamadoNovo, ChamadoRead, ChamadoResumo, ErroDoApp, MensagemNova, PessoaCurta
+from app.rate_limit import LimitadorTaxa
+from app.schemas_suporte import Autorizacao, ChamadoNovo, ChamadoRead, ChamadoResumo, MensagemNova, PessoaCurta
 from app.security import agora_utc
 
 router = APIRouter(prefix="/suporte", tags=["Suporte"])
 
 limite_chamados = LimitadorTaxa("chamados", max_requisicoes=10, janela_segundos=60)
-limite_erros_app = LimitadorTaxa("erros-app", max_requisicoes=30, janela_segundos=60)
 
 MAX_CHAMADOS_LISTA = 200
 
@@ -69,13 +68,14 @@ def resumo_chamado(chamado: Chamado, mensagens: int, acesso_ativo: bool) -> Cham
     return ChamadoResumo(
         id=chamado.id, empresa_id=chamado.empresa_id, empresa_nome=chamado.empresa.nome,
         aberto_por=pessoa_curta(chamado.aberto_por), canal=chamado.canal, titulo=chamado.titulo,
-        gravidade=chamado.gravidade, status=chamado.status, projeto_id=chamado.projeto_id, agente_id=chamado.agente_id,
+        gravidade=chamado.gravidade, status=chamado.status, projeto_id=chamado.projeto_id,
+        categoria=(chamado.triagem or {}).get("categoria"),
         criado_em=chamado.criado_em, atualizado_em=chamado.atualizado_em, resolvido_em=chamado.resolvido_em,
         mensagens=mensagens, acesso_ativo=acesso_ativo,
     )
 
 
-def chamado_read(chamado: Chamado, mostrar_projeto: bool, pode_autorizar: bool) -> ChamadoRead:
+def chamado_read(chamado: Chamado, mostrar_projeto: bool, pode_autorizar: bool, com_triagem: bool = False) -> ChamadoRead:
     agora = agora_utc()
     acessos = [suporte.acesso_read(a, agora, mostrar_projeto) for a in chamado.acessos]
     base = resumo_chamado(chamado, len(chamado.mensagens), any(a.situacao == "ativo" for a in acessos))
@@ -85,7 +85,7 @@ def chamado_read(chamado: Chamado, mostrar_projeto: bool, pode_autorizar: bool) 
                              and a.projeto), None)
     return ChamadoRead(
         **base.model_dump(), descricao=chamado.descricao, projeto_nome=projeto_nome, acessos=acessos,
-        pode_autorizar=pode_autorizar,
+        pode_autorizar=pode_autorizar, triagem=chamado.triagem if com_triagem else None,
         historico=[{"id": m.id, "texto": m.texto, "do_suporte": m.do_suporte,
                     "autor_nome": "Suporte OMPY" if m.do_suporte else (m.autor.nome if m.autor else None),
                     "criado_em": m.criado_em} for m in chamado.mensagens],
@@ -110,7 +110,7 @@ def meus_chamados(db: Session = Depends(get_db), usuario: Usuario = Depends(get_
 
 
 @router.post("/chamados", response_model=ChamadoRead, status_code=status.HTTP_201_CREATED)
-def abrir_chamado(payload: ChamadoNovo, db: Session = Depends(get_db),
+def abrir_chamado(payload: ChamadoNovo, tarefas: BackgroundTasks, db: Session = Depends(get_db),
                   usuario: Usuario = Depends(get_usuario_atual)) -> ChamadoRead:
     limite_chamados.por_usuario(usuario.id)
     if usuario.empresa_id is None:
@@ -133,6 +133,7 @@ def abrir_chamado(payload: ChamadoNovo, db: Session = Depends(get_db),
     auditoria.registrar(db, "chamado.aberto", "chamado", chamado.id, usuario=usuario,
                         detalhes={"gravidade": payload.gravidade.value})
     salvar(db)
+    tarefas.add_task(sac.triar_em_segundo_plano, chamado.id)  # o agente do SAC lê e prepara o atendimento
     return _ler(db, _chamado(db, chamado.id, usuario), usuario)
 
 
@@ -142,7 +143,7 @@ def ver_chamado(chamado_id: IdPath, db: Session = Depends(get_db), usuario: Usua
 
 
 @router.post("/chamados/{chamado_id}/mensagens", response_model=ChamadoRead, status_code=status.HTTP_201_CREATED)
-def responder(chamado_id: IdPath, payload: MensagemNova, db: Session = Depends(get_db),
+def responder(chamado_id: IdPath, payload: MensagemNova, tarefas: BackgroundTasks, db: Session = Depends(get_db),
               usuario: Usuario = Depends(get_usuario_atual)) -> ChamadoRead:
     limite_chamados.por_usuario(usuario.id)
     chamado = _chamado(db, chamado_id, usuario)
@@ -151,6 +152,7 @@ def responder(chamado_id: IdPath, payload: MensagemNova, db: Session = Depends(g
     if chamado.status in (StatusChamado.AGUARDANDO_CLIENTE, StatusChamado.RESOLVIDO):
         chamado.status, chamado.resolvido_em = StatusChamado.ABERTO, None  # a resposta volta para a fila do suporte
     salvar(db)
+    tarefas.add_task(sac.triar_em_segundo_plano, chamado.id)  # com a resposta nova, a triagem é refeita
     db.expire(chamado)
     return _ler(db, _chamado(db, chamado_id, usuario), usuario)
 
@@ -195,13 +197,3 @@ def encerrar_acesso(acesso_id: IdPath, db: Session = Depends(get_db),
         salvar(db)
     db.expire(chamado)
     return _ler(db, _chamado(db, chamado.id, usuario), usuario)
-
-
-@router.post("/erros", status_code=status.HTTP_204_NO_CONTENT)
-def erro_do_app(payload: ErroDoApp, request: Request, db: Session = Depends(get_db),
-                usuario: Usuario = Depends(get_usuario_atual)) -> None:
-    """Erro de tela do OMPY (o próprio app manda): aparece na central com a cidade de onde veio."""
-    limite_erros_app.por_usuario(usuario.id)
-    suporte.registrar_ocorrencia(db, origem="app", tipo="erro_na_tela", mensagem=payload.mensagem,
-                                 empresa_id=usuario.empresa_id, usuario_id=usuario.id, rota=payload.rota, ip=ip_de(request))
-    salvar(db)

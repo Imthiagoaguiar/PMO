@@ -1,8 +1,7 @@
-/** Tipos da central de suporte (operador), dos chamados (cliente) e dos agentes. Espelham app/schemas_suporte.py. */
+/** Tipos da central de suporte (operador), dos chamados (cliente), do rastreador e dos agentes. Espelham app/schemas_suporte.py. */
 
 export type Gravidade = "baixa" | "media" | "alta" | "critica"
 export type StatusChamado = "aberto" | "em_atendimento" | "aguardando_cliente" | "resolvido"
-export type SituacaoAgente = "ok" | "alerta" | "erro" | "desligado" | "revogado"
 export type SituacaoAcesso = "pedido" | "ativo" | "expirado" | "encerrado"
 
 export interface PessoaCurta {
@@ -41,7 +40,7 @@ export interface ChamadoResumo {
   gravidade: Gravidade
   status: StatusChamado
   projeto_id: number | null
-  agente_id: number | null
+  categoria: Categoria | null
   criado_em: string
   atualizado_em: string
   resolvido_em: string | null
@@ -55,38 +54,107 @@ export interface Chamado extends ChamadoResumo {
   historico: MensagemChamado[]
   acessos: AcessoSuporte[]
   pode_autorizar: boolean
+  triagem: Triagem | null
 }
 
-export interface Agente {
+export type Categoria = "bug" | "duvida" | "acesso" | "lentidao" | "melhoria" | "cobranca" | "outro"
+
+export interface Triagem {
+  resumo: string
+  categoria: Categoria
+  gravidade_sugerida: Gravidade
+  motivo_gravidade: string
+  proxima_acao: string
+  rascunho_resposta: string
+  bugs_relacionados: number[]
+  feita_por: string
+  feita_em: string
+}
+
+export interface LeituraSac {
+  empresa_id: number | null
+  empresa_nome: string | null
+  aberto_por_id: number | null
+  aberto_por_nome: string | null
+  canal: "sac" | "email" | "telefone"
+  titulo: string
+  descricao: string
+  gravidade: Gravidade
+  categoria: Categoria
+  observacao: string | null
+  feita_por: string
+}
+
+export interface MensagemSac {
   id: number
-  empresa_id: number
-  empresa_nome: string
-  nome: string
-  sistema: string
-  versao: string
-  registrado_em: string
-  visto_em: string | null
-  situacao: SituacaoAgente
-  ip: string | null
-  cidade: string | null
-  estado: string | null
-  pais: string | null
-  latitude: number | null
-  longitude: number | null
-  metricas: { cpu_pct?: number; memoria_pct?: number; disco_pct?: number; latencia_ms?: number; ligado_ha_horas?: number } | null
-  ultimo_erro: string | null
+  canal: string
+  remetente: string
+  assunto: string | null
+  texto: string
+  recebida_em: string
+  empresa_id: number | null
+  empresa_nome: string | null
+  chamado_id: number | null
+}
+
+export type StatusBug = "aberto" | "resolvido" | "ignorado"
+
+export interface BugResumo {
+  id: number
+  origem: "servidor" | "app"
+  tipo: string
+  titulo: string
+  onde: string | null
+  status: StatusBug
+  ocorrencias: number
+  empresas: number
+  primeira_vez: string
+  ultima_vez: string
+  ultima_versao: string | null
+}
+
+export interface Bug extends BugResumo {
+  pilha: string[]
+  nota: string | null
+  rotas: string[]
+  navegadores: string[]
+  versoes: string[]
+  cidades: string[]
+  resolvido_em: string | null
+}
+
+export interface MensagemMente {
+  id: number
+  papel: "operador" | "mente" | "ferramenta" | "arquivo"
+  texto: string
+  criado_em: string
+}
+
+export interface ConversaMenteResumo {
+  id: number
+  titulo: string
+  situacao: "parada" | "pensando" | "erro" | "encerrada"
+  bug_id: number | null
+  erro: string | null
+  criada_em: string
+  atualizada_em: string
+}
+
+export interface ConversaMente extends ConversaMenteResumo {
+  mensagens: MensagemMente[]
 }
 
 export interface Ocorrencia {
   id: number
   empresa_id: number | null
   empresa_nome: string | null
-  agente_id: number | null
-  agente_nome: string | null
-  origem: "agente" | "servidor" | "app"
+  bug_id: number | null
+  origem: "servidor" | "app"
   tipo: string
   mensagem: string
   rota: string | null
+  versao: string | null
+  navegador: string | null
   ip: string | null
   cidade: string | null
   estado: string | null
@@ -102,21 +170,22 @@ export interface ResumoCentral {
   sessoes_24h: number
   tempo_medio_minutos_7d: number | null
   ips_publicos_24h: number
-  agentes_total: number
-  agentes_online: number
-  agentes_com_problema: number
-  agentes_desligados: number
+  bugs_abertos: number
+  bugs_novos_24h: number
   chamados_abertos: number
   chamados_criticos: number
   chamados_esperando_suporte: number
+  sac_na_caixa: number
   ocorrencias_24h: number
   empresas_ativas: number
   mapa_disponivel: boolean
   operador_ve_conteudo: boolean
+  sac_com_ia: boolean
+  mente_configurada: boolean
 }
 
 export interface PontoMapa {
-  tipo: "agente" | "pessoas" | "ocorrencia"
+  tipo: "pessoas" | "ocorrencia"
   id: string
   latitude: number
   longitude: number
@@ -126,6 +195,7 @@ export interface PontoMapa {
   quantidade: number
   empresa_nome: string | null
   quando: string | null
+  bug_id?: number | null
 }
 
 export interface IpPublico {
@@ -136,7 +206,7 @@ export interface IpPublico {
   empresas: string[]
   pessoas_agora: number
   pessoas_24h: number
-  agentes: number
+  erros_24h: number
   visto_em: string
 }
 
@@ -158,14 +228,12 @@ export const NOMES_STATUS_CHAMADO: Record<StatusChamado, string> = {
   aguardando_cliente: "Aguardando o cliente",
   resolvido: "Resolvido",
 }
-export const NOMES_SITUACAO_AGENTE: Record<SituacaoAgente, string> = {
-  ok: "Funcionando",
-  alerta: "Alerta",
-  erro: "Com erro",
-  desligado: "Desligado",
-  revogado: "Removido",
-}
 export const NOMES_CANAL: Record<string, string> = { app: "Pelo app", sac: "SAC", email: "E-mail", telefone: "Telefone" }
+
+export const NOMES_CATEGORIA: Record<Categoria, string> = {
+  bug: "Bug", duvida: "Dúvida", acesso: "Acesso/login", lentidao: "Lentidão", melhoria: "Melhoria", cobranca: "Cobrança", outro: "Outro",
+}
+export const NOMES_STATUS_BUG: Record<StatusBug, string> = { aberto: "Aberto", resolvido: "Resolvido", ignorado: "Ignorado" }
 
 export function local(cidade: string | null, estado: string | null, pais?: string | null): string {
   const partes = [cidade, estado].filter(Boolean)

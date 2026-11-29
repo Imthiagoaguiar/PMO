@@ -1,5 +1,5 @@
 import { useIsFetching, useIsMutating, useMutation } from "@tanstack/react-query"
-import { Bell, BellOff, Building2, ChevronDown, FolderKanban, Headset, KeyRound, LifeBuoy, ListChecks, Loader2, LogOut, Radar, ScrollText, ShieldCheck, UserCheck, Users } from "lucide-react"
+import { Bell, BellOff, Building2, ChevronDown, FileText, FolderKanban, Headset, KeyRound, LifeBuoy, ListChecks, Loader2, LogOut, Radar, ScrollText, ShieldCheck, UserCheck, Users } from "lucide-react"
 import { toast } from "sonner"
 import { useState } from "react"
 import { NavLink, Outlet, useNavigate } from "react-router"
@@ -128,6 +128,9 @@ export function Layout() {
                     até {new Date(usuario.lembretes_silenciados_ate!).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
                   </span>
                 )}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => navigate("/termos")}>
+                <FileText /> Termos e privacidade
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={encerrar}>
                 <LogOut /> Sair

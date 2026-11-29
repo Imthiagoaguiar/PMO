@@ -54,7 +54,9 @@ def configurar(arquivo: Optional[str]) -> None:
         raiz.addHandler(em_arquivo)
     # O httpx registra em INFO a URL COMPLETA de cada chamada de saída (com a query string):
     # só avisos e erros dele entram no log.
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    # O httpx2 (cliente da Anthropic, e do TestClient quando instalado) faz o mesmo.
+    for nome in ("httpx", "httpx2"):
+        logging.getLogger(nome).setLevel(logging.WARNING)
 
 
 class RegistroDeAcesso:

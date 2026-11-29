@@ -2,7 +2,7 @@ import { AlertTriangle, RefreshCw } from "lucide-react"
 import { isRouteErrorResponse, Link, useRouteError } from "react-router"
 
 import { Button } from "@/components/ui/button"
-import { relatarErro } from "@/lib/relatarErros"
+import { relatarErro } from "@/lib/rastreador"
 
 /** Depois de um deploy, a aba aberta pede arquivos da versão antiga, que não existem mais. */
 function ehVersaoDesatualizada(erro: unknown): boolean {
@@ -17,7 +17,7 @@ function ehVersaoDesatualizada(erro: unknown): boolean {
 export function ErroDeTela() {
   const erro = useRouteError()
   console.error("Erro ao exibir a tela:", erro)
-  if (!isRouteErrorResponse(erro)) relatarErro(erro instanceof Error ? `${erro.name}: ${erro.message}` : String(erro))
+  if (!isRouteErrorResponse(erro)) relatarErro(erro)
 
   const desatualizada = ehVersaoDesatualizada(erro)
   const naoEncontrada = isRouteErrorResponse(erro) && erro.status === 404

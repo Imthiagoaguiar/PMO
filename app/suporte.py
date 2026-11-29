@@ -1,11 +1,9 @@
 """
-Regras da central de suporte: situação dos agentes, ocorrências, acesso de suporte com consentimento e os
+Regras da central de suporte: ocorrências (onde cada bug aconteceu), acesso de suporte com consentimento e os
 indicadores do operador. Nada aqui lê conteúdo de projeto (só nomes, quando o acesso foi autorizado).
 """
 
-import hashlib
 import logging
-import secrets
 from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Any, Dict, Iterable, List, Optional
@@ -17,73 +15,21 @@ from app import geoip
 from app.config import settings
 from app.models import (
     AcessoSuporte,
-    Agente,
+    Bug,
     Chamado,
     Empresa,
     GravidadeChamado,
+    MensagemSac,
     Ocorrencia,
     Presenca,
     StatusChamado,
     Usuario,
 )
 from app.presenca import AGORA
-from app.schemas_suporte import AcessoRead, AgenteRead, OcorrenciaRead
+from app.schemas_suporte import AcessoRead, OcorrenciaRead
 from app.security import agora_utc, como_utc
 
 logger = logging.getLogger(__name__)
-
-LIMITE_RECURSO = 90.0  # % de CPU, memória ou disco que vira alerta
-LIMITE_LATENCIA_MS = 3000.0
-PREFIXO_TOKEN = "agt_"
-
-
-def hash_segredo(valor: str) -> str:
-    return hashlib.sha256(valor.encode()).hexdigest()
-
-
-def novo_codigo_instalacao() -> str:
-    """Ex.: OMPY-7KQ2-M9XD-4TRA (sem 0/O/1/I para ditar por telefone)."""
-    alfabeto = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    blocos = ["".join(secrets.choice(alfabeto) for _ in range(4)) for _ in range(3)]
-    return "OMPY-" + "-".join(blocos)
-
-
-def normalizar_codigo(codigo: str) -> str:
-    return "".join(codigo.upper().split())
-
-
-def novo_token_agente() -> str:
-    return PREFIXO_TOKEN + secrets.token_urlsafe(32)
-
-
-# ---------- Agentes ----------
-
-
-def online(visto_em: Optional[datetime], agora: datetime) -> bool:
-    return visto_em is not None and como_utc(visto_em) >= agora - timedelta(seconds=3 * settings.agente_intervalo_segundos)
-
-
-def situacao_agente(agente: Agente, agora: datetime) -> str:
-    if agente.revogado_em is not None:
-        return "revogado"
-    if not online(agente.visto_em, agora):
-        return "desligado"
-    return agente.situacao
-
-
-def avaliar(metricas: Dict[str, Any], api_ok: bool, erros: List[str]) -> tuple:
-    """(situação, motivo) a partir do que o agente mandou."""
-    if not api_ok:
-        return "erro", "O computador não está conseguindo falar com o OMPY."
-    if erros:
-        return "erro", erros[-1]
-    altos = [nome for chave, nome in (("cpu_pct", "CPU"), ("memoria_pct", "memória"), ("disco_pct", "disco"))
-             if (metricas.get(chave) or 0) >= LIMITE_RECURSO]
-    if altos:
-        return "alerta", f"Uso alto de {', '.join(altos)} no computador."
-    if (metricas.get("latencia_ms") or 0) >= LIMITE_LATENCIA_MS:
-        return "alerta", f"Conexão lenta até o OMPY ({metricas['latencia_ms']:.0f} ms)."
-    return "ok", None
 
 
 def aplicar_local(alvo: Any, ip: Optional[str]) -> None:
@@ -92,39 +38,22 @@ def aplicar_local(alvo: Any, ip: Optional[str]) -> None:
     if local is not None:
         alvo.cidade, alvo.estado, alvo.pais = local.cidade, local.estado, local.pais
         alvo.latitude, alvo.longitude = local.latitude, local.longitude
-    elif not geoip.eh_publico(ip):
-        alvo.cidade = alvo.estado = alvo.pais = None
-        alvo.latitude = alvo.longitude = None
 
 
 def registrar_ocorrencia(db: Session, *, origem: str, tipo: str, mensagem: str, empresa_id: Optional[int] = None,
-                         agente: Optional[Agente] = None, usuario_id: Optional[int] = None, rota: Optional[str] = None,
+                         usuario_id: Optional[int] = None, rota: Optional[str] = None,
                          ip: Optional[str] = None) -> Ocorrencia:
-    ocorrencia = Ocorrencia(origem=origem, tipo=tipo, mensagem=mensagem[:500], empresa_id=empresa_id,
-                            agente_id=agente.id if agente else None, usuario_id=usuario_id, rota=(rota or None) and rota[:200])
-    if agente is not None and agente.latitude is not None and ip == agente.ip:
-        ocorrencia.ip, ocorrencia.cidade, ocorrencia.estado, ocorrencia.pais = agente.ip, agente.cidade, agente.estado, agente.pais
-        ocorrencia.latitude, ocorrencia.longitude = agente.latitude, agente.longitude
-    else:
-        aplicar_local(ocorrencia, ip)
+    ocorrencia = Ocorrencia(origem=origem, tipo=tipo[:60], mensagem=mensagem[:500], empresa_id=empresa_id,
+                            usuario_id=usuario_id, rota=(rota or None) and rota[:200])
+    aplicar_local(ocorrencia, ip)
     db.add(ocorrencia)
     return ocorrencia
 
 
-def agente_read(agente: Agente, agora: datetime) -> AgenteRead:
-    return AgenteRead(
-        id=agente.id, empresa_id=agente.empresa_id, empresa_nome=agente.empresa.nome, nome=agente.nome,
-        sistema=agente.sistema, versao=agente.versao, registrado_em=agente.registrado_em, visto_em=agente.visto_em,
-        situacao=situacao_agente(agente, agora), ip=agente.ip, cidade=agente.cidade, estado=agente.estado,
-        pais=agente.pais, latitude=agente.latitude, longitude=agente.longitude, metricas=agente.metricas,
-        ultimo_erro=agente.ultimo_erro,
-    )
-
-
 def ocorrencia_read(o: Ocorrencia) -> OcorrenciaRead:
     return OcorrenciaRead(
-        id=o.id, empresa_id=o.empresa_id, empresa_nome=o.empresa.nome if o.empresa else None, agente_id=o.agente_id,
-        agente_nome=o.agente.nome if o.agente else None, origem=o.origem, tipo=o.tipo, mensagem=o.mensagem, rota=o.rota,
+        id=o.id, empresa_id=o.empresa_id, empresa_nome=o.empresa.nome if o.empresa else None, bug_id=o.bug_id,
+        origem=o.origem, tipo=o.tipo, mensagem=o.mensagem, rota=o.rota, versao=o.versao, navegador=o.navegador,
         ip=o.ip, cidade=o.cidade, estado=o.estado, pais=o.pais, latitude=o.latitude, longitude=o.longitude,
         criado_em=o.criado_em, resolvida_em=o.resolvida_em,
     )
@@ -159,6 +88,16 @@ def autorizar(db: Session, acesso: AcessoSuporte, usuario: Usuario, horas: int) 
     acesso.expira_em, acesso.encerrado_em = agora + timedelta(hours=horas), None
 
 
+def chamados_com_acesso_ativo(db: Session, ids: Iterable[int]) -> set:
+    ids = list(ids)
+    if not ids:
+        return set()
+    agora = agora_utc()
+    return set(db.scalars(select(AcessoSuporte.chamado_id).where(
+        AcessoSuporte.chamado_id.in_(ids), AcessoSuporte.autorizado_em.is_not(None), AcessoSuporte.encerrado_em.is_(None),
+        AcessoSuporte.expira_em > agora)))
+
+
 # ---------- Indicadores ----------
 
 
@@ -168,34 +107,32 @@ def _segundos(inicio: datetime, fim: datetime) -> float:
 
 def resumo(db: Session) -> Dict[str, Any]:
     agora = agora_utc()
-    online_desde = agora - AGORA
     logados = db.scalar(select(func.count(func.distinct(Presenca.usuario_id))).where(
-        Presenca.encerrada.is_(False), Presenca.fim >= online_desde)) or 0
+        Presenca.encerrada.is_(False), Presenca.fim >= agora - AGORA)) or 0
     ultimas_24h = list(db.execute(select(Presenca.inicio, Presenca.fim, Presenca.ip).where(Presenca.fim >= agora - timedelta(hours=24))))
     semana = list(db.execute(select(Presenca.inicio, Presenca.fim).where(Presenca.inicio >= agora - timedelta(days=7))))
     duracoes = [_segundos(i, f) for i, f in semana]
-    agentes = list(db.scalars(select(Agente).where(Agente.revogado_em.is_(None))))
-    situacoes = [situacao_agente(a, agora) for a in agentes]
-    ips = {ip for _, _, ip in ultimas_24h if geoip.eh_publico(ip)}
-    ips |= {a.ip for a in agentes if a.visto_em and como_utc(a.visto_em) >= agora - timedelta(hours=24) and geoip.eh_publico(a.ip)}
     abertos = select(func.count()).select_from(Chamado).where(Chamado.status != StatusChamado.RESOLVIDO)
+    bugs_abertos = select(func.count()).select_from(Bug).where(Bug.status == "aberto")
     return {
         "logados_agora": logados,
         "sessoes_24h": len(ultimas_24h),
         "tempo_medio_minutos_7d": round(sum(duracoes) / len(duracoes) / 60, 1) if duracoes else None,
-        "ips_publicos_24h": len(ips),
-        "agentes_total": len(agentes),
-        "agentes_online": sum(s in ("ok", "alerta", "erro") for s in situacoes),
-        "agentes_com_problema": sum(s in ("alerta", "erro") for s in situacoes),
-        "agentes_desligados": sum(s == "desligado" for s in situacoes),
+        "ips_publicos_24h": len({ip for _, _, ip in ultimas_24h if geoip.eh_publico(ip)}),
+        "bugs_abertos": db.scalar(bugs_abertos) or 0,
+        "bugs_novos_24h": db.scalar(bugs_abertos.where(Bug.primeira_vez >= agora - timedelta(hours=24))) or 0,
         "chamados_abertos": db.scalar(abertos) or 0,
         "chamados_criticos": db.scalar(abertos.where(Chamado.gravidade == GravidadeChamado.CRITICA)) or 0,
         "chamados_esperando_suporte": db.scalar(abertos.where(Chamado.status == StatusChamado.ABERTO)) or 0,
+        "sac_na_caixa": db.scalar(select(func.count()).select_from(MensagemSac).where(
+            MensagemSac.chamado_id.is_(None), MensagemSac.descartada_em.is_(None))) or 0,
         "ocorrencias_24h": db.scalar(select(func.count()).select_from(Ocorrencia).where(
             Ocorrencia.criado_em >= agora - timedelta(hours=24))) or 0,
         "empresas_ativas": db.scalar(select(func.count()).select_from(Empresa).where(Empresa.ativa.is_(True))) or 0,
         "mapa_disponivel": geoip._abrir() is not None,
         "operador_ve_conteudo": settings.operador_ve_conteudo,
+        "sac_com_ia": bool(settings.groq_api_key),
+        "mente_configurada": bool(settings.anthropic_api_key and settings.mente_agente_id and settings.mente_ambiente_id),
     }
 
 
@@ -219,13 +156,6 @@ def pessoas_online(db: Session) -> List[Dict[str, Any]]:
 def pontos_do_mapa(db: Session) -> List[Dict[str, Any]]:
     agora = agora_utc()
     pontos: List[Dict[str, Any]] = []
-    for agente in db.scalars(select(Agente).where(Agente.revogado_em.is_(None), Agente.latitude.is_not(None))):
-        situacao = situacao_agente(agente, agora)
-        pontos.append({"tipo": "agente", "id": f"agente-{agente.id}", "latitude": agente.latitude,
-                       "longitude": agente.longitude, "rotulo": agente.nome,
-                       "detalhe": agente.ultimo_erro if situacao in ("erro", "alerta") else
-                       ", ".join(x for x in (agente.cidade, agente.estado) if x),
-                       "situacao": situacao, "empresa_nome": agente.empresa.nome, "quando": agente.visto_em})
     # Pessoas online agrupadas por cidade (e empresa): o mapa mostra onde, não quem.
     grupos: Dict[tuple, set] = defaultdict(set)
     for p, empresa in db.execute(
@@ -237,59 +167,41 @@ def pontos_do_mapa(db: Session) -> List[Dict[str, Any]]:
         pontos.append({"tipo": "pessoas", "id": f"pessoas-{lat}-{lon}-{empresa}", "latitude": lat, "longitude": lon,
                        "rotulo": ", ".join(x for x in (cidade, estado) if x) or "Local aproximado",
                        "detalhe": None, "situacao": None, "quantidade": len(pessoas), "empresa_nome": empresa, "quando": None})
+    # Onde os bugs aconteceram nas últimas 24 h (agrupados por bug e cidade).
+    bugs: Dict[tuple, Dict[str, Any]] = {}
     for o in db.scalars(
         select(Ocorrencia).where(Ocorrencia.criado_em >= agora - timedelta(hours=24), Ocorrencia.resolvida_em.is_(None),
-                                 Ocorrencia.latitude.is_not(None)).order_by(Ocorrencia.id.desc()).limit(200)
+                                 Ocorrencia.latitude.is_not(None)).order_by(Ocorrencia.id.desc()).limit(500)
     ):
-        pontos.append({"tipo": "ocorrencia", "id": f"ocorrencia-{o.id}", "latitude": o.latitude, "longitude": o.longitude,
-                       "rotulo": o.tipo, "detalhe": o.mensagem, "situacao": o.origem,
-                       "empresa_nome": o.empresa.nome if o.empresa else None, "quando": o.criado_em})
-    return pontos
+        chave = (o.bug_id or o.id, round(o.latitude, 2), round(o.longitude, 2))
+        if chave in bugs:
+            bugs[chave]["quantidade"] += 1
+            continue
+        bugs[chave] = {"tipo": "ocorrencia", "id": f"ocorrencia-{o.id}", "latitude": o.latitude, "longitude": o.longitude,
+                       "rotulo": ", ".join(x for x in (o.cidade, o.estado) if x) or "Local aproximado",
+                       "detalhe": o.mensagem, "situacao": o.origem, "quantidade": 1,
+                       "empresa_nome": o.empresa.nome if o.empresa else None, "quando": o.criado_em, "bug_id": o.bug_id}
+    return pontos + list(bugs.values())
 
 
 def ips_publicos(db: Session) -> List[Dict[str, Any]]:
     agora = agora_utc()
     por_ip: Dict[str, Dict[str, Any]] = {}
-
-    def entrada(ip: str, cidade: Optional[str], estado: Optional[str], pais: Optional[str]) -> Dict[str, Any]:
-        return por_ip.setdefault(ip, {"ip": ip, "cidade": cidade, "estado": estado, "pais": pais, "empresas": set(),
-                                      "pessoas_agora": set(), "pessoas_24h": set(), "agentes": 0, "visto_em": None})
-
-    def visto(item: Dict[str, Any], quando: Optional[datetime]) -> None:
-        if quando is not None and (item["visto_em"] is None or como_utc(quando) > como_utc(item["visto_em"])):
-            item["visto_em"] = quando
-
     for p, empresa in db.execute(select(Presenca, Empresa.nome).outerjoin(Empresa, Empresa.id == Presenca.empresa_id)
                                  .where(Presenca.fim >= agora - timedelta(hours=24))):
         if not geoip.eh_publico(p.ip):
             continue
-        item = entrada(p.ip, p.cidade, p.estado, p.pais)
+        item = por_ip.setdefault(p.ip, {"ip": p.ip, "cidade": p.cidade, "estado": p.estado, "pais": p.pais,
+                                        "empresas": set(), "pessoas_agora": set(), "pessoas_24h": set(), "visto_em": p.fim})
         item["pessoas_24h"].add(p.usuario_id)
         if not p.encerrada and como_utc(p.fim) >= agora - AGORA:
             item["pessoas_agora"].add(p.usuario_id)
         if empresa:
             item["empresas"].add(empresa)
-        visto(item, p.fim)
-    for a in db.scalars(select(Agente).where(Agente.revogado_em.is_(None), Agente.visto_em >= agora - timedelta(hours=24))):
-        if not geoip.eh_publico(a.ip):
-            continue
-        item = entrada(a.ip, a.cidade, a.estado, a.pais)
-        item["agentes"] += 1
-        item["empresas"].add(a.empresa.nome)
-        visto(item, a.visto_em)
-    saida = []
-    for item in por_ip.values():
-        saida.append({**item, "empresas": sorted(item["empresas"]), "pessoas_agora": len(item["pessoas_agora"]),
-                      "pessoas_24h": len(item["pessoas_24h"])})
+        if como_utc(p.fim) > como_utc(item["visto_em"]):
+            item["visto_em"] = p.fim
+    erros = dict(db.execute(select(Ocorrencia.ip, func.count()).where(
+        Ocorrencia.criado_em >= agora - timedelta(hours=24), Ocorrencia.ip.in_(list(por_ip) or [""])).group_by(Ocorrencia.ip)).all())
+    saida = [{**i, "empresas": sorted(i["empresas"]), "pessoas_agora": len(i["pessoas_agora"]),
+              "pessoas_24h": len(i["pessoas_24h"]), "erros_24h": erros.get(i["ip"], 0)} for i in por_ip.values()]
     return sorted(saida, key=lambda i: como_utc(i["visto_em"]), reverse=True)
-
-
-def chamados_com_acesso_ativo(db: Session, ids: Iterable[int]) -> set:
-    ids = list(ids)
-    if not ids:
-        return set()
-    agora = agora_utc()
-    return set(db.scalars(select(AcessoSuporte.chamado_id).where(
-        AcessoSuporte.chamado_id.in_(ids), AcessoSuporte.autorizado_em.is_not(None), AcessoSuporte.encerrado_em.is_(None),
-        AcessoSuporte.expira_em > agora)))
-

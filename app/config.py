@@ -125,8 +125,22 @@ class Settings(BaseSettings):
     # Enquanto o operador ainda testa a plataforma, ele vê todos os projetos (como hoje). Com false, o operador
     # (admin) só vê um projeto quando o cliente autoriza, e só para ler (acesso de suporte, com prazo).
     operador_ve_conteudo: bool = True
-    # De quanto em quanto tempo o agente manda o status; sem notícia por 3 intervalos, aparece como desligado.
-    agente_intervalo_segundos: int = Field(60, ge=10, le=3600)
+    # Agente do SAC: o webhook de e-mail (POST /sac/email) só aceita quem manda este segredo no header
+    # X-OMPY-SAC-Token. Vazio = webhook desligado. Gere com: python -c "import secrets; print(secrets.token_urlsafe(32))"
+    sac_webhook_token: Optional[str] = None
+
+    # Mente pensante (Claude, Managed Agents da Anthropic): só código e bugs, nunca dados de cliente.
+    # Configure com: python -m app.cli mente-configurar (cria/atualiza o agente e o ambiente e mostra os ids).
+    anthropic_api_key: Optional[str] = None
+    mente_agente_id: Optional[str] = None
+    mente_ambiente_id: Optional[str] = None
+    # Repositório que a mente lê (clonado numa área isolada da Anthropic a cada conversa). Token do GitHub
+    # "fine-grained" com permissão SÓ de leitura (Contents: Read): ela propõe correções, não publica nada.
+    mente_repositorio: Optional[str] = None
+    mente_github_token: Optional[str] = None
+    mente_ramo: str = "main"
+    # Teto de gasto por conversa (US$, preço de tabela da Anthropic): passou, a conversa pausa.
+    mente_orcamento_usd: float = Field(5.0, gt=0, le=500)
 
     # ---------- Integrações externas (todas opcionais: sem a chave, a integração fica desligada) ----------
 

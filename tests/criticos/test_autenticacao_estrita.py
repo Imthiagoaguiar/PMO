@@ -31,10 +31,10 @@ ROTAS_PUBLICAS = {
     ("POST", "/auth/esqueci-senha"),  # quem esqueceu a senha não tem token; resposta igual para todo e-mail
     ("POST", "/auth/redefinir-senha"),  # usa o link de 30 min do e-mail, não o access token
     ("POST", "/auth/cadastro"),       # pedido de conta (CNPJ + e-mail da empresa): fica pendente até o TI/RH aprovar
-    # Agente de monitoramento: não usa login de pessoa. O registro usa o código de instalação da empresa e o status,
-    # o token do próprio agente (testados em tests/test_central_suporte.py).
-    ("POST", "/agentes/registrar"),
-    ("POST", "/agentes/status"),
+    # Rastreador de bugs: a tela de login também quebra (limite por IP; testado em tests/test_agentes_suporte.py).
+    ("POST", "/rastreador/erros"),
+    # Webhook do e-mail do SAC: autenticado pelo segredo X-OMPY-SAC-Token, não por login de pessoa.
+    ("POST", "/sac/email"),
 }
 MENSAGEM_401 = {"detail": "Não autenticado."}
 
