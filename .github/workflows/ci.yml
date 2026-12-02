@@ -141,6 +141,9 @@ jobs:
           sed -i "s|^SECRET_KEY=.*|SECRET_KEY=$(openssl rand -hex 40)|; s|^CORS_ORIGENS=.*|CORS_ORIGENS=[\"https://localhost\"]|" deploy/.env.producao
           echo "CHAVE_2FA=$(python3 -c 'import base64,os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')" >> deploy/.env.producao
           sed -i "/^CHAVE_2FA=$/d" deploy/.env.producao
+          # Chave da cifra dos dados (obrigatória em produção): uma descartável só para este teste.
+          echo "CHAVE_MESTRA=$(python3 -c 'import base64,os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')" >> deploy/.env.producao
+          sed -i "/^CHAVE_MESTRA=$/d" deploy/.env.producao
       - name: Construir e subir tudo
         run: docker compose --env-file deploy/.env.producao -f deploy/docker-compose.yml up -d --build
       - name: Esperar a API ficar saudável atrás do proxy
