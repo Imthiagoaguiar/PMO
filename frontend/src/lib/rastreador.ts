@@ -11,12 +11,14 @@ let ultimo = 0
 
 const VERSAO = (import.meta.env.VITE_VERSAO as string | undefined) ?? "web"
 
-/** Textos entre aspas, e-mails, números e endereços viram marcadores (a API faz o mesmo). */
+/** Textos entre aspas (de todo tipo), e-mails, tokens, números e endereços viram marcadores (a API faz o mesmo). */
 export function limparMensagem(texto: string): string {
   return texto
     .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "<email>")
     .replace(/https?:\/\/\S+/g, "<url>")
-    .replace(/'[^'\n]{0,500}'|"[^"\n]{0,500}"|`[^`\n]{0,500}`/g, "<texto>")
+    .replace(/'[^'\n]{0,500}'|"[^"\n]{0,500}"|`[^`\n]{0,500}`|“[^”\n]{0,500}”|‘[^’\n]{0,500}’|„[^“”\n]{0,500}[“”]|«[^»\n]{0,500}»|‹[^›\n]{0,500}›/g, "<texto>")
+    .replace(/\beyJ[\w-]*(?:\.[\w-]+){1,2}/g, "<token>")
+    .replace(/\b(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{20,}/g, "<token>")
     .replace(/\d+([.,]\d+)*/g, "<n>")
     .replace(/\s+/g, " ")
     .trim()

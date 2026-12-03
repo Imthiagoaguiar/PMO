@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Iterable, List, Optional, Sequence
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import suporte
@@ -32,9 +33,14 @@ JANELA_REPETICAO = timedelta(minutes=10)
 _TROCAS = [
     (re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+"), "<email>"),
     (re.compile(r"https?://\S+"), "<url>"),
-    (re.compile(r"'[^'\n]{0,500}'|\"[^\"\n]{0,500}\"|`[^`\n]{0,500}`|“[^”\n]{0,500}”"), "<texto>"),
+    # Todo tipo de aspas: retas, crase, tipográficas (“ ” ‘ ’ „), angulares (« » ‹ ›).
+    (re.compile(r"'[^'\n]{0,500}'|\"[^\"\n]{0,500}\"|`[^`\n]{0,500}`|“[^”\n]{0,500}”|‘[^’\n]{0,500}’|„[^“”\n]{0,500}[“”]"
+                r"|«[^»\n]{0,500}»|‹[^›\n]{0,500}›"), "<texto>"),
     (re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"), "<uuid>"),
     (re.compile(r"\b[0-9a-fA-F]{16,}\b"), "<hex>"),
+    # Tokens e chaves (JWT, sk_live_..., base64): sequência longa que mistura letras e números.
+    (re.compile(r"\beyJ[\w-]*(?:\.[\w-]+){1,2}"), "<token>"),
+    (re.compile(r"\b(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{20,}"), "<token>"),
     (re.compile(r"\d+([.,]\d+)*"), "<n>"),
 ]
 
@@ -79,6 +85,11 @@ def pilha_do_servidor(exc: BaseException) -> List[str]:
     return linhas
 
 
+# Um quadro de verdade: "arquivo:linha:coluna em função" (função com no máximo 3 palavras: "async Object.foo").
+# A rota é pública: o que não tem essa forma (texto livre, instruções para a IA) é descartado.
+_QUADRO_DO_APP = re.compile(r"^[\w./@~+%<>-]{1,200}:\d+(?::\d+)? em [\w$.<>\[\]()#-]{1,60}(?: [\w$.<>\[\]()#-]{1,60}){0,2}$")
+
+
 def limpar_pilha_do_app(quadros: Iterable[str]) -> List[str]:
     """Pilha que veio do navegador: só arquivo:linha:coluna e o nome da função (sem endereço do site)."""
     saida = []
@@ -86,7 +97,7 @@ def limpar_pilha_do_app(quadros: Iterable[str]) -> List[str]:
         quadro = re.sub(r"https?://[^/\s]+", "", quadro or "")  # tira o domínio
         quadro = re.sub(r"\?[^:\s)]*", "", quadro)  # tira ?v=... dos arquivos
         quadro = " ".join(quadro.split())[:200]
-        if quadro:
+        if _QUADRO_DO_APP.match(quadro):
             saida.append(quadro)
     return saida
 
@@ -96,21 +107,29 @@ def _nosso(quadro: str) -> bool:
 
 
 _QUADRO = re.compile(r"^(?P<arquivo>[^\s()]+?):\d+(?::\d+)? em (?P<funcao>[^:]+)")
+# Hash do build do Vite/Rollup: base64url (pode ter - e _), ex.: index-K-2fUY5O.js, Cadastro-VMD7-BGu.js.
+_HASH_DO_BUILD = re.compile(r"-[A-Za-z0-9_-]{6,12}(?=\.m?js$)")
 
 
-def _chave(quadro: str) -> str:
-    """arquivo|função, sem números de linha e sem o hash do build (index-Ab12Cd.js -> index.js)."""
+def _chave(quadro: str, com_funcao: bool = True) -> str:
+    """arquivo|função, sem números de linha e sem o hash do build (index-K-2fUY5O.js -> index.js)."""
     achado = _QUADRO.match(quadro)
     if not achado:
         return re.sub(r":\d+", "", quadro)
-    arquivo = re.sub(r"-[A-Za-z0-9_]{6,}(?=\.m?js$)", "", achado["arquivo"])
-    return f"{arquivo}|{achado['funcao'].strip()}"
+    arquivo = _HASH_DO_BUILD.sub("", achado["arquivo"])
+    return f"{arquivo}|{achado['funcao'].strip()}" if com_funcao else arquivo
 
 
-def assinatura(origem: str, tipo: str, pilha: Sequence[str]) -> str:
-    """Mesmo erro no mesmo lugar do código = mesmo bug (sem números de linha: sobrevive a pequenas edições)."""
-    nossos = [_chave(q) for q in pilha if _nosso(q)][-5:]
-    base = "\n".join([origem, tipo, *(nossos or [_chave(q) for q in pilha[-3:]])])
+def assinatura(origem: str, tipo: str, pilha: Sequence[str], mensagem: str = "") -> str:
+    """
+    Mesmo erro no mesmo lugar do código = mesmo bug (sem números de linha: sobrevive a pequenas edições).
+    No app (navegador), o build encurta os nomes das funções e eles mudam a cada deploy: lá contam os ARQUIVOS (sem o
+    hash) e a mensagem limpa, para o mesmo erro continuar sendo o mesmo bug na versão seguinte.
+    """
+    do_app = origem == "app"
+    nossos = [_chave(q, not do_app) for q in pilha if _nosso(q)][-5:]
+    base = "\n".join([origem, tipo, *([mensagem] if do_app else []),
+                      *(nossos or [_chave(q, not do_app) for q in pilha[-3:]])])
     return hashlib.sha1(base.encode(), usedforsecurity=False).hexdigest()
 
 
@@ -121,18 +140,24 @@ def registrar(db: Session, *, origem: str, tipo: str, mensagem: str, pilha: Sequ
     tipo = limpar(tipo, 120) or "Erro"
     titulo = limpar(mensagem) or tipo
     pilha = list(pilha)[:MAX_FRAMES]
-    marca = assinatura(origem, tipo, pilha)
+    marca = assinatura(origem, tipo, pilha, titulo)
     agora = agora_utc()
     bug = db.scalar(select(Bug).where(Bug.assinatura == marca))
     if bug is None:
         onde = next((q for q in reversed(pilha) if _nosso(q)), None)
-        bug = Bug(assinatura=marca, origem=origem, tipo=tipo, titulo=f"{tipo}: {titulo}"[:300] if titulo != tipo else tipo,
-                  onde=onde[:300] if onde else None, pilha=pilha, ocorrencias=0, primeira_vez=agora, ultima_vez=agora)
-        db.add(bug)
-        db.flush()
-    elif bug.status == "resolvido":
+        novo = Bug(assinatura=marca, origem=origem, tipo=tipo, titulo=f"{tipo}: {titulo}"[:300] if titulo != tipo else tipo,
+                   onde=onde[:300] if onde else None, pilha=pilha, ocorrencias=0, primeira_vez=agora, ultima_vez=agora)
+        try:
+            with db.begin_nested():  # deploy quebrado = muitos relatos do mesmo bug novo ao mesmo tempo
+                db.add(novo)
+            bug = novo
+        except IntegrityError:  # outra requisição criou o bug primeiro: soma nele
+            bug = db.scalar(select(Bug).where(Bug.assinatura == marca))
+            if bug is None:
+                raise
+    if bug.status == "resolvido":
         bug.status, bug.resolvido_em = "aberto", None  # voltou: reabre sozinho
-    bug.ocorrencias += 1
+    bug.ocorrencias = Bug.ocorrencias + 1  # no próprio banco: relatos simultâneos não se perdem
     bug.ultima_vez, bug.ultima_versao = agora, (versao or bug.ultima_versao)
     recente = db.scalar(select(Ocorrencia.id).where(
         Ocorrencia.bug_id == bug.id, Ocorrencia.ip == ip, Ocorrencia.criado_em >= agora - JANELA_REPETICAO).limit(1))

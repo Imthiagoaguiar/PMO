@@ -58,7 +58,7 @@ def _texto(valor: Any, maximo: int) -> str:
 
 def _gravidade(valor: Any, padrao: GravidadeChamado = GravidadeChamado.MEDIA) -> GravidadeChamado:
     try:
-        return GravidadeChamado(str(valor).strip().lower())
+        return GravidadeChamado(normalizar(str(valor)))  # "Crítica" -> critica
     except ValueError:
         return padrao
 
@@ -81,10 +81,15 @@ _PALAVRAS = [
 ]
 
 
+# Cada palavra-chave só vale no COMEÇO de uma palavra: "parou" não casa com "separou", nem "bug" com "debug".
+_REGRAS = [(gravidade, categoria, re.compile("|".join((r"(?<!\w)" if p[0].isalnum() else "") + re.escape(p) for p in palavras)))
+           for gravidade, categoria, palavras in _PALAVRAS]
+
+
 def _por_regras(texto: str) -> Tuple[GravidadeChamado, str]:
     t = normalizar(texto)
-    for gravidade, categoria, palavras in _PALAVRAS:
-        if any(p in t for p in palavras):
+    for gravidade, categoria, padrao in _REGRAS:
+        if padrao.search(t):
             return GravidadeChamado(gravidade), categoria
     return GravidadeChamado.MEDIA, "outro"
 
@@ -164,7 +169,9 @@ def triar(db: Session, chamado: Chamado) -> Dict[str, Any]:
     dados = _perguntar(f"{INSTRUCOES}\n\n{FORMATO_TRIAGEM}", conteudo, "chamado")
     gravidade, categoria = _por_regras(f"{chamado.titulo} {chamado.descricao}")
     ids_validos = {b.id for b in bugs}
-    relacionados = [int(i) for i in (dados or {}).get("bugs_relacionados") or [] if str(i).isdigit() and int(i) in ids_validos]
+    brutos = (dados or {}).get("bugs_relacionados") or []
+    brutos = brutos if isinstance(brutos, list) else [brutos]  # a IA às vezes manda um número solto ou "3"
+    relacionados = list(dict.fromkeys(int(i) for i in brutos if str(i).strip().isdigit() and int(i) in ids_validos))
     if not dados and categoria == "bug":
         relacionados = [b.id for b in bugs[:3]]
     return {
