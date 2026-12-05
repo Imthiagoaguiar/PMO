@@ -13,7 +13,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
-from app import anexos, apresentacao, cifra, auditoria, curva_s, feedback, fila, gargalos, modelos_pptx, idempotencia, orcamento, relatorio, services, tempo
+from app import anexos, apresentacao, cifra, auditoria, curva_s, feedback, fila, gargalos, modelos_pptx, idempotencia, orcamento, relatorio, services, tempo, tempos
 from app.config import settings
 from app.texto import normalizar
 from app.routers.importacoes import ler_importacao
@@ -60,6 +60,7 @@ from app.models import (
 )
 from app.rate_limit import limite_ia, limite_importacao, limite_relatorio
 from app.schemas import (
+    TemposConclusao,
     AbasVisualizador,
     CurvaS,
     Feedback,
@@ -424,6 +425,20 @@ def feedback_projeto(
     """Pontos fortes e a melhorar de cada pessoa e área. Só o dono do projeto e administradores (403 para os demais)."""
     projeto = obter_projeto_gerenciavel(db, projeto_id, usuario)
     return feedback.calcular(db, projeto, tempo.hoje())
+
+
+@router.get("/{projeto_id}/tempos", response_model=TemposConclusao)
+def tempos_de_conclusao(
+    projeto_id: IdPath,
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(get_usuario_atual),
+) -> TemposConclusao:
+    """
+    Quanto tempo (dias úteis) cada pessoa levou para concluir as tarefas, e a média dela.
+    Dono do projeto e administradores veem todos; os demais membros, só as próprias tarefas.
+    """
+    projeto = obter_projeto_visivel(db, projeto_id, usuario)
+    return tempos.calcular(db, projeto, so_do_usuario=None if pode_gerenciar(projeto, usuario) else usuario.id)
 
 
 @router.post("/{projeto_id}/feedback/ia", response_model=TextoFeedback)

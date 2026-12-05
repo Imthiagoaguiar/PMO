@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useCallback } from "react"
 
 import { api } from "@/lib/api"
-import type { CurvaS, Dependencia, Feedback, Gargalos, Indicadores, Marco, Membro, Pilar, Projeto, ResumoOrcamento } from "@/lib/tipos"
+import type { CurvaS, Dependencia, Feedback, Gargalos, Indicadores, Marco, Membro, Pilar, Projeto, ResumoOrcamento, TemposConclusao } from "@/lib/tipos"
 
 export const chaves = {
   projeto: (id: number) => ["projeto", id] as const,
@@ -15,6 +15,7 @@ export const chaves = {
   gargalos: (id: number) => ["projeto", id, "gargalos"] as const,
   curvaS: (id: number) => ["projeto", id, "curva-s"] as const,
   feedback: (id: number) => ["projeto", id, "feedback"] as const,
+  tempos: (id: number) => ["projeto", id, "tempos"] as const,
   comentarios: (id: number, filtro: string) => ["projeto", id, "comentarios", filtro] as const,
   historico: (id: number, offset: number) => ["projeto", id, "historico", offset] as const,
 }
@@ -57,6 +58,10 @@ export function useCurvaS(id: number) {
 
 export function useFeedback(id: number, ativo: boolean) {
   return useQuery({ queryKey: chaves.feedback(id), queryFn: () => api<Feedback>(`/projetos/${id}/feedback`), enabled: ativo })
+}
+
+export function useTempos(id: number) {
+  return useQuery({ queryKey: chaves.tempos(id), queryFn: () => api<TemposConclusao>(`/projetos/${id}/tempos`) })
 }
 
 /** Depois de qualquer alteração: recarrega projeto, indicadores, membros e histórico. */

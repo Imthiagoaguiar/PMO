@@ -58,6 +58,11 @@ Os nomes técnicos continuam `pmo` (pasta, pacote do front, serviços `com.pmo.*
   melhorar calculados por regras a partir do cronograma (pontualidade, entregas antecipadas, atrasos em aberto,
   retrabalho, tarefas sem prazo, sobrecarga), sempre comparando com a média do projeto e só julgando com pelo menos
   3 entregas. Botão opcional "Sugerir texto com IA" (Groq), que recebe só os números, sem nomes nem títulos de tarefas.
+- **Tempo de conclusão** (ao lado do feedback): quantos dias úteis cada pessoa levou para concluir cada tarefa, da
+  primeira vez que ela saiu de 0% (histórico) até chegar a 100%, e a média, a mediana e o real x planejado da pessoa e
+  do projeto. Sem registro de quando começou (inclusive quem pulou de 0% direto para 100%), conta do início planejado e
+  marca com *. A frase de comparação usa o planejado das próprias tarefas e só aparece a partir de 3 concluídas. O dono
+  e os administradores veem todos; cada editor vê só os próprios números ("Meu tempo"). `GET /projetos/{id}/tempos`.
 - **Apresentação em PowerPoint** (.pptx) com **montador**: escolha os slides (capa, resumo, curva S, linha do tempo com
   marcos e bandeiras, marcos, pilares, orçamento, gargalos, pontos de atenção), a ordem e os títulos, escreva notas do
   apresentador e slides de texto próprios. Gráficos nativos (editáveis no PowerPoint). O admin pode enviar o **modelo

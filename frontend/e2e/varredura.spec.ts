@@ -10,7 +10,7 @@ const ADMIN = "admin@e2e.com"
 // [aba, parte dentro dela]: as abas combinadas (Linha do tempo + Curva S, Membros + Histórico) abrem as duas partes.
 const ABAS: [string | RegExp, string?][] = [
   ["Cronograma"], ["Pilares"], ["Orçamento"], ["Linha do tempo"], ["Linha do tempo", "Curva S"], ["Gargalos"],
-  [/^Comentários/], ["Arquivos"], ["Membros e histórico"], ["Membros e histórico", "Histórico"],
+  [/^Comentários/], [/^Comentários/, "Tempo de conclusão"], [/^Comentários/, "Meu tempo"], ["Meu tempo"], ["Arquivos"], ["Membros e histórico"], ["Membros e histórico", "Histórico"],
 ]
 
 function vigiar(page: Page) {

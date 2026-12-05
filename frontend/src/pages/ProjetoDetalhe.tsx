@@ -10,6 +10,7 @@ import { Comentarios } from "@/components/projeto/Comentarios"
 import { Cronograma } from "@/components/projeto/Cronograma"
 import { CurvaS } from "@/components/projeto/CurvaS"
 import { Feedback } from "@/components/projeto/Feedback"
+import { TemposDeConclusao } from "@/components/projeto/TemposDeConclusao"
 import { Gargalos } from "@/components/projeto/Gargalos"
 import { Historico } from "@/components/projeto/Historico"
 import { LinhaDoTempo } from "@/components/projeto/LinhaDoTempo"
@@ -217,10 +218,12 @@ export function ProjetoDetalhe() {
   // A aba (e a parte, nas abas combinadas) fica na URL: ?aba=linha&ver=curva-s. Trocar de projeto mantém a aba.
   // Visualizador: só as partes que o editor liberou (a API aplica a mesma regra).
   const ve = (secao: SecaoProjeto) => permissoes.secoes.includes(secao)
-  const veComentarios = ve("comentarios") || permissoes.gerenciar
+  // Tempo de conclusão: dono e admins veem o de todos (junto do feedback); editores, o próprio ("Meu tempo").
+  // Visualizadores continuam vendo só as partes que o editor liberou.
+  const meuTempo = !permissoes.gerenciar && permissoes.editar
   const abas = ["cronograma", ...(ve("pilares") ? ["pilares"] : []), ...(ve("orcamento") ? ["orcamento"] : []),
     ...(ve("linha_do_tempo") || ve("curva_s") ? ["linha"] : []), ...(ve("gargalos") ? ["gargalos"] : []),
-    ...(veComentarios ? ["comentarios"] : []), ...(ve("arquivos") ? ["arquivos"] : []),
+    ...(ve("comentarios") || permissoes.gerenciar || meuTempo ? ["comentarios"] : []), ...(ve("arquivos") ? ["arquivos"] : []),
     ...(ve("membros") || ve("historico") ? ["membros"] : [])]
   const pedidaBruta = parametrosUrl.get("aba") ?? "cronograma"
   const [pedida, parteAntiga] = ABAS_ANTIGAS[pedidaBruta] ?? [pedidaBruta, null]  // links de antes da junção
@@ -359,7 +362,9 @@ export function ProjetoDetalhe() {
           {abas.includes("gargalos") && <TabsTrigger value="gargalos">Gargalos</TabsTrigger>}
           {abas.includes("comentarios") && (
             <TabsTrigger value="comentarios">
-              {permissoes.gerenciar && ve("comentarios") ? "Comentários e feedback" : permissoes.gerenciar ? "Feedback" : "Comentários"}
+              {permissoes.gerenciar
+                ? (ve("comentarios") ? "Comentários e feedback" : "Feedback")
+                : meuTempo ? (ve("comentarios") ? "Comentários e meu tempo" : "Meu tempo") : "Comentários"}
             </TabsTrigger>
           )}
           {abas.includes("arquivos") && <TabsTrigger value="arquivos">Arquivos</TabsTrigger>}
@@ -389,6 +394,9 @@ export function ProjetoDetalhe() {
           <SubAbas rotulo="Comentários e feedback" valor={parte} aoMudar={mudarParte} partes={[
             ...(ve("comentarios") ? [{ valor: "comentarios", rotulo: "Comentários", conteudo: <Comentarios projeto={p} />, className: "max-w-3xl" }] : []),
             ...(permissoes.gerenciar ? [{ valor: "feedback", rotulo: "Feedback", conteudo: <Feedback projetoId={p.id} /> }] : []),
+            ...(permissoes.gerenciar || meuTempo
+              ? [{ valor: "tempos", rotulo: permissoes.gerenciar ? "Tempo de conclusão" : "Meu tempo", conteudo: <TemposDeConclusao projetoId={p.id} /> }]
+              : []),
           ]} />
         </TabsContent>
         <TabsContent value="arquivos">

@@ -745,6 +745,48 @@ class Feedback(BaseModel):
     atraso_medio_projeto: Optional[float] = None
 
 
+# ---------- Tempo de conclusão ----------
+
+
+class TarefaTempo(BaseModel):
+    tarefa_id: int
+    descricao: str
+    inicio: date
+    inicio_real: bool = Field(..., description="True: saiu de 0% nessa data (histórico). False: usou o início planejado")
+    concluida: date
+    dias_uteis: int = Field(..., description="Do início à conclusão, os dois dias inclusive, sem fins de semana e feriados")
+    planejado_dias_uteis: Optional[int] = Field(None, description="Do início ao prazo planejados (nulo sem as duas datas)")
+
+
+class TempoPessoa(BaseModel):
+    chave: str
+    nome: str
+    concluidas: int
+    media_dias: float
+    mediana_dias: float
+    media_planejada: Optional[float] = Field(None, description="Média planejada das mesmas tarefas (as que têm plano)")
+    variacao_planejado: Optional[int] = Field(
+        None, description="% a mais (+) ou a menos (-) que o planejado, somando as tarefas que têm plano")
+    mais_rapida: int
+    mais_lenta: int
+    comparacao: Optional[str] = Field(None, description="Frase comparando com o projeto (só com dados suficientes)")
+    tarefas: List[TarefaTempo] = Field(..., description="As 50 concluídas mais recentes")
+
+
+class TemposConclusao(BaseModel):
+    """Dias úteis do início real (1ª vez que saiu de 0%) até chegar a 100%. Dono e admins veem todos; os demais, só os próprios."""
+
+    concluidas: int
+    media_dias: Optional[float]
+    mediana_dias: Optional[float]
+    variacao_planejado: Optional[int]
+    com_inicio_planejado: int = Field(..., description="Concluídas sem início registrado: contadas a partir do início planejado")
+    sem_inicio: int = Field(..., description="Concluídas sem início real nem planejado (fora das contas)")
+    sem_data_conclusao: int = Field(..., description="Concluídas sem data de conclusão conhecida (fora das contas)")
+    so_os_meus: bool
+    pessoas: List[TempoPessoa]
+
+
 class PedidoTextoFeedback(BaseModel):
     tipo: Literal["pessoa", "area"]
     chave: str = Field(..., min_length=1, max_length=200)

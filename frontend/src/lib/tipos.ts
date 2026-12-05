@@ -496,7 +496,44 @@ export interface Feedback {
   atraso_medio_projeto: number | null
 }
 
-export type TipoSlide = "capa" | "resumo" | "curva_s" | "linha_do_tempo" | "marcos" | "pilares" | "orcamento" | "gargalos" | "atencao" | "texto"
+/** Tempo de conclusão: dias úteis do início real (1ª vez que saiu de 0%) até chegar a 100%. */
+export interface TarefaTempo {
+  tarefa_id: number
+  descricao: string
+  inicio: string
+  inicio_real: boolean
+  concluida: string
+  dias_uteis: number
+  planejado_dias_uteis: number | null
+}
+
+export interface TempoPessoa {
+  chave: string
+  nome: string
+  concluidas: number
+  media_dias: number
+  mediana_dias: number
+  media_planejada: number | null
+  variacao_planejado: number | null
+  mais_rapida: number
+  mais_lenta: number
+  comparacao: string | null
+  tarefas: TarefaTempo[]
+}
+
+export interface TemposConclusao {
+  concluidas: number
+  media_dias: number | null
+  mediana_dias: number | null
+  variacao_planejado: number | null
+  com_inicio_planejado: number
+  sem_inicio: number
+  sem_data_conclusao: number
+  so_os_meus: boolean
+  pessoas: TempoPessoa[]
+}
+
+export type TipoSlide ="capa" | "resumo" | "curva_s" | "linha_do_tempo" | "marcos" | "pilares" | "orcamento" | "gargalos" | "atencao" | "texto"
 
 export interface ModeloApresentacao {
   id: number
