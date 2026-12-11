@@ -57,5 +57,13 @@ test("nova tarefa que depende de outra começa no dia útil seguinte ao término
   await dialogo.getByRole("button", { name: "Salvar" }).click()
   await expect(aviso(page, "Tarefa atualizada")).toBeVisible()
   await expect(page.getByRole("row", { name: /^Código Nest \(API\)/ })).toContainText("12/03/2026")
+
+  // Linha do tempo: a tarefa com só o início aparece (tracejada) e mostra o que está aguardando.
+  await page.getByRole("tab", { name: "Linha do tempo" }).click()
+  await expect(page.getByText("Aguardando “Configurar o ERP”")).toBeVisible()
+  await expect(page.getByText("Aguardando “Levantar requisitos”")).toBeVisible()
+  await expect(page.getByLabel(/^Código Nest \(API\): 12\/03\/2026 a —, aguardando$/)).toBeVisible()
+  await expect(page.getByText("Tracejada = falta definir o término (ou o início).")).toBeVisible()
+  if (process.env.E2E_FOTOS) await page.screenshot({ path: `${process.env.E2E_FOTOS}/linha-aguardando.png`, fullPage: true })
   expect(erros).toEqual([])
 })
