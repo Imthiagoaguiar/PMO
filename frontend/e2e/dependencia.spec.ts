@@ -37,5 +37,25 @@ test("nova tarefa que depende de outra começa no dia útil seguinte ao término
   // A dependência já aparece na tarefa.
   await linha.getByRole("button", { name: "Editar tarefa" }).click()
   await expect(page.getByRole("region", { name: "Dependências" })).toContainText("Só começa depois de “Levantar requisitos”")
+  await page.keyboard.press("Escape")
+
+  // Tarefa criada SEM dependência e ligada depois, no diálogo de edição (B termina qua 11/03 -> C começa qui 12/03).
+  await page.getByRole("button", { name: "Nova tarefa em Planejamento" }).click()
+  await page.getByLabel("Descrição").fill("Código Nest")
+  await page.getByRole("button", { name: "Salvar" }).click()
+  await expect(aviso(page, "Tarefa criada")).toBeVisible()
+  const nest = page.getByRole("row", { name: /^Código Nest/ })
+  await nest.getByRole("button", { name: "Editar tarefa" }).click()
+  const dialogo = page.getByRole("dialog")
+  await dialogo.getByRole("combobox", { name: "Tarefa da qual esta depende" }).click()
+  await page.getByRole("option", { name: /Configurar o ERP/ }).click()
+  await dialogo.getByRole("button", { name: "Adicionar" }).click()
+  await expect(aviso(page, "“Código Nest” agora começa em 12/03/2026.")).toBeVisible()
+  await expect(dialogo.getByLabel("Início")).toHaveValue("2026-03-12") // o diálogo acompanha a data nova
+  // Salvar depois de ligar a dependência não dá conflito de versão.
+  await dialogo.getByLabel("Descrição").fill("Código Nest (API)")
+  await dialogo.getByRole("button", { name: "Salvar" }).click()
+  await expect(aviso(page, "Tarefa atualizada")).toBeVisible()
+  await expect(page.getByRole("row", { name: /^Código Nest \(API\)/ })).toContainText("12/03/2026")
   expect(erros).toEqual([])
 })

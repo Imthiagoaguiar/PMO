@@ -86,7 +86,13 @@ export function SeloDependencia({ mapa, tarefa }: { mapa: MapaDependencias; tare
 }
 
 /** Seção do diálogo da tarefa: de quem ela depende, quem depende dela, adicionar e remover. */
-export function DependenciasDaTarefa({ projeto, tarefa, podeEditar }: { projeto: Projeto; tarefa: Tarefa; podeEditar: boolean }) {
+export function DependenciasDaTarefa({ projeto, tarefa, podeEditar, aoReprogramar }: {
+  projeto: Projeto
+  tarefa: Tarefa
+  podeEditar: boolean
+  /** Tarefas cujas datas a nova dependência mudou (o diálogo da tarefa acompanha as datas e a versão novas). */
+  aoReprogramar?: (mudadas: Tarefa[]) => void
+}) {
   const mapa = useMapaDependencias(projeto)
   const atualizar = useAtualizarProjeto(projeto.id)
   const [predecessora, setPredecessora] = useState("")
@@ -108,11 +114,14 @@ export function DependenciasDaTarefa({ projeto, tarefa, podeEditar }: { projeto:
     onSuccess: (r) => {
       atualizar()
       setPredecessora("")
-      toast.success("Dependência criada.", {
-        description: r.reprogramadas.length
-          ? `${fmt.pluralizar(r.reprogramadas.length, "tarefa teve", "tarefas tiveram")} as datas empurradas para depois.`
-          : undefined,
-      })
+      aoReprogramar?.(r.reprogramadas)
+      const esta = r.reprogramadas.find((t) => t.id === tarefa.id)
+      const outras = r.reprogramadas.length - (esta ? 1 : 0)
+      const avisos = [
+        esta?.data_inicio ? `“${tarefa.descricao}” agora começa em ${fmt.data(esta.data_inicio)}.` : null,
+        outras > 0 ? `${fmt.pluralizar(outras, "tarefa seguinte teve", "tarefas seguintes tiveram")} as datas empurradas.` : null,
+      ].filter(Boolean)
+      toast.success("Dependência criada.", { description: avisos.join(" ") || undefined })
     },
     onError: fmt.notificarErro,
   })

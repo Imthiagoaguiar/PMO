@@ -49,6 +49,19 @@ export function TarefaDialog({ projetoId, fases, membros, pilares, faseInicial, 
     return tarefa?.responsavel ? TEXTO_LIVRE : SEM_RESPONSAVEL
   })
   const [responsavelTexto, setResponsavelTexto] = useState(tarefa?.responsavel ?? "")
+
+  // A base do PATCH (o que mudou e a versão). Começa na tarefa aberta e só muda quando ESTE diálogo mexe nela
+  // (ligar uma dependência aqui pode preencher o início e sobe a versão): sem isso, o diálogo mostraria as datas
+  // velhas e o "Salvar" daria conflito. Mudança de OUTRA pessoa continua dando 409 (nada é sobrescrito).
+  const [atual, setAtual] = useState(tarefa)
+  function aoReprogramar(mudadas: Tarefa[]) {
+    const nova = atual && mudadas.find((t) => t.id === atual.id)
+    if (!nova || !atual) return
+    // As datas que a pessoa não mexeu acompanham as novas; as que ela mudou ficam como ela deixou.
+    if (dataInicio === (atual.data_inicio ?? "")) setDataInicio(nova.data_inicio ?? "")
+    if (dataFim === (atual.data_fim ?? "")) setDataFim(nova.data_fim ?? "")
+    setAtual(nova)
+  }
   // Só na criação: "depende de" (só começa depois dela). O início vem do término dela (no dia útil seguinte).
   const [dependeDe, setDependeDe] = useState(SEM_DEPENDENCIA)
   const outras = tarefa ? [] : (projeto?.fases ?? []).flatMap((f) => f.tarefas.map((t) => ({ tarefa: t, fase: f.titulo })))
@@ -66,15 +79,15 @@ export function TarefaDialog({ projetoId, fases, membros, pilares, faseInicial, 
     if (modoFim === "duracao" && duracao) dados.duracao_dias_uteis = Number(duracao)
     else dados.data_fim = dataFim || null
     if (predecessora) dados.depende_de_id = predecessora.id
-    if (tarefa) {
+    if (atual) {
       dados.fase_id = Number(faseId)
       // PATCH só com o que mudou (o histórico fica limpo).
-      const original: Record<string, unknown> = { ...tarefa }
+      const original: Record<string, unknown> = { ...atual }
       for (const campo of Object.keys(dados)) {
         if (campo !== "duracao_dias_uteis" && dados[campo] === original[campo]) delete dados[campo]
       }
       // A versão que estava na tela: se alguém salvou depois, o back responde 409 em vez de sobrescrever.
-      dados.versao = tarefa.versao
+      dados.versao = atual.versao
     }
     return dados
   }
@@ -272,7 +285,7 @@ export function TarefaDialog({ projetoId, fases, membros, pilares, faseInicial, 
 
           {tarefa && projeto ? (
             <>
-              <DependenciasDaTarefa projeto={projeto} tarefa={tarefa} podeEditar />
+              <DependenciasDaTarefa projeto={projeto} tarefa={atual ?? tarefa} podeEditar aoReprogramar={aoReprogramar} />
               <AnexosDaTarefa projetoId={projeto.id} tarefa={tarefa} podeEditar />
             </>
           ) : (
