@@ -153,7 +153,7 @@ def test_exportacao_em_lotes_traz_todas_as_tarefas_na_ordem(client, grande, monk
     assert r.status_code == 200
     planilha = openpyxl.load_workbook(io.BytesIO(r.content), read_only=True)["Cronograma"]
     cabecalho, *linhas = planilha.iter_rows(values_only=True)
-    assert cabecalho == tuple(services.COLUNAS_EXPORTACAO)
+    assert cabecalho[:7] == tuple(services.COLUNAS_EXPORTACAO)
 
     # Ordem esperada: fases na sequência do Waterfall; dentro da fase, a ordem da importação.
     esperado = [
@@ -163,7 +163,7 @@ def test_exportacao_em_lotes_traz_todas_as_tarefas_na_ordem(client, grande, monk
     # O modo contínuo não grava células vazias no fim da linha (o Excel, o pandas e a nossa
     # importação completam a linha): aqui também.
     completas = [tuple(linha) + (None,) * (len(cabecalho) - len(linha)) for linha in linhas]
-    lidas = [(f, d, i and i.date(), fim and fim.date(), resp, pct, pil) for f, d, i, fim, resp, pct, pil in completas]
+    lidas = [(f, d, i and i.date(), fim and fim.date(), resp, pct, pil) for f, d, i, fim, resp, pct, pil, *_ in completas]
     assert lidas == esperado
 
     # E a planilha grande volta pela importação sem perder nada.

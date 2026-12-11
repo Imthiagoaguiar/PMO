@@ -26,7 +26,6 @@ from app.models import (
     MAX_PILARES,
     PILARES_PADRAO,
     Fase,
-    ItemOrcamento,
     UsuarioArea,
     Pilar,
     PapelProjeto,
@@ -262,12 +261,14 @@ def _verificar_xlsx(conteudo: bytes) -> None:
 
 def _ler_xlsx(conteudo: bytes) -> pd.DataFrame:
     """
-    Lê a primeira aba direto pelo openpyxl (e não pelo pandas) para enxergar o formato das células:
+    Lê a aba "Cronograma" (a da nossa exportação, que tem outras abas antes e depois) ou, sem ela, a primeira,
+    direto pelo openpyxl (e não pelo pandas) para enxergar o formato das células:
     50% numa célula com formato de porcentagem é guardado como 0,5 e precisa virar 50.
     """
     livro = openpyxl.load_workbook(io.BytesIO(conteudo), read_only=True, data_only=True)
     try:
-        linhas = [[_valor_celula(c) for c in linha] for linha in livro.worksheets[0].iter_rows()]
+        aba = next((a for a in livro.worksheets if normalizar(a.title).strip() == "cronograma"), livro.worksheets[0])
+        linhas = [[_valor_celula(c) for c in linha] for linha in aba.iter_rows()]
     finally:
         livro.close()
     if not linhas:
@@ -541,12 +542,12 @@ def tarefas_por_fase(db: Session, projeto: Projeto, limite: int = LIMITE_TAREFAS
 
 # ---------- Exportação ----------
 
+# As colunas da importação, nesta ordem, abrem a aba Cronograma da exportação (que traz outras, só de leitura).
 COLUNAS_EXPORTACAO = ["Fase", "Descrição", "Data Início", "Data Fim", "Responsável", "% Conclusão", "Pilar"]
 # Texto que começa com estes caracteres pode ser interpretado como fórmula (Formula Injection).
 CARACTERES_DE_FORMULA = ("=", "+", "-", "@", "\t", "\r")
 
 
-LARGURAS_EXPORTACAO = (16, 60, 14, 14, 28, 14, 18)
 LOTE_EXPORTACAO = 5000  # linhas lidas do banco por vez: a memória não cresce com o tamanho do projeto
 
 
@@ -569,55 +570,20 @@ def celula_data(planilha: Any, valor: Optional[date]) -> Any:
     if valor is None:
         return None
     celula = WriteOnlyCell(planilha, value=valor)
-    celula.number_format = "DD/MM/YYYY"
+    celula.number_format = "dd/mm/yyyy"  # minúsculas: o Numbers lê "DD" como dia do ano
     return celula
 
 
-def exportar_planilha(db: Session, projeto: Projeto, financeiro: bool = True) -> bytes:
+def exportar_planilha(db: Session, projeto: Projeto, secoes: Optional[frozenset] = None, usuario: Optional[Usuario] = None) -> bytes:
     """
-    Gera um .xlsx no mesmo formato aceito pela importação (dá para editar e reimportar). Com orçamento, as abas
-    seguintes trazem a parte financeira (resumo CAPEX/OPEX, itens, mês a mês e lançamentos).
-
-    Feito para projetos grandes (100 mil tarefas): uma consulta só de colunas, lida em lotes
-    (sem montar um objeto do ORM por tarefa) e a planilha no modo de escrita contínua do
-    openpyxl, que grava linha a linha em vez de guardar a planilha inteira na memória.
+    Planilha .xlsx do projeto, em abas (Resumo, Cronograma, Fases, Responsáveis...; ver app/exportacao.py).
+    A aba Cronograma segue o formato da importação: dá para editar e reimportar.
+    `secoes`: as partes do projeto que quem exporta pode ver (None = todas).
     """
-    consulta = (
-        select(
-            Fase.titulo, Tarefa.descricao, Tarefa.data_inicio, Tarefa.data_fim,
-            Usuario.nome, Tarefa.responsavel, Tarefa.percentual_conclusao, Pilar.nome,  # responsável cifrado: coalesce no Python
-        )
-        .join(Fase, Tarefa.fase_id == Fase.id)
-        .outerjoin(Usuario, Tarefa.responsavel_id == Usuario.id)
-        .outerjoin(Pilar, Tarefa.pilar_id == Pilar.id)
-        .where(Fase.projeto_id == projeto.id)
-        .order_by(Fase.ordem_sequencia, Tarefa.id)
-        .execution_options(yield_per=LOTE_EXPORTACAO)
-    )
+    from app import exportacao
+    from app.deps import SECOES_DO_PROJETO
 
-    livro = openpyxl.Workbook(write_only=True)
-    planilha = livro.create_sheet("Cronograma")
-    for letra, largura in zip("ABCDEFG", LARGURAS_EXPORTACAO):
-        planilha.column_dimensions[letra].width = largura
-    planilha.append(COLUNAS_EXPORTACAO)
-    for fase, descricao, inicio, fim, nome_usuario, responsavel_livre, percentual, pilar in db.execute(consulta):
-        responsavel = nome_usuario or responsavel_livre
-        planilha.append([
-            celula_texto_seguro(planilha, fase), celula_texto_seguro(planilha, descricao),
-            celula_data(planilha, inicio), celula_data(planilha, fim),
-            celula_texto_seguro(planilha, responsavel), percentual, celula_texto_seguro(planilha, pilar),
-        ])
-
-    # A parte financeira vem nas abas seguintes (a importação só lê a 1ª aba, o cronograma).
-    # Sem acesso ao orçamento (visualizador sem a aba liberada), a planilha sai só com o cronograma.
-    if financeiro and db.scalar(select(ItemOrcamento.id).where(ItemOrcamento.projeto_id == projeto.id).limit(1)) is not None:
-        from app import orcamento  # importa services: aqui dentro evita o ciclo
-
-        orcamento.escrever_planilha(livro, db, projeto)
-
-    buffer = io.BytesIO()
-    livro.save(buffer)
-    return buffer.getvalue()
+    return exportacao.exportar(db, projeto, frozenset(SECOES_DO_PROJETO) if secoes is None else secoes, usuario)
 
 
 # ---------- Usuários vindos do Clerk ----------

@@ -92,7 +92,7 @@ def test_planilha_e_gargalos_com_responsavel_cifrado(client, projeto):
     assert r.status_code == 200
     import openpyxl
 
-    linhas = list(openpyxl.load_workbook(io.BytesIO(r.content)).active.iter_rows(values_only=True))
+    linhas = list(openpyxl.load_workbook(io.BytesIO(r.content))["Cronograma"].iter_rows(values_only=True))
     assert any("Diretora Ana" in [str(c) for c in linha] for linha in linhas)
 
 

@@ -227,7 +227,7 @@ def test_excel_do_projeto_traz_a_parte_financeira(client, c):
     c["lancar"](i["id"], "300.00", data="2026-08-01", projetado=True)
     r = client.get(f"/projetos/{c['id']}/exportar", headers=c["h"])
     livro = openpyxl.load_workbook(io.BytesIO(r.content))
-    assert livro.sheetnames[0] == "Cronograma"  # a importação lê a 1ª aba: continua reimportável
+    assert livro.sheetnames[:2] == ["Resumo", "Cronograma"]  # a importação lê a aba Cronograma: continua reimportável
     assert {"Resumo do orçamento", "Itens do orçamento", "Mês a mês", "Orçado por mês", "Lançamentos"} <= set(livro.sheetnames)
     itens = list(livro["Itens do orçamento"].iter_rows(values_only=True))
     assert itens[1][3:7] == (1000, 1200, 300, 1500) and itens[1][9] == "Câmbio"
@@ -240,7 +240,7 @@ def test_excel_do_projeto_traz_a_parte_financeira(client, c):
 
 def test_excel_sem_orcamento_so_tem_o_cronograma(client, c):
     r = client.get(f"/projetos/{c['id']}/exportar", headers=c["h"])
-    assert openpyxl.load_workbook(io.BytesIO(r.content)).sheetnames == ["Cronograma"]
+    assert not {"Resumo do orçamento", "Lançamentos"} & set(openpyxl.load_workbook(io.BytesIO(r.content)).sheetnames)
 
 
 def test_slide_de_orcamento_traz_projetado_e_capex_opex(client, c):

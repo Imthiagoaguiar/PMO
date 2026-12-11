@@ -112,9 +112,13 @@ def test_curva_s_sem_orcamento_so_tem_o_fisico(client, c):
 
 def test_exportacoes_so_com_o_que_o_visualizador_pode_ver(client, c):
     leitor = c["h"]["leitor"]
-    # Excel: só o cronograma (sem as abas financeiras).
+    # Excel: o cronograma e o que sai dele, mais as partes liberadas (pilares e linha do tempo), sem o financeiro.
     livro = openpyxl.load_workbook(io.BytesIO(client.get(f"{c['base']}/exportar", headers=leitor).content))
-    assert livro.sheetnames == ["Cronograma"]
+    assert {"Resumo", "Cronograma", "Fases", "Responsáveis"} <= set(livro.sheetnames)
+    assert not {"Equipe", "Comentários", "Resumo do orçamento", "Lançamentos"} & set(livro.sheetnames)
+    if "Pilares" in livro.sheetnames:
+        assert "Orçado" not in next(livro["Pilares"].iter_rows(values_only=True))
+    assert "Orçamento aprovado" not in [linha[0] for linha in livro["Resumo"].iter_rows(values_only=True)]
     # PDF: sem orçamento, histórico e comentários.
     r = client.get(f"{c['base']}/relatorio", headers=leitor)
     texto = " ".join(pg.extract_text() for pg in PdfReader(io.BytesIO(r.content)).pages)
@@ -129,4 +133,4 @@ def test_exportacoes_so_com_o_que_o_visualizador_pode_ver(client, c):
     assert r.status_code == 422
     # O dono continua exportando tudo.
     livro = openpyxl.load_workbook(io.BytesIO(client.get(f"{c['base']}/exportar", headers=c["h"]["dono"]).content))
-    assert "Resumo do orçamento" in livro.sheetnames
+    assert {"Resumo do orçamento", "Equipe", "Comentários"} <= set(livro.sheetnames)

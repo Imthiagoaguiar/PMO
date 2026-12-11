@@ -258,7 +258,7 @@ def test_exportar_e_reimportar_mantem_os_pilares(client, cenario):
     _tarefa(client, cenario, 0, descricao="TAP", pilar_id=cenario["pilares"]["TI"])
     _tarefa(client, cenario, 2, descricao="Sem pilar")
     exportado = client.get(f"/projetos/{cenario['id']}/exportar", headers=cenario["h"]["leitor"]).content
-    df = pd.read_excel(io.BytesIO(exportado))
+    df = pd.read_excel(io.BytesIO(exportado), sheet_name="Cronograma")
     assert df["Pilar"].tolist()[0] == "TI" and pd.isna(df["Pilar"].tolist()[1])
 
     r = postar_importacao(client,"/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Cópia"}, headers=cenario["h"]["gerente"],
@@ -273,5 +273,5 @@ def test_pilar_com_formula_e_exportado_como_texto(client, cenario):
     client.patch(_url(cenario, f"/{cenario['pilares']['TI']}"), json={"nome": "=HYPERLINK(\"x\")"}, headers=cenario["h"]["gerente"])
     _tarefa(client, cenario, pilar_id=cenario["pilares"]["TI"])
     exportado = client.get(f"/projetos/{cenario['id']}/exportar", headers=cenario["h"]["gerente"]).content
-    celula = openpyxl.load_workbook(io.BytesIO(exportado)).active["G2"]
+    celula = openpyxl.load_workbook(io.BytesIO(exportado))["Cronograma"]["G2"]
     assert celula.data_type == "s" and celula.value == "=HYPERLINK(\"x\")"

@@ -258,7 +258,7 @@ def test_exportar_e_reimportar_com_fase_renomeada(client, cenario):
     client.patch(_url(cenario, f"/{fase}"), json={"titulo": "Garantia"}, headers=h)
     _tarefa(client, cenario, fase, "Suporte pós go-live")
     planilha = client.get(f"/projetos/{cenario['id']}/exportar", headers=h).content
-    linhas = list(openpyxl.load_workbook(io.BytesIO(planilha)).active.iter_rows(values_only=True))
+    linhas = list(openpyxl.load_workbook(io.BytesIO(planilha))["Cronograma"].iter_rows(values_only=True))
     assert linhas[1][0] == "Garantia"
     r = postar_importacao(client, "/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Cópia"},
                           files={"arquivo": ("c.xlsx", planilha)}, headers=h)

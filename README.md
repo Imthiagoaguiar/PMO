@@ -31,8 +31,12 @@ Os nomes técnicos continuam `pmo` (pasta, pacote do front, serviços `com.pmo.*
   Curva S, gargalos, arquivos, membros e histórico só se liberados). A regra vale na API e nas exportações (Excel, PDF,
   PowerPoint): sem o orçamento liberado, nem o financeiro dos pilares e da Curva S aparece.
 - Importação de planilhas de até 100 mil linhas em segundo plano (fila Redis + RQ), com progresso ao vivo.
-- Auditoria, limite de requisições, exportação para Excel (cronograma + abas financeiras: resumo CAPEX/OPEX, itens,
-  mês a mês, orçado por mês e lançamentos), cálculo de prazos em dias úteis (Brasil API) e e-mails de projeto criado e de redefinição de senha (Resend).
+- Auditoria, limite de requisições, exportação para Excel organizada em abas: **Resumo** (dados do projeto, prazo
+  final e folga, avanço, tarefas por situação e índice das abas), **Cronograma** (reimportável, com dias úteis,
+  situação, dias de atraso, "depende de" e data de conclusão), **Fases**, **Responsáveis**, **Dependências**,
+  **Pilares**, **Marcos**, **Prazo final** (mudanças e motivos), **Equipe**, **Comentários** e as abas financeiras
+  (resumo CAPEX/OPEX, itens, mês a mês, orçado por mês e lançamentos). Cabeçalho na cor do sistema, fixo e com filtro;
+  cada aba só sai se a pessoa puder ver aquela parte do projeto. Cálculo de prazos em dias úteis (Brasil API) e e-mails de projeto criado e de redefinição de senha (Resend).
 - **Pilares** (TI, Suprimentos, CAPEX, Pessoas... e outros criados pelo editor): cada tarefa pode pertencer a um pilar;
   o andamento do pilar vem das tarefas, com farol (verde/amarelo/vermelho), texto de situação e orçado x realizado.
 - **Linha do tempo com marcos**: pins, bandeiras, formas geométricas e períodos (ex.: pré-entrega, go-live,

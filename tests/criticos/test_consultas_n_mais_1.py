@@ -27,8 +27,9 @@ TETO_POR_ROTA = {
     # histórico, comentários (autores e tarefas) e auditoria
     "/projetos/{id}/relatorio": 25,  # + meses e justificativas dos itens
     "/projetos/{id}/orcamento": 12,
-    # Excel: cronograma + abas financeiras (resumo, itens, mês a mês, lançamentos), todas fixas
-    "/projetos/{id}/exportar": 14,
+    # Excel: resumo (área, dono), cronograma, dependências, pilares (+ financeiro), marcos, prazo final, equipe,
+    # comentários e as abas financeiras (resumo, itens, mês a mês, lançamentos): uma consulta fixa por aba
+    "/projetos/{id}/exportar": 24,
     "/projetos/{id}/orcamento/exportar": 12,
     # a apresentação junta indicadores, pilares, orçamento, gargalos, marcos e atrasadas
     "/projetos/{id}/apresentacao": 30,  # + Curva S

@@ -68,7 +68,7 @@ def test_visualizador_ve_e_extrai_mas_nao_altera(client, cenario):
     assert client.get(f"{base}/membros", headers=leitor).status_code == 200
     exportado = client.get(f"{base}/exportar", headers=leitor)
     assert exportado.status_code == 200
-    assert pd.read_excel(io.BytesIO(exportado.content)).loc[0, "Descrição"] == "Kickoff"
+    assert pd.read_excel(io.BytesIO(exportado.content), sheet_name="Cronograma").loc[0, "Descrição"] == "Kickoff"
 
     # Não altera nada.
     assert client.patch(url_t, json={"percentual_conclusao": 50}, headers=leitor).status_code == 403

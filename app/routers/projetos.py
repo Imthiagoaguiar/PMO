@@ -490,16 +490,19 @@ def gargalos_projeto(
 @router.get(
     "/{projeto_id}/exportar",
     response_class=Response,
-    responses={200: {"content": {MIME_XLSX: {}}, "description": "Planilha .xlsx do cronograma"}},
+    responses={200: {"content": {MIME_XLSX: {}}, "description": "Planilha .xlsx do projeto"}},
 )
 def exportar_projeto(
     projeto_id: IdPath,
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_usuario_atual),
 ) -> Response:
-    """Baixa o cronograma em .xlsx, no mesmo formato aceito por /projetos/importar."""
+    """
+    Baixa o projeto em .xlsx: Resumo, Cronograma (no formato aceito por /projetos/importar), Fases, Responsáveis,
+    Dependências e, conforme o que a pessoa pode ver, Pilares, Marcos, Prazo final, Equipe, Comentários e Orçamento.
+    """
     projeto = obter_projeto_visivel(db, projeto_id, usuario)  # as tarefas vêm em lotes, na exportação
-    conteudo = services.exportar_planilha(db, projeto, financeiro="orcamento" in secoes_visiveis(projeto, usuario))
+    conteudo = services.exportar_planilha(db, projeto, secoes_visiveis(projeto, usuario), usuario)
     auditoria.registrar(db, "projeto.exportado", "projeto", projeto.id, usuario=usuario, projeto_id=projeto.id)
     salvar(db)
     return Response(

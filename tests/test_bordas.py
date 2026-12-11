@@ -157,7 +157,7 @@ def test_exportar_e_reimportar_preserva_o_texto(client, h, texto):
     assert r.status_code == 201
 
     exportado = client.get(f"/projetos/{projeto['id']}/exportar", headers=h["gerente"]).content
-    celula = openpyxl.load_workbook(io.BytesIO(exportado)).active["B2"]
+    celula = openpyxl.load_workbook(io.BytesIO(exportado))["Cronograma"]["B2"]
     assert celula.data_type != "f", "virou fórmula no Excel"
     assert celula.value == texto, "o texto exportado não é o que a pessoa escreveu"
 

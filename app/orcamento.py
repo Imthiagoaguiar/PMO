@@ -318,13 +318,20 @@ def escrever_planilha(livro: Any, db: Session, projeto: Projeto) -> None:
     Abas financeiras num livro openpyxl de escrita contínua: resumo (com CAPEX x OPEX), itens, mês a mês,
     orçado por item e mês (se houver) e todos os lançamentos (realizados e projetados, com a justificativa).
     """
+    from app.exportacao import cabecalho_simples
+
+    def cab(aba: Any, titulos: List[str], congelar: bool = False) -> None:
+        if congelar:  # o cabeçalho fica parado ao rolar (antes da 1ª linha: o modo contínuo exige)
+            aba.freeze_panes = "A2"
+        cabecalho_simples(aba, titulos)
+
     texto, data = services.celula_texto_seguro, services.celula_data
     r = resumo(db, projeto)
     nomes = {i.id: (i.descricao, NOME_CATEGORIA[i.categoria]) for i in r.itens}
 
     aba = livro.create_sheet("Resumo do orçamento")
     _larguras(aba, [24, 18, 18, 18, 18, 18, 12])
-    aba.append(["Indicador", "Valor"])
+    cab(aba, ["Indicador", "Valor"])
     for rotulo, valor in (("Orçamento aprovado", r.orcamento_aprovado), ("Orçado (itens)", r.total_orcado),
                           ("Realizado", r.total_realizado), ("Projetado (futuro)", r.total_projetado),
                           ("Previsão final (realizado + projetado)", r.previsao_final), ("Saldo", r.saldo)):
@@ -332,21 +339,21 @@ def escrever_planilha(livro: Any, db: Session, projeto: Projeto) -> None:
     aba.append(["Execução %", r.execucao])
     aba.append(["Avanço do cronograma %", r.avanco_fisico])
     aba.append([])
-    aba.append(["Categoria", "Orçado", "Realizado", "Projetado", "Previsão final", "Saldo"])
+    cab(aba, ["Categoria", "Orçado", "Realizado", "Projetado", "Previsão final", "Saldo"])
     for t in [*r.por_categoria, TotalOrcamento(chave="total", nome="Total", orcado=r.total_orcado,
                                                realizado=r.total_realizado, projetado=r.total_projetado)]:
         aba.append([t.nome, _reais(aba, t.orcado), _reais(aba, t.realizado), _reais(aba, t.projetado),
                     _reais(aba, t.realizado + t.projetado), _reais(aba, t.orcado - t.realizado)])
     if r.alertas:
         aba.append([])
-        aba.append(["Alertas"])
+        cab(aba, ["Alertas"])
         for a in r.alertas:
             aba.append([texto(aba, a.mensagem)])
 
     aba = livro.create_sheet("Itens do orçamento")
     _larguras(aba, [40, 10, 18, 16, 16, 16, 16, 16, 12, 60])
-    aba.append(["Item", "Categoria", "Pilar", "Orçado", "Realizado", "Projetado", "Previsão final", "Saldo",
-                "Execução %", "Justificativa do estouro"])
+    cab(aba, ["Item", "Categoria", "Pilar", "Orçado", "Realizado", "Projetado", "Previsão final", "Saldo",
+              "Execução %", "Justificativa do estouro"], congelar=True)
     for i in r.itens:
         aba.append([
             texto(aba, i.descricao), NOME_CATEGORIA[i.categoria], texto(aba, i.pilar_nome), _reais(aba, i.valor_orcado),
@@ -357,8 +364,8 @@ def escrever_planilha(livro: Any, db: Session, projeto: Projeto) -> None:
     if r.curva:
         aba = livro.create_sheet("Mês a mês")
         _larguras(aba, [10, 18, 18, 18, 18, 18, 18])
-        aba.append(["Mês", "Planejado no mês", "Planejado acumulado", "Realizado no mês", "Realizado acumulado",
-                    "Projetado no mês", "Previsto acumulado"])
+        cab(aba, ["Mês", "Planejado no mês", "Planejado acumulado", "Realizado no mês", "Realizado acumulado",
+                  "Projetado no mês", "Previsto acumulado"], congelar=True)
         for p in r.curva:
             aba.append([f"{p.mes[5:]}/{p.mes[:4]}", _reais(aba, p.planejado_no_mes), _reais(aba, p.planejado_acumulado),
                         _reais(aba, p.realizado_no_mes), _reais(aba, p.realizado_acumulado),
@@ -369,7 +376,7 @@ def escrever_planilha(livro: Any, db: Session, projeto: Projeto) -> None:
         meses = sorted({m.mes for i in com_meses for m in i.meses})
         aba = livro.create_sheet("Orçado por mês")
         _larguras(aba, [40, 10] + [14] * len(meses) + [16])
-        aba.append(["Item", "Categoria", *[f"{m[5:]}/{m[:4]}" for m in meses], "Total"])
+        cab(aba, ["Item", "Categoria", *[f"{m[5:]}/{m[:4]}" for m in meses], "Total"], congelar=True)
         for i in com_meses:
             valores = {m.mes: m.valor for m in i.meses}
             aba.append([texto(aba, i.descricao), NOME_CATEGORIA[i.categoria],
@@ -377,7 +384,7 @@ def escrever_planilha(livro: Any, db: Session, projeto: Projeto) -> None:
 
     aba = livro.create_sheet("Lançamentos")
     _larguras(aba, [12, 12, 40, 10, 40, 18, 16, 60])
-    aba.append(["Data", "Tipo", "Item", "Categoria", "Descrição", "Documento", "Valor", "Justificativa"])
+    cab(aba, ["Data", "Tipo", "Item", "Categoria", "Descrição", "Documento", "Valor", "Justificativa"], congelar=True)
     for lanc in db.scalars(
         select(LancamentoOrcamento).where(LancamentoOrcamento.projeto_id == projeto.id)
         .order_by(LancamentoOrcamento.projetado, LancamentoOrcamento.data, LancamentoOrcamento.id)
