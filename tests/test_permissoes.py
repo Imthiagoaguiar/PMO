@@ -46,10 +46,11 @@ def test_permissoes_informadas_ao_front(client, cenario):
     p, _, _, h = cenario
     todas = ["pilares", "orcamento", "linha_do_tempo", "curva_s", "gargalos", "comentarios", "arquivos", "membros", "historico"]
     esperado = {
-        "dono": {"editar": True, "gerenciar": True, "comentar": True, "secoes": todas},
-        "admin": {"editar": True, "gerenciar": True, "comentar": True, "secoes": todas},  # admin sem ser membro
-        "editor": {"editar": True, "gerenciar": False, "comentar": True, "secoes": todas},
-        "leitor": {"editar": False, "gerenciar": False, "comentar": True, "secoes": todas},  # tudo liberado no cenário
+        "dono": {"editar": True, "gerenciar": True, "excluir": True, "comentar": True, "secoes": todas},
+        # Admin sem ser membro; exclui só na fase de testes (OPERADOR_VE_CONTEUDO).
+        "admin": {"editar": True, "gerenciar": True, "excluir": True, "comentar": True, "secoes": todas},
+        "editor": {"editar": True, "gerenciar": False, "excluir": False, "comentar": True, "secoes": todas},
+        "leitor": {"editar": False, "gerenciar": False, "excluir": False, "comentar": True, "secoes": todas},  # tudo liberado no cenário
     }
     for quem, permissoes in esperado.items():
         assert client.get(f"/projetos/{p['id']}", headers=h[quem]).json()["permissoes"] == permissoes, quem
@@ -93,6 +94,51 @@ def test_editor_edita_projeto_e_cronograma_mas_nao_gerencia(client, cenario):
     assert client.post(f"{base}/membros", json={"usuario_id": u["fora"].id}, headers=editor).status_code == 403
     assert client.patch(f"{base}/membros/{u['leitor'].id}", json={"papel": "editor"}, headers=editor).status_code == 403
     assert client.delete(base, headers=editor).status_code == 403
+
+
+def test_so_o_pmo_que_criou_exclui_o_projeto(client, cenario, criar_usuario, login, monkeypatch):
+    from sqlalchemy import update
+
+    from app.config import settings
+    from app.database import SessionLocal
+    from app.models import Usuario
+
+    p, _, u, h = cenario
+    base = f"/projetos/{p['id']}"
+    # Outro PMO (gerente) da empresa, editor do projeto: edita, mas não exclui o projeto de outro PMO.
+    outro_pmo = criar_usuario("outro.pmo@empresa.com.br", PapelUsuario.GERENTE)
+    client.post(f"{base}/membros", json={"usuario_id": outro_pmo.id, "papel": "editor"}, headers=h["dono"])
+    h_outro = login("outro.pmo@empresa.com.br")
+    for quem, cabecalho in (("editor", h["editor"]), ("leitor", h["leitor"]), ("outro PMO", h_outro)):
+        r = client.delete(base, headers=cabecalho)
+        assert r.status_code == 403 and r.json()["detail"] == "Só o PMO que criou o projeto pode excluí-lo.", quem
+    assert client.delete(base, headers=h["fora"]).status_code == 404  # nem sabe que o projeto existe
+    assert client.get(base, headers=h_outro).json()["permissoes"]["excluir"] is False
+
+    # O admin, no lançamento (sem acesso ao conteúdo), não exclui.
+    monkeypatch.setattr(settings, "operador_ve_conteudo", False)
+    assert client.delete(base, headers=h["admin"]).status_code in (403, 404)
+    monkeypatch.undo()
+
+    # O TI/RH tirou o cargo PMO do dono: ele deixa de poder excluir.
+    with SessionLocal() as db:
+        db.execute(update(Usuario).where(Usuario.id == u["dono"].id).values(papel=PapelUsuario.MEMBRO))
+        db.commit()
+    assert client.delete(base, headers=h["dono"]).status_code == 403
+    assert client.get(base, headers=h["dono"]).json()["permissoes"]["excluir"] is False
+    with SessionLocal() as db:
+        db.execute(update(Usuario).where(Usuario.id == u["dono"].id).values(papel=PapelUsuario.GERENTE))
+        db.commit()
+
+    # Ninguém conseguiu: o projeto continua lá. Agora o PMO que criou exclui.
+    assert client.get(base, headers=h["dono"]).status_code == 200
+    assert client.delete(base, headers=h["dono"]).status_code == 204
+    assert client.get(base, headers=h["dono"]).status_code == 404
+
+
+def test_admin_exclui_so_na_fase_de_testes(client, cenario):
+    p, _, _, h = cenario
+    assert client.delete(f"/projetos/{p['id']}", headers=h["admin"]).status_code == 204  # OPERADOR_VE_CONTEUDO=true
 
 
 def test_dono_promove_e_rebaixa_membros(client, cenario):

@@ -891,7 +891,8 @@ class PermissoesProjeto(BaseModel):
     """Para o front decidir o que mostrar. A API valida tudo de novo em cada requisição."""
 
     editar: bool = Field(..., description="Alterar dados do projeto e o cronograma")
-    gerenciar: bool = Field(..., description="Gerenciar membros e excluir o projeto")
+    gerenciar: bool = Field(..., description="Gerenciar membros, ver o feedback e o tempo de todos")
+    excluir: bool = Field(False, description="Excluir o projeto: só o PMO que o criou (e o admin em testes)")
     comentar: bool = True
     secoes: List[str] = Field(default_factory=list, description="Partes do projeto que este usuário pode ver (além do cronograma)")
 

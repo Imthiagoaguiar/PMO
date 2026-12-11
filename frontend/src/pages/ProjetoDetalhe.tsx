@@ -211,7 +211,7 @@ export function ProjetoDetalhe() {
   }
 
   const p = projeto.data
-  const permissoes: Permissoes = p.permissoes ?? { editar: false, gerenciar: false, comentar: false, secoes: [] }
+  const permissoes: Permissoes = p.permissoes ?? { editar: false, gerenciar: false, excluir: false, comentar: false, secoes: [] }
   const encerrado = ENCERRADOS.includes(p.status)
   const podeEditarCronograma = permissoes.editar && !encerrado
   const ind = indicadores.data
@@ -286,7 +286,7 @@ export function ProjetoDetalhe() {
           <Button carregando={exportando} variant="outline" onClick={exportar} disabled={exportando}>
             <Download /> {exportando ? "Exportando..." : "Exportar Excel"}
           </Button>
-          {(permissoes.editar || permissoes.gerenciar) && (
+          {(permissoes.editar || permissoes.excluir) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="icon" aria-label="Mais ações">
@@ -299,7 +299,7 @@ export function ProjetoDetalhe() {
                     <Pencil /> Editar dados
                   </DropdownMenuItem>
                 )}
-                {permissoes.gerenciar && (
+                {permissoes.excluir && (
                   <DropdownMenuItem variant="destructive" onSelect={() => setExcluindo(true)}>
                     <Trash2 /> Excluir projeto
                   </DropdownMenuItem>

@@ -289,6 +289,16 @@ def pode_gerenciar(projeto: Projeto, usuario: Usuario) -> bool:
     return operador_com_conteudo(usuario) or projeto.dono_id == usuario.id
 
 
+def pode_excluir(projeto: Projeto, usuario: Usuario) -> bool:
+    """
+    Excluir o projeto: SÓ o PMO que o criou (o dono), e só enquanto ele tiver o cargo PMO (gerente). Se o TI/RH tirar
+    o cargo, ele deixa de poder excluir. O admin só enquanto OPERADOR_VE_CONTEUDO (fase de testes); no lançamento, não.
+    """
+    if operador_com_conteudo(usuario):
+        return True
+    return projeto.dono_id == usuario.id and usuario.papel == PapelUsuario.GERENTE
+
+
 def pode_editar(projeto: Projeto, usuario: Usuario) -> bool:
     if pode_gerenciar(projeto, usuario):
         return True

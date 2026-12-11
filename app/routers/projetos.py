@@ -38,6 +38,7 @@ from app.deps import (
     SECOES_PADRAO_VISUALIZADOR,
     secoes_visiveis,
     pode_gerenciar,
+    pode_excluir,
     paginar,
     salvar,
 )
@@ -119,6 +120,7 @@ def _projeto_read(db: Session, projeto: Projeto, usuario: Usuario) -> ProjetoRea
         ],
         pilares=[PilarResumo.model_validate(pi) for pi in projeto.pilares],
         permissoes=PermissoesProjeto(editar=pode_editar(projeto, usuario), gerenciar=pode_gerenciar(projeto, usuario),
+                                     excluir=pode_excluir(projeto, usuario),
                                      comentar="comentarios" in secoes, secoes=[s_ for s_ in SECOES_DO_PROJETO if s_ in secoes]),
         abas_visualizador=[s_ for s_ in SECOES_DO_PROJETO if s_ in liberadas],
         area_nome=db.scalar(select(Area.nome).where(Area.id == projeto.area_id)) if projeto.area_id else None,
@@ -715,8 +717,14 @@ def excluir_projeto(
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(get_usuario_atual),
 ) -> None:
-    """Exclui o projeto com fases, tarefas e membros. Não pode ser desfeito (o histórico fica)."""
-    projeto = obter_projeto_gerenciavel(db, projeto_id, usuario)
+    """
+    Exclui o projeto com fases, tarefas e membros. Não pode ser desfeito (o histórico fica).
+    Só o PMO que criou o projeto (ver pode_excluir); 403 para os demais, inclusive outros PMOs e editores.
+    """
+    projeto = obter_projeto_visivel(db, projeto_id, usuario)
+    if not pode_excluir(projeto, usuario):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail="Só o PMO que criou o projeto pode excluí-lo.")
     chaves = list(db.scalars(select(AnexoTarefa.chave).where(AnexoTarefa.projeto_id == projeto.id)))
     auditoria.registrar(
         db, "projeto.excluido", "projeto", projeto.id, usuario=usuario, projeto_id=projeto.id,

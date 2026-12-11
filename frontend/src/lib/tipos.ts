@@ -98,6 +98,8 @@ export type SecaoProjeto =
 export interface Permissoes {
   editar: boolean
   gerenciar: boolean
+  /** Excluir o projeto: só o PMO que o criou (e o admin, na fase de testes). */
+  excluir: boolean
   comentar: boolean
   /** O que ESTE usuário pode ver (quem edita vê tudo; o visualizador, o que foi liberado). */
   secoes: SecaoProjeto[]
