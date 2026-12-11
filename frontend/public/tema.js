@@ -4,10 +4,11 @@
 // 18:00 às 06:00).
 ;(function () {
   try {
-    var tema = localStorage.getItem("ompy.tema")
+    localStorage.removeItem("ompy.tema") // escolha da versão anterior: descartada (ver src/lib/tema.ts)
+    var tema = localStorage.getItem("ompy.aparencia")
     var escuro = tema === "escuro"
     if (tema !== "claro" && tema !== "escuro") {
-      var horas = /^(\d\d):(\d\d)-(\d\d):(\d\d)$/.exec(localStorage.getItem("ompy.tema.horario") || "") || [0, 18, 0, 6, 0]
+      var horas = /^(\d\d):(\d\d)-(\d\d):(\d\d)$/.exec(localStorage.getItem("ompy.aparencia.horario") || "") || [0, 18, 0, 6, 0]
       var e = Number(horas[1]) * 60 + Number(horas[2])
       var c = Number(horas[3]) * 60 + Number(horas[4])
       var agora = new Date()

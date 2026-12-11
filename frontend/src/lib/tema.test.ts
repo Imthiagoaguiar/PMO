@@ -20,9 +20,9 @@ describe("tema", () => {
 
   it("automático é o padrão e não fica salvo", () => {
     mudarTema("automatico")
-    expect(localStorage.getItem("ompy.tema")).toBeNull()
+    expect(localStorage.getItem("ompy.aparencia")).toBeNull()
     expect(lerTema()).toBe("automatico")
-    localStorage.setItem("ompy.tema", "roxo")
+    localStorage.setItem("ompy.aparencia", "roxo")
     expect(lerTema()).toBe("automatico")
   })
 
@@ -50,7 +50,16 @@ describe("tema", () => {
   it("recusa horário inválido ou igual nas duas pontas", () => {
     expect(mudarHorario({ escurece: "18:00", clareia: "18:00" })).toBe(false)
     expect(mudarHorario({ escurece: "25:00", clareia: "06:00" })).toBe(false)
-    localStorage.setItem("ompy.tema.horario", "lixo")
+    localStorage.setItem("ompy.aparencia.horario", "lixo")
     expect(lerHorario()).toEqual(HORARIO_PADRAO)
+  })
+
+  it("a escolha da versão anterior não prende a tela no claro", async () => {
+    localStorage.setItem("ompy.tema", "claro") // o botão antigo do topo
+    const { vi } = await import("vitest")
+    vi.resetModules()
+    const tema = await import("@/lib/tema")
+    expect(localStorage.getItem("ompy.tema")).toBeNull()
+    expect(tema.lerTema()).toBe("automatico")
   })
 })

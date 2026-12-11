@@ -15,8 +15,11 @@ export interface Horario {
 
 export const HORARIO_PADRAO: Horario = { escurece: "18:00", clareia: "06:00" }
 
-const CHAVE = "ompy.tema"
-const CHAVE_HORARIO = "ompy.tema.horario" // "18:00-06:00"
+// Chaves novas (v2): a escolha guardada pela versão anterior (botão no topo, com "Igual ao computador") é
+// descartada, senão um "claro" antigo prenderia a tela no claro e o automático pelo horário nunca valeria.
+const CHAVE = "ompy.aparencia"
+const CHAVE_HORARIO = "ompy.aparencia.horario" // "18:00-06:00"
+const CHAVE_ANTIGA = "ompy.tema"
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/
 
 function ler(chave: string): string | null {
@@ -131,4 +134,7 @@ export function useTema() {
   }
 }
 
-if (typeof document !== "undefined") aplicar()
+if (typeof document !== "undefined") {
+  gravar(CHAVE_ANTIGA, null)
+  aplicar()
+}
