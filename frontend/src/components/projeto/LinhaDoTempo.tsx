@@ -70,12 +70,6 @@ export function LinhaDoTempo({ projeto, podeEditar = false, podeMudarPrazo = fal
     onSettled: () => setArrasto(null),
   })
 
-  /** A primeira tarefa ainda não concluída de que esta depende (o que ela está aguardando). */
-  const aguardando = (id: number) => {
-    const dep = (dependencias.porSucessora.get(id) ?? [])
-      .find((d) => (dependencias.tarefas.get(d.predecessora_id)?.percentual_conclusao ?? 0) < 100)
-    return dep ? dependencias.tarefas.get(dep.predecessora_id)?.descricao ?? "outra tarefa" : null
-  }
   // Tarefa com só uma das datas (ex.: o início veio da dependência e o término ainda não foi definido) aparece
   // como um dia, tracejada, em vez de sumir do gráfico.
   const todas = projeto.fases.flatMap((fase, iFase) =>
@@ -87,7 +81,6 @@ export function LinhaDoTempo({ projeto, podeEditar = false, podeMudarPrazo = fal
         fim: emDias((t.data_fim ?? t.data_inicio)!) + 1,
         incompleta: !t.data_inicio || !t.data_fim,
         travas: bloqueios(dependencias, t),
-        esperaPor: aguardando(t.id),
       })),
   )
   // Uma barra por tarefa: acima de algumas centenas o gráfico fica ilegível e pesado para o navegador.
@@ -377,7 +370,7 @@ export function LinhaDoTempo({ projeto, podeEditar = false, podeMudarPrazo = fal
               )}
             </div>
 
-            {linhas.map(({ tarefa, fase, iFase, inicio: i, fim: f, incompleta, travas, esperaPor }) => (
+            {linhas.map(({ tarefa, fase, iFase, inicio: i, fim: f, incompleta, travas }) => (
               <div key={tarefa.id} className="grid items-center gap-3" style={{ gridTemplateColumns: `${ROTULO} 1fr` }}>
                 <div className="flex min-w-0 items-center gap-1.5 text-sm" title={[`${fase.titulo}: ${tarefa.descricao}`, ...travas].join("\n")}>
                   {travas.length > 0 && (
@@ -403,18 +396,6 @@ export function LinhaDoTempo({ projeto, podeEditar = false, podeMudarPrazo = fal
                     ].join("\n")}
                     aria-label={`${tarefa.descricao}: ${fmt.data(tarefa.data_inicio)} a ${fmt.data(tarefa.data_fim)}${travas.length ? ", aguardando" : ""}`}
                   />
-                  {esperaPor && (
-                    // Ao lado da barra (antes dela, se a barra estiver no fim do gráfico).
-                    <span
-                      className={cn(
-                        "pointer-events-none absolute top-1/2 -translate-y-1/2 whitespace-nowrap px-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300",
-                        (f - inicio) / total > 0.7 && "-translate-x-full",
-                      )}
-                      style={{ left: (f - inicio) / total > 0.7 ? posicao(i) : posicao(f) }}
-                    >
-                      Aguardando “{esperaPor}”
-                    </span>
-                  )}
                   <div
                     className={cn("pointer-events-none absolute inset-y-1 rounded", corFase(iFase))}
                     style={{ left: posicao(i), width: `max(${(((f - i) / total) * tarefa.percentual_conclusao)}%, 0px)` }}
