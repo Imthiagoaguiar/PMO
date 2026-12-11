@@ -384,9 +384,11 @@ export function LinhaDoTempo({ projeto, podeEditar = false, podeMudarPrazo = fal
                   ))}
                   <div
                     className={cn(
-                      "absolute inset-y-1 overflow-hidden rounded", corFase(iFase), "opacity-35",
-                      incompleta && "border-2 border-dashed border-foreground/60 bg-transparent opacity-100",
-                      travas.length > 0 && "ring-2 ring-amber-500/80",
+                      "absolute inset-y-1 overflow-hidden rounded",
+                      // Aguardando outra tarefa: amarela, para se destacar das cores das fases.
+                      travas.length > 0 ? "bg-yellow-400" : [corFase(iFase), "opacity-35"],
+                      incompleta && "border-2 border-dashed",
+                      incompleta && (travas.length > 0 ? "border-yellow-600 bg-yellow-400/40 dark:border-yellow-300" : "border-foreground/60 bg-transparent opacity-100"),
                     )}
                     style={{ left: posicao(i), width: largura(f - i) }}
                     title={[
@@ -397,7 +399,7 @@ export function LinhaDoTempo({ projeto, podeEditar = false, podeMudarPrazo = fal
                     aria-label={`${tarefa.descricao}: ${fmt.data(tarefa.data_inicio)} a ${fmt.data(tarefa.data_fim)}${travas.length ? ", aguardando" : ""}`}
                   />
                   <div
-                    className={cn("pointer-events-none absolute inset-y-1 rounded", corFase(iFase))}
+                    className={cn("pointer-events-none absolute inset-y-1 rounded", travas.length > 0 ? "bg-yellow-600" : corFase(iFase))}
                     style={{ left: posicao(i), width: `max(${(((f - i) / total) * tarefa.percentual_conclusao)}%, 0px)` }}
                   />
                 </div>
@@ -434,6 +436,7 @@ export function LinhaDoTempo({ projeto, podeEditar = false, podeMudarPrazo = fal
         )}
         {algumaAguardando && (
           <span className="flex items-center gap-1">
+            <span className="size-2.5 rounded-sm bg-yellow-400" aria-hidden />
             <Lock className="size-3 text-amber-600 dark:text-amber-400" aria-hidden /> Aguardando outra tarefa terminar
           </span>
         )}
