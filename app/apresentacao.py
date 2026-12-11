@@ -32,9 +32,9 @@ from app.config import settings
 from app.models import CorMarco, FarolPilar, FormaMarco, MarcoLinhaTempo, Projeto
 from app.schemas import CurvaS, Gargalos, PilarRead, ProjetoIndicadores, ResumoOrcamento
 
-PRETO = RGBColor(0x0A, 0x0A, 0x0A)  # marca OMPY: preto e branco com detalhes em amarelo
-AMARELO = RGBColor(0xFA, 0xCC, 0x15)
-TEXTO = RGBColor(0x17, 0x17, 0x17)
+OCEANO = RGBColor(0x1F, 0x4B, 0x5D)  # paleta OMPY: Ocean Blue, Aqua, Soft White e Charcoal (index.css)
+AQUA = RGBColor(0x68, 0xCF, 0xEB)
+TEXTO = RGBColor(0x1F, 0x1E, 0x19)  # Charcoal
 FRACO = RGBColor(0x6B, 0x6B, 0x6B)
 BORDA = RGBColor(0xE5, 0xE5, 0xE5)
 FUNDO = RGBColor(0xFA, 0xFA, 0xFA)
@@ -42,7 +42,7 @@ BRANCO = RGBColor(0xFF, 0xFF, 0xFF)
 VERMELHO = RGBColor(0xDC, 0x26, 0x26)
 # As mesmas cores validadas dos gráficos da tela: realizado azul, orçado/planejado laranja.
 SERIE_REALIZADO, SERIE_PLANEJADO = RGBColor(0x2A, 0x78, 0xD6), RGBColor(0xEB, 0x68, 0x34)
-CORES_FASE = [RGBColor.from_string(c) for c in ("2563EB", "7C3AED", "059669", "D97706", "475569")]
+CORES_FASE = [RGBColor.from_string(c) for c in ("1F4B5D", "7C3AED", "059669", "D97706", "475569")]
 COR_MARCO = {
     CorMarco.VERMELHO: "DC2626", CorMarco.LARANJA: "EA580C", CorMarco.AMARELO: "CA8A04", CorMarco.VERDE: "16A34A",
     CorMarco.AZUL: "2563EB", CorMarco.ROXO: "7C3AED", CorMarco.CINZA: "64748B",
@@ -211,8 +211,8 @@ def _capa(m: "Montagem", d: DadosApresentacao, titulo: Optional[str]) -> Any:
     if m.com_modelo:
         return m.capa_do_modelo(nome, linhas)
     s = m.prs.slides.add_slide(m.prs.slide_layouts[6])
-    _retangulo(s, 0, 0, Inches(0.35), ALTURA, PRETO)
-    _retangulo(s, Inches(0.35), 0, Inches(0.08), ALTURA, AMARELO)
+    _retangulo(s, 0, 0, Inches(0.35), ALTURA, OCEANO)
+    _retangulo(s, Inches(0.35), 0, Inches(0.08), ALTURA, AQUA)
     _texto(s, Inches(1.2), Inches(2.2), Inches(11), Inches(1.4), nome, 40, True)
     _texto(s, Inches(1.2), Inches(3.6), Inches(11), Inches(1.2), "\n".join(linhas[:2]), 18, cor=FRACO)
     _texto(s, Inches(1.2), ALTURA - Inches(1.1), Inches(11), Inches(0.5), linhas[2], 12, cor=FRACO)
@@ -545,7 +545,7 @@ class Montagem:
     def novo(self, titulo: str) -> Any:
         if not self.com_modelo:
             s = self.prs.slides.add_slide(self.prs.slide_layouts[6])
-            _retangulo(s, 0, 0, LARGURA, Inches(0.08), AMARELO)
+            _retangulo(s, 0, 0, LARGURA, Inches(0.08), AQUA)
             _texto(s, MARGEM, Inches(0.3), LARGURA - 2 * MARGEM, Inches(0.7), titulo, 26, True)
             return s
         s = self.prs.slides.add_slide(self.layout_titulo)

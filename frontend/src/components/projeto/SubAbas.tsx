@@ -26,7 +26,7 @@ export function SubAbas({ rotulo, partes, valor, aoMudar }: {
     <Tabs value={atual} onValueChange={aoMudar} className="gap-4">
       <TabsList variant="line" aria-label={rotulo} className="h-auto gap-4 border-b pb-1">
         {partes.map((p) => (
-          <TabsTrigger key={p.valor} value={p.valor} className="flex-none px-1 after:h-[3px] after:bg-marca">
+          <TabsTrigger key={p.valor} value={p.valor} className="flex-none px-1 after:h-[3px] after:bg-primary">
             {p.rotulo}
           </TabsTrigger>
         ))}

@@ -76,7 +76,7 @@ function Previa({ item, projeto }: { item: ItemSlide; projeto: Projeto }) {
       <div className={cn("relative flex aspect-video flex-col overflow-hidden rounded-md border bg-white p-4 text-slate-800 shadow-sm",
         !item.incluir && "opacity-50")}>
         {item.tipo === "capa" ? (
-          <div className="flex h-full flex-col justify-center border-l-8 border-[#0a0a0a] pl-4 shadow-[inset_4px_0_0_var(--marca)]">
+          <div className="flex h-full flex-col justify-center border-l-8 border-[#1f4b5d] pl-4 shadow-[inset_4px_0_0_var(--marca)]">
             <p className="text-xl font-bold leading-tight">{titulo}</p>
             <p className="mt-2 text-xs text-slate-500">Status · período · responsável</p>
           </div>

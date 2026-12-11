@@ -1,7 +1,7 @@
 # OMPY
 
-Gestão de projetos, da ideia à entrega (PMO para projetos Waterfall). Visual preto e branco com detalhes em amarelo;
-a logo é uma lâmpada, a "ideia" (`frontend/src/components/Logo.tsx` e `frontend/public/favicon.svg`).
+Gestão de projetos, da ideia à entrega (PMO para projetos Waterfall). Paleta Ocean Blue (#1F4B5D), Aqua (#68CFEB), Soft White (#FAFAFA) e Charcoal (#1F1E19), no sistema, no PDF e no
+PowerPoint (as variáveis ficam em `frontend/src/index.css`); a logo é uma lâmpada Aqua, a "ideia" (`frontend/src/components/Logo.tsx` e `frontend/public/favicon.svg`).
 Os nomes técnicos continuam `pmo` (pasta, pacote do front, serviços `com.pmo.*`): trocar só a marca não exige migrar nada.
 
 - `app/` — API: FastAPI + SQLAlchemy (PostgreSQL) + Pandas

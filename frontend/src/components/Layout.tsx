@@ -30,7 +30,7 @@ function ItemMenu({ para, icone: Icone, children }: { para: string; icone: typeo
       className={({ isActive }) =>
         cn(
           "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
-          isActive && "bg-accent text-foreground shadow-[inset_0_-2px_0_var(--marca)]",
+          isActive && "bg-accent text-foreground shadow-[inset_0_-2px_0_var(--primary)]",
         )
       }
     >

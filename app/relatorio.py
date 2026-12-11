@@ -36,12 +36,12 @@ MAX_TAREFAS_LINHA_DO_TEMPO = 60
 LINHAS_POR_BLOCO = 30
 
 COR_PRIMARIA = colors.HexColor("#1d4ed8")  # séries "realizado" dos gráficos
-COR_MARCA = colors.HexColor("#0a0a0a")  # OMPY: preto e branco com detalhes em amarelo
-COR_AMARELO = colors.HexColor("#facc15")
+COR_MARCA = colors.HexColor("#1f4b5d")  # paleta OMPY: Ocean Blue, Aqua, Soft White e Charcoal (index.css)
+COR_AQUA = colors.HexColor("#68cfeb")
 COR_TEXTO_FRACO = colors.HexColor("#6b6b6b")
 COR_BORDA = colors.HexColor("#e5e5e5")
 COR_FUNDO = colors.HexColor("#fafafa")
-CORES_FASE = [colors.HexColor(c) for c in ("#2563eb", "#7c3aed", "#059669", "#d97706", "#475569")]
+CORES_FASE = [colors.HexColor(c) for c in ("#1f4b5d", "#7c3aed", "#059669", "#d97706", "#475569")]
 COR_FAROL = {
     FarolPilar.VERDE: colors.HexColor("#16a34a"),
     FarolPilar.AMARELO: colors.HexColor("#ca8a04"),
@@ -233,7 +233,7 @@ def _secao(titulo: str) -> Paragraph:
 def _cabecalho(d: DadosRelatorio) -> List[Any]:
     gerado = _local(d.agora_utc).strftime("%d/%m/%Y às %H:%M")
     return [
-        HRFlowable(width=2 * cm, thickness=4, color=COR_AMARELO, hAlign="LEFT", spaceAfter=8),
+        HRFlowable(width=2 * cm, thickness=4, color=COR_AQUA, hAlign="LEFT", spaceAfter=8),
         _p(d.projeto.nome_projeto, ESTILOS["titulo"]),
         _p(f"Relatório do projeto · gerado em {gerado} por {d.gerado_por}", ESTILOS["subtitulo"]),
         Spacer(1, 10),
