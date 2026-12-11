@@ -1,27 +1,64 @@
 import { useSyncExternalStore } from "react"
 
-/** Tema da tela. "sistema" segue o claro/escuro do computador (e muda junto com ele). */
-export type Tema = "claro" | "escuro" | "sistema"
+/**
+ * Tema da tela. "automatico" (o padrão) segue o horário local do computador: escuro à noite, claro de dia, e
+ * troca sozinho na hora marcada. A lógica de decidir está repetida em public/tema.js, que aplica o tema antes de
+ * a página aparecer (sem piscar): mudou aqui, mude lá.
+ */
+export type Tema = "automatico" | "claro" | "escuro"
 
-const CHAVE = "ompy.tema" // a mesma de public/tema.js, que aplica o tema antes de a página aparecer
-
-function midia(): MediaQueryList | null {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function"
-    ? window.matchMedia("(prefers-color-scheme: dark)")
-    : null
+/** Horas da troca no modo automático ("HH:MM"). */
+export interface Horario {
+  escurece: string
+  clareia: string
 }
 
-export function lerTema(): Tema {
+export const HORARIO_PADRAO: Horario = { escurece: "18:00", clareia: "06:00" }
+
+const CHAVE = "ompy.tema"
+const CHAVE_HORARIO = "ompy.tema.horario" // "18:00-06:00"
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/
+
+function ler(chave: string): string | null {
   try {
-    const valor = localStorage.getItem(CHAVE)
-    return valor === "claro" || valor === "escuro" ? valor : "sistema"
+    return localStorage.getItem(chave)
   } catch {
-    return "sistema"
+    return null
   }
 }
 
-export function temaEfetivo(tema: Tema, sistemaEscuro = midia()?.matches ?? false): "claro" | "escuro" {
-  return tema === "sistema" ? (sistemaEscuro ? "escuro" : "claro") : tema
+function gravar(chave: string, valor: string | null) {
+  try {
+    if (valor === null) localStorage.removeItem(chave)
+    else localStorage.setItem(chave, valor)
+  } catch {
+    /* sem localStorage: vale só até recarregar */
+  }
+}
+
+export function lerTema(): Tema {
+  const valor = ler(CHAVE)
+  return valor === "claro" || valor === "escuro" ? valor : "automatico"
+}
+
+export function lerHorario(): Horario {
+  const [escurece, clareia] = (ler(CHAVE_HORARIO) ?? "").split("-")
+  return HORA.test(escurece ?? "") && HORA.test(clareia ?? "") && escurece !== clareia ? { escurece, clareia } : HORARIO_PADRAO
+}
+
+const minutos = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5))
+
+/** Escuro entre "escurece" e "clareia" (pode virar a meia-noite: 18:00 às 06:00). */
+export function escuroPeloHorario(agora: Date, { escurece, clareia }: Horario): boolean {
+  const m = agora.getHours() * 60 + agora.getMinutes()
+  const e = minutos(escurece)
+  const c = minutos(clareia)
+  return e > c ? m >= e || m < c : m >= e && m < c
+}
+
+export function temaEfetivo(tema: Tema, agora = new Date(), horario = lerHorario()): "claro" | "escuro" {
+  if (tema !== "automatico") return tema
+  return escuroPeloHorario(agora, horario) ? "escuro" : "claro"
 }
 
 function aplicar() {
@@ -36,41 +73,62 @@ function avisar() {
 }
 
 export function mudarTema(tema: Tema) {
-  try {
-    if (tema === "sistema") localStorage.removeItem(CHAVE)
-    else localStorage.setItem(CHAVE, tema)
-  } catch {
-    /* sem localStorage: vale só até recarregar */
-  }
+  gravar(CHAVE, tema === "automatico" ? null : tema)
   avisar()
 }
 
-function aoMudarEmOutraAba(evento: StorageEvent) {
-  if (evento.key === CHAVE || evento.key === null) avisar()
+/** Recusa hora inválida ou igual nas duas pontas (não haveria troca). */
+export function mudarHorario(horario: Horario): boolean {
+  if (!HORA.test(horario.escurece) || !HORA.test(horario.clareia) || horario.escurece === horario.clareia) return false
+  const padrao = horario.escurece === HORARIO_PADRAO.escurece && horario.clareia === HORARIO_PADRAO.clareia
+  gravar(CHAVE_HORARIO, padrao ? null : `${horario.escurece}-${horario.clareia}`)
+  avisar()
+  return true
 }
+
+function aoMudarEmOutraAba(evento: StorageEvent) {
+  if (evento.key === CHAVE || evento.key === CHAVE_HORARIO || evento.key === null) avisar()
+}
+
+function aoVoltar() {
+  if (document.visibilityState === "visible") avisar() // o computador pode ter dormido na hora da troca
+}
+
+let relogio: ReturnType<typeof setInterval> | undefined
 
 function inscrever(ouvinte: () => void) {
   if (ouvintes.size === 0) {
-    midia()?.addEventListener("change", avisar)
+    relogio = setInterval(avisar, 30_000) // confere o horário: troca na hora marcada, sem recarregar
+    document.addEventListener("visibilitychange", aoVoltar)
     window.addEventListener("storage", aoMudarEmOutraAba)
   }
   ouvintes.add(ouvinte)
   return () => {
     ouvintes.delete(ouvinte)
     if (ouvintes.size === 0) {
-      midia()?.removeEventListener("change", avisar)
+      clearInterval(relogio)
+      document.removeEventListener("visibilitychange", aoVoltar)
       window.removeEventListener("storage", aoMudarEmOutraAba)
     }
   }
 }
 
-// Escolha + estado do computador num texto só: muda quando qualquer um dos dois muda.
-const retrato = () => `${lerTema()}|${midia()?.matches ? 1 : 0}`
+// Escolha, horário e o que vale agora num texto só: muda quando qualquer um deles muda.
+const retrato = () => {
+  const horario = lerHorario()
+  return [lerTema(), horario.escurece, horario.clareia, temaEfetivo(lerTema())].join("|")
+}
 
-/** O tema escolhido, o que está valendo e como trocar. Vale para todas as abas abertas. */
+/** O tema escolhido, o horário do automático, o que está valendo agora e como trocar. Vale para todas as abas. */
 export function useTema() {
-  const [tema, sistema] = useSyncExternalStore(inscrever, retrato, () => "sistema|0").split("|")
-  return { tema: tema as Tema, efetivo: temaEfetivo(tema as Tema, sistema === "1"), mudar: mudarTema }
+  const [tema, escurece, clareia, efetivo] = useSyncExternalStore(inscrever, retrato, () => "automatico|18:00|06:00|claro").split("|")
+  return {
+    tema: tema as Tema,
+    horario: { escurece, clareia } as Horario,
+    efetivo: efetivo as "claro" | "escuro",
+    mudar: mudarTema,
+    mudarHorario,
+  }
 }
 
 if (typeof document !== "undefined") aplicar()

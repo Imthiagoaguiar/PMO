@@ -70,10 +70,12 @@ Os nomes técnicos continuam `pmo` (pasta, pacote do front, serviços `com.pmo.*
   cabeçalho e o indicador "Prazo previsto" avisam quando o cronograma termina depois do prazo. Projetos criados antes
   disso aparecem com o aviso "ainda não tem prazo final" até o dono definir (a primeira definição não pede motivo).
   `GET`/`PUT /projetos/{id}/prazo-final`; quem vê é quem vê a linha do tempo.
-- **Modo escuro**: botão de sol/lua no topo, com Claro, Escuro ou Igual ao computador (o padrão: segue o
-  macOS/Windows e muda junto). A escolha fica guardada no navegador e vale para todas as abas. O tema é aplicado
-  antes de a página aparecer (`frontend/public/tema.js`, arquivo à parte porque a política de segurança só aceita
-  scripts do próprio domínio), então não pisca. As prévias dos slides e o QR code do 2FA continuam brancos de propósito.
+- **Modo escuro** (menu do seu nome > **Configurações** > Aparência): Automático, Claro ou Escuro. O automático é o
+  padrão e segue o **horário local do computador**: escuro das 18:00 às 06:00, com as duas horas ajustáveis na
+  mesma tela, e troca sozinho na hora marcada, sem recarregar. A escolha fica guardada no navegador e vale para
+  todas as abas. O tema é aplicado antes de a página aparecer (`frontend/public/tema.js`, arquivo à parte porque a
+  política de segurança só aceita scripts do próprio domínio), então não pisca. As prévias dos slides e o QR code
+  do 2FA continuam brancos de propósito.
 - **Apresentação em PowerPoint** (.pptx) com **montador**: escolha os slides (capa, resumo, curva S, linha do tempo com
   marcos e bandeiras, marcos, pilares, orçamento, gargalos, pontos de atenção), a ordem e os títulos, escreva notas do
   apresentador e slides de texto próprios. Gráficos nativos (editáveis no PowerPoint). O admin pode enviar o **modelo

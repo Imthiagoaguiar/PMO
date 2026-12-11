@@ -1,11 +1,16 @@
 import { afterEach, describe, expect, it } from "vitest"
 
-import { lerTema, mudarTema, temaEfetivo } from "@/lib/tema"
+import { escuroPeloHorario, HORARIO_PADRAO, lerHorario, lerTema, mudarHorario, mudarTema, temaEfetivo } from "@/lib/tema"
+
+const as = (hora: string) => new Date(`2026-12-10T${hora}:00`) // horário local
 
 describe("tema", () => {
-  afterEach(() => mudarTema("sistema"))
+  afterEach(() => {
+    mudarTema("automatico")
+    mudarHorario(HORARIO_PADRAO)
+  })
 
-  it("guarda a escolha e aplica a classe dark", () => {
+  it("claro e escuro fixos ficam guardados e aplicam a classe dark", () => {
     mudarTema("escuro")
     expect(lerTema()).toBe("escuro")
     expect(document.documentElement.classList.contains("dark")).toBe(true)
@@ -13,16 +18,39 @@ describe("tema", () => {
     expect(document.documentElement.classList.contains("dark")).toBe(false)
   })
 
-  it("sistema segue o computador e não fica salvo", () => {
-    mudarTema("sistema")
+  it("automático é o padrão e não fica salvo", () => {
+    mudarTema("automatico")
     expect(localStorage.getItem("ompy.tema")).toBeNull()
-    expect(temaEfetivo("sistema", true)).toBe("escuro")
-    expect(temaEfetivo("sistema", false)).toBe("claro")
-    expect(temaEfetivo("claro", true)).toBe("claro")
+    expect(lerTema()).toBe("automatico")
+    localStorage.setItem("ompy.tema", "roxo")
+    expect(lerTema()).toBe("automatico")
   })
 
-  it("valor estranho no armazenamento vira sistema", () => {
-    localStorage.setItem("ompy.tema", "roxo")
-    expect(lerTema()).toBe("sistema")
+  it("automático segue o horário local: escuro das 18:00 às 06:00", () => {
+    expect(temaEfetivo("automatico", as("12:00"))).toBe("claro")
+    expect(temaEfetivo("automatico", as("17:59"))).toBe("claro")
+    expect(temaEfetivo("automatico", as("18:00"))).toBe("escuro")
+    expect(temaEfetivo("automatico", as("23:30"))).toBe("escuro")
+    expect(temaEfetivo("automatico", as("03:00"))).toBe("escuro")
+    expect(temaEfetivo("automatico", as("06:00"))).toBe("claro")
+    expect(temaEfetivo("claro", as("23:00"))).toBe("claro")
+    expect(temaEfetivo("escuro", as("12:00"))).toBe("escuro")
+  })
+
+  it("horário personalizado, inclusive sem virar a meia-noite", () => {
+    expect(mudarHorario({ escurece: "19:30", clareia: "07:15" })).toBe(true)
+    expect(lerHorario()).toEqual({ escurece: "19:30", clareia: "07:15" })
+    expect(temaEfetivo("automatico", as("19:29"))).toBe("claro")
+    expect(temaEfetivo("automatico", as("07:14"))).toBe("escuro")
+    // Escuro durante a tarde (quem prefere assim): 13:00 às 17:00.
+    expect(escuroPeloHorario(as("14:00"), { escurece: "13:00", clareia: "17:00" })).toBe(true)
+    expect(escuroPeloHorario(as("18:00"), { escurece: "13:00", clareia: "17:00" })).toBe(false)
+  })
+
+  it("recusa horário inválido ou igual nas duas pontas", () => {
+    expect(mudarHorario({ escurece: "18:00", clareia: "18:00" })).toBe(false)
+    expect(mudarHorario({ escurece: "25:00", clareia: "06:00" })).toBe(false)
+    localStorage.setItem("ompy.tema.horario", "lixo")
+    expect(lerHorario()).toEqual(HORARIO_PADRAO)
   })
 })

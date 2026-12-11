@@ -23,6 +23,7 @@ const Empresas = lazy(() => import("@/pages/Empresas").then((m) => ({ default: m
 const Suporte = lazy(() => import("@/pages/Suporte").then((m) => ({ default: m.Suporte })))
 const Central = lazy(() => import("@/pages/Central").then((m) => ({ default: m.Central })))
 const Termos = lazy(() => import("@/pages/Termos").then((m) => ({ default: m.Termos })))
+const Configuracoes = lazy(() => import("@/pages/Configuracoes").then((m) => ({ default: m.Configuracoes })))
 const Cadastro = lazy(() => import("@/pages/Cadastro").then((m) => ({ default: m.Cadastro })))
 
 function Pagina({ children }: { children: ReactNode }) {
@@ -100,6 +101,7 @@ export const rotas = [
           { path: "/usuarios", element: <SomentePapel papeis={["admin"]}><Pagina><Usuarios /></Pagina></SomentePapel> },
           { path: "/auditoria", element: <SomentePapel papeis={["admin"]}><Pagina><Auditoria /></Pagina></SomentePapel> },
           { path: "/suporte", element: <Pagina><Suporte /></Pagina> },
+          { path: "/configuracoes", element: <Pagina><Configuracoes /></Pagina> },
           { path: "/vigia", element: <SomenteVigia><Pagina><Vigia /></Pagina></SomenteVigia> },
           { path: "*", element: <Inicio /> },
         ],
