@@ -57,7 +57,7 @@ def mundo(client, criar_usuario, login):
         "pmo_adm": pessoa(a["id"], "pmo.adm@empresaa.com.br", "gerente", [areas["PMO de ADM"]]),
         "pmo_b": pessoa(b["id"], "pmo@empresab.com.br", "gerente", [b["areas"][0]["id"]]),
     }
-    projeto = client.post("/projetos/manual", json={"nome_projeto": "Rede nova"}, headers=h["pmo_ti"]).json()
+    projeto = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Rede nova"}, headers=h["pmo_ti"]).json()
     return {"h": h, "a": a, "b": b, "areas": areas, "projeto": projeto, "op": op}
 
 
@@ -94,16 +94,16 @@ def test_convite_abre_outra_area_mas_nunca_outra_empresa(client, mundo):
 
 def test_so_pmo_cria_projeto_e_na_propria_area(client, mundo, criar_usuario, login):
     h, areas = mundo["h"], mundo["areas"]
-    assert client.post("/projetos/manual", json={"nome_projeto": "Do membro"}, headers=h["colega_ti"]).status_code == 403
-    assert client.post("/projetos/manual", json={"nome_projeto": "Do TI/RH"}, headers=h["ti_rh"]).status_code == 403
-    r = client.post("/projetos/manual", json={"nome_projeto": "Em área alheia", "area_id": areas["PMO de ADM"]}, headers=h["pmo_ti"])
+    assert client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Do membro"}, headers=h["colega_ti"]).status_code == 403
+    assert client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Do TI/RH"}, headers=h["ti_rh"]).status_code == 403
+    r = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Em área alheia", "area_id": areas["PMO de ADM"]}, headers=h["pmo_ti"])
     assert r.status_code == 422
     # Em duas áreas: precisa escolher.
     rh = mundo["h"]["ti_rh"]
     pmo = next(x for x in client.get("/acessos/pessoas", headers=rh).json() if x["email"] == "pmo.ti@empresaa.com.br")
     client.patch(f"/acessos/pessoas/{pmo['id']}", json={"area_ids": list(areas.values())}, headers=rh)
-    assert client.post("/projetos/manual", json={"nome_projeto": "Sem área"}, headers=h["pmo_ti"]).status_code == 422
-    r = client.post("/projetos/manual", json={"nome_projeto": "Do ADM", "area_id": areas["PMO de ADM"]}, headers=h["pmo_ti"])
+    assert client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Sem área"}, headers=h["pmo_ti"]).status_code == 422
+    r = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Do ADM", "area_id": areas["PMO de ADM"]}, headers=h["pmo_ti"])
     assert r.status_code == 201 and r.json()["area_id"] == areas["PMO de ADM"]
     assert [a["nome"] for a in client.get("/areas/minhas", headers=h["pmo_ti"]).json()] == ["PMO de ADM", "PMO de TI"]
 

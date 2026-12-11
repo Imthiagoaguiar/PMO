@@ -27,7 +27,7 @@ URL_GROQ = "https://api.groq.com/openai/v1/chat/completions"
 def _projeto_com_cronograma(client, headers, inicio: date, duracoes):
     tarefas = [{"descricao": f"T{i}", "duracao_dias_uteis": d} for i, d in enumerate(duracoes)]
     return client.post("/projetos/manual", json={
-        "nome_projeto": "ERP", "data_inicio": inicio.isoformat(),
+        "prazo_final": "2027-12-31", "nome_projeto": "ERP", "data_inicio": inicio.isoformat(),
         "fases": [{"fase": "Execução", "tarefas": tarefas}],
     }, headers=headers)
 
@@ -104,7 +104,7 @@ def test_falha_num_ano_nao_contamina_outro(client, gerente, brasil_api):
 
 
 def test_brasil_api_fora_do_ar_na_edicao_da_tarefa(client, gerente, brasil_api):
-    projeto = client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=gerente).json()
+    projeto = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=gerente).json()
     fase_id = projeto["fases"][0]["id"]
     tarefa = client.post(f"/projetos/{projeto['id']}/fases/{fase_id}/tarefas",
                          json={"descricao": "TAP", "data_inicio": "2026-03-02"}, headers=gerente).json()

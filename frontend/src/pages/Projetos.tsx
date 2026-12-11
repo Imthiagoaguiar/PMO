@@ -102,6 +102,7 @@ export function Projetos() {
                   <TableHead>Projeto</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Início</TableHead>
+                  <TableHead>Prazo final</TableHead>
                   <TableHead className="text-right">Orçamento aprovado</TableHead>
                 </TableRow>
               </TableHeader>
@@ -117,6 +118,7 @@ export function Projetos() {
                       <StatusBadge status={p.status} />
                     </TableCell>
                     <TableCell>{fmt.data(p.data_inicio)}</TableCell>
+                    <TableCell>{fmt.data(p.prazo_final)}</TableCell>
                     <TableCell className="text-right tabular-nums">{fmt.moeda(p.orcamento_aprovado)}</TableCell>
                   </TableRow>
                 ))}

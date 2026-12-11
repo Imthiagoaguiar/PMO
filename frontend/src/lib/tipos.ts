@@ -79,6 +79,8 @@ export interface ProjetoResumo {
   nome_projeto: string
   orcamento_aprovado: string | null // Decimal chega como texto
   data_inicio: string | null
+  /** Prazo final (AAAA-MM-DD). Nulo só em projeto antigo, de antes do prazo existir. */
+  prazo_final?: string | null
   status: StatusProjeto
   dono_id: number
   /** true: a fase atual é a primeira, na ordem, com pendência; false: fases em paralelo. */
@@ -100,6 +102,8 @@ export interface Permissoes {
   gerenciar: boolean
   /** Excluir o projeto: só o PMO que o criou (e o admin, na fase de testes). */
   excluir: boolean
+  /** Mudar o prazo final: a mesma regra de excluir. */
+  prazo?: boolean
   comentar: boolean
   /** O que ESTE usuário pode ver (quem edita vê tudo; o visualizador, o que foi liberado). */
   secoes: SecaoProjeto[]
@@ -543,4 +547,26 @@ export interface ModeloApresentacao {
   tamanho: number
   enviado_por: UsuarioResumo | null
   enviado_em: string
+}
+
+/** Uma definição ou mudança do prazo final (a primeira é o prazo original). */
+export interface AlteracaoPrazo {
+  id: number
+  prazo_anterior: string | null
+  prazo_novo: string
+  /** Quantos dias o prazo andou (negativo: antecipou). Nulo na primeira definição. */
+  dias: number | null
+  motivo: string | null
+  alterado_por: string | null
+  criado_em: string
+}
+
+export interface PrazoFinal {
+  prazo_final: string | null
+  prazo_original: string | null
+  /** Fim da última tarefa do cronograma. */
+  fim_do_cronograma: string | null
+  /** Quantos dias o cronograma passa do prazo (nulo se cabe). */
+  dias_alem_do_prazo: number | null
+  alteracoes: AlteracaoPrazo[]
 }

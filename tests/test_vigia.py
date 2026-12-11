@@ -58,7 +58,7 @@ def test_cada_requisicao_vira_um_evento_com_a_rota_em_molde(client, criar_usuari
     registro.configurar(None)  # aplica a regra do httpx (só avisos), como na API
     criar_usuario(DONO, PapelUsuario.GERENTE)
     h = login(DONO)
-    p = client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=h).json()
+    p = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=h).json()
     client.get(f"/projetos/{p['id']}?busca=segredo@x.com", headers=h)
     acessos = [e for e in _eventos(log_tmp) if e.get("tipo") == "acesso"]
     detalhe = next(e for e in acessos if e["rota"] == "/projetos/{projeto_id}")
@@ -75,7 +75,7 @@ def test_erro_nao_tratado_fica_no_log_com_stack(criar_usuario, login, log_tmp, m
     criar_usuario(DONO, PapelUsuario.GERENTE)
     with TestClient(app, raise_server_exceptions=False) as cliente:
         h = {"Authorization": "Bearer " + cliente.post("/auth/login", data={"username": DONO, "password": "SenhaForte!2026"}).json()["access_token"]}
-        p = cliente.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=h).json()
+        p = cliente.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=h).json()
 
         def _quebra(*_a, **_k):
             raise RuntimeError("divisão por zero no indicador")
@@ -252,8 +252,8 @@ def projeto(client, criar_usuario, login):
     criar_usuario(DONO, PapelUsuario.GERENTE)
     outro = criar_usuario("fora@empresa.com.br")
     h = login(DONO)
-    p = client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=h).json()
-    q = client.post("/projetos/manual", json={"nome_projeto": "Outro"}, headers=h).json()
+    p = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=h).json()
+    q = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Outro"}, headers=h).json()
     t = client.post(f"/projetos/{p['id']}/fases/{p['fases'][0]['id']}/tarefas", json={"descricao": "T"}, headers=h).json()
     return {"p": p, "q": q, "tarefa": t, "fora": outro.id, "h": h}
 
@@ -269,7 +269,7 @@ def test_fases_editadas_pela_api_nao_disparam_alarme(client, projeto):
     h = projeto["h"]
     client.delete(f"/projetos/{q['id']}/fases/{q['fases'][1]['id']}", headers=h)
     client.post(f"/projetos/{q['id']}/fases", json={"titulo": "Homologação"}, headers=h)
-    client.post("/projetos/manual", json={"nome_projeto": "Em branco", "modelo_fases": "em_branco"}, headers=h)
+    client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Em branco", "modelo_fases": "em_branco"}, headers=h)
     with SessionLocal() as db:
         assert sondas.integridade(db) == []
 

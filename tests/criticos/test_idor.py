@@ -64,6 +64,7 @@ CORPOS = {  # corpos válidos: o 404 tem de vir da AUTORIZAÇÃO, não de um 422
     ("POST", "/projetos/{projeto_id}/feedback/ia"): {"tipo": "pessoa", "chave": "x"},
     ("POST", "/projetos/{projeto_id}/apresentacao"): {"slides": [{"tipo": "capa"}]},
     ("PUT", "/projetos/{projeto_id}/abas-visualizador"): {"secoes": ["orcamento"]},
+    ("PUT", "/projetos/{projeto_id}/prazo-final"): {"prazo_final": "2030-01-31", "motivo": "invasão"},
 }
 
 
@@ -85,7 +86,7 @@ def cenario(client, criar_usuario, login) -> Dict:
     }
     h = {nome: login(email) for nome, email in
          [("dono", DONO), ("intruso", INTRUSO), ("leitor", LEITOR), ("admin", ADMIN)]}
-    projeto = client.post("/projetos/manual", json={"nome_projeto": "Fusão confidencial"}, headers=h["dono"]).json()
+    projeto = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Fusão confidencial"}, headers=h["dono"]).json()
     pid, fase_id = projeto["id"], projeto["fases"][0]["id"]
     tarefa = client.post(f"/projetos/{pid}/fases/{fase_id}/tarefas", json={"descricao": "Due diligence"},
                          headers=h["dono"]).json()
@@ -187,7 +188,7 @@ def test_auditoria_global_so_admin(client, cenario):
 
 @pytest.fixture
 def projeto_do_intruso(client, cenario) -> Dict:
-    p = client.post("/projetos/manual", json={"nome_projeto": "Projeto do intruso"}, headers=cenario["h"]["intruso"]).json()
+    p = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Projeto do intruso"}, headers=cenario["h"]["intruso"]).json()
     return {"id": p["id"], "fase_id": p["fases"][0]["id"]}
 
 

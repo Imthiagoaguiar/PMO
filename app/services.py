@@ -20,6 +20,7 @@ from app import auditoria, tempo
 from app.config import settings
 from app.integracoes.feriados import calcular_data_fim, proximo_dia_util
 from app.models import (
+    AlteracaoPrazo,
     FASES_WATERFALL,
     MAX_FASES,
     MAX_PILARES,
@@ -118,6 +119,7 @@ def criar_projeto_com_fases(
     data_inicio: Optional[date] = None,
     modelo_fases: str = "waterfall",
     area_id: Optional[int] = None,
+    prazo_final: Optional[date] = None,
 ) -> Projeto:
     """
     Cria o projeto com as 5 fases do Waterfall (modelo "waterfall") ou sem fases ("em_branco");
@@ -128,10 +130,13 @@ def criar_projeto_com_fases(
         nome_projeto=nome_projeto,
         orcamento_aprovado=orcamento_aprovado,
         data_inicio=data_inicio,
+        prazo_final=prazo_final,
         dono=dono,
         empresa_id=dono.empresa_id,
         area_id=area_id,
     )
+    if prazo_final is not None:  # a definição do prazo é o 1º ponto da história dele na linha do tempo
+        projeto.alteracoes_prazo = [AlteracaoPrazo(prazo_novo=prazo_final, alterado_por=dono)]
     titulos = FASES_WATERFALL if modelo_fases == "waterfall" else ()
     projeto.fases = [Fase(titulo=titulo, ordem_sequencia=ordem) for ordem, titulo in enumerate(titulos, start=1)]
     projeto.membros = [ProjetoMembro(usuario=dono, papel=PapelProjeto.EDITOR)]

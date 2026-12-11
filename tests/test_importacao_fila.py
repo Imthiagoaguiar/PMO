@@ -33,7 +33,7 @@ def h(criar_usuario, login):
 
 
 def _enviar(client, headers, conteudo=CSV_OK, nome="plano.csv", **extra):
-    return client.post("/projetos/importar", data={"nome_projeto": "Importado", **extra},
+    return client.post("/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Importado", **extra},
                        files={"arquivo": (nome, conteudo)}, headers=headers)
 
 

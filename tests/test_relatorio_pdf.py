@@ -27,7 +27,7 @@ def cenario(client, criar_usuario, login, monkeypatch):
     criar_usuario(INTRUSO, PapelUsuario.GERENTE)
     h = {"gerente": login(GERENTE), "leitor": login(LEITOR), "intruso": login(INTRUSO)}
     p = client.post("/projetos/manual", json={
-        "nome_projeto": "Implantação do ERP Financeiro", "orcamento_aprovado": "1500000.00", "data_inicio": "2026-03-02",
+        "prazo_final": "2027-12-31", "nome_projeto": "Implantação do ERP Financeiro", "orcamento_aprovado": "1500000.00", "data_inicio": "2026-03-02",
         "fases": [
             {"fase": "Iniciação", "tarefas": [{"descricao": "Termo de Abertura", "duracao_dias_uteis": 3}]},
             {"fase": "Execução", "tarefas": [{"descricao": "Migrar dados contábeis", "duracao_dias_uteis": 10}]},
@@ -131,7 +131,7 @@ def test_emoji_e_textos_estranhos_nao_quebram(client, cenario):
 def test_projeto_vazio(client, criar_usuario, login):
     criar_usuario("solo@empresa.com.br", PapelUsuario.GERENTE)
     h = login("solo@empresa.com.br")
-    p = client.post("/projetos/manual", json={"nome_projeto": "Vazio"}, headers=h).json()
+    p = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Vazio"}, headers=h).json()
     for pilar in p["pilares"]:
         client.delete(f"/projetos/{p['id']}/pilares/{pilar['id']}", headers=h)
     r = client.get(f"/projetos/{p['id']}/relatorio", headers=h)
@@ -148,7 +148,7 @@ def test_projeto_grande_gera_rapido_e_resume_a_linha_do_tempo(client, criar_usua
     fases = [{"fase": f, "tarefas": [{"descricao": f"Tarefa {f[:4]} {i} com uma descrição bem comprida para cortar no Gantt",
                                       "duracao_dias_uteis": 2} for i in range(60)]}
              for f in ("Iniciação", "Planejamento", "Execução", "Monitoramento", "Encerramento")]
-    p = client.post("/projetos/manual", json={"nome_projeto": "Grande", "data_inicio": "2026-01-05", "fases": fases},
+    p = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Grande", "data_inicio": "2026-01-05", "fases": fases},
                     headers=h).json()
     inicio = time.perf_counter()
     r = client.get(f"/projetos/{p['id']}/relatorio", headers=h)

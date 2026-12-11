@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useCallback } from "react"
 
 import { api } from "@/lib/api"
-import type { CurvaS, Dependencia, Feedback, Gargalos, Indicadores, Marco, Membro, Pilar, Projeto, ResumoOrcamento, TemposConclusao } from "@/lib/tipos"
+import type { CurvaS, Dependencia, Feedback, Gargalos, Indicadores, Marco, Membro, Pilar, PrazoFinal, Projeto, ResumoOrcamento, TemposConclusao } from "@/lib/tipos"
 
 export const chaves = {
   projeto: (id: number) => ["projeto", id] as const,
@@ -16,6 +16,7 @@ export const chaves = {
   curvaS: (id: number) => ["projeto", id, "curva-s"] as const,
   feedback: (id: number) => ["projeto", id, "feedback"] as const,
   tempos: (id: number) => ["projeto", id, "tempos"] as const,
+  prazo: (id: number) => ["projeto", id, "prazo-final"] as const,
   comentarios: (id: number, filtro: string) => ["projeto", id, "comentarios", filtro] as const,
   historico: (id: number, offset: number) => ["projeto", id, "historico", offset] as const,
 }
@@ -62,6 +63,11 @@ export function useFeedback(id: number, ativo: boolean) {
 
 export function useTempos(id: number) {
   return useQuery({ queryKey: chaves.tempos(id), queryFn: () => api<TemposConclusao>(`/projetos/${id}/tempos`) })
+}
+
+/** Prazo final e suas mudanças. Só para quem vê a linha do tempo. */
+export function usePrazoFinal(id: number, ativo = true) {
+  return useQuery({ queryKey: chaves.prazo(id), queryFn: () => api<PrazoFinal>(`/projetos/${id}/prazo-final`), enabled: ativo })
 }
 
 /** Depois de qualquer alteração: recarrega projeto, indicadores, membros e histórico. */

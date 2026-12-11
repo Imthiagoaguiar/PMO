@@ -30,14 +30,14 @@ def h(client, criar_usuario, login):
 
 
 def _projeto(client, h, **extra):
-    r = client.post("/projetos/manual", json={"nome_projeto": "ERP", **extra}, headers=h["gerente"])
+    r = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP", **extra}, headers=h["gerente"])
     assert r.status_code == 201, r.text
     return r.json()
 
 
 def _importar(client, h, conteudo: bytes, nome_arquivo="plano.csv", **form):
     return postar_importacao(client,
-        "/projetos/importar", data={"nome_projeto": "Importado", **form},
+        "/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Importado", **form},
         files={"arquivo": (nome_arquivo, conteudo)}, headers=h["gerente"],
     )
 
@@ -167,7 +167,7 @@ def test_exportar_e_reimportar_preserva_o_texto(client, h, texto):
 
 
 def test_nome_do_arquivo_exportado_mantem_acentos(client, h):
-    projeto = client.post("/projetos/manual", json={"nome_projeto": "Implantação São Paulo"}, headers=h["gerente"]).json()
+    projeto = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Implantação São Paulo"}, headers=h["gerente"]).json()
     r = client.get(f"/projetos/{projeto['id']}/exportar", headers=h["gerente"])
     disposicao = r.headers["content-disposition"]
     assert 'filename="Implantacao_Sao_Paulo.xlsx"' in disposicao  # navegadores antigos
@@ -186,7 +186,7 @@ def test_data_no_limite_do_calendario_nao_derruba_o_servidor(client, h):
     assert r.status_code == 422, r.text
 
     r = client.post("/projetos/manual", json={
-        "nome_projeto": "Longo", "data_inicio": "9999-12-01",
+        "prazo_final": "9999-12-31", "nome_projeto": "Longo", "data_inicio": "9999-12-01",
         "fases": [{"fase": "Iniciação", "tarefas": [{"descricao": "TAP", "duracao_dias_uteis": 100}]}],
     }, headers=h["gerente"])
     assert r.status_code == 422, r.text

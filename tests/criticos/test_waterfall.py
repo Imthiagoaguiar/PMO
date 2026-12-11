@@ -31,7 +31,7 @@ def _sem_internet(brasil_api):
 
 
 def _criar(client, headers, **payload):
-    return client.post("/projetos/manual", json={"nome_projeto": "ERP Financeiro", **payload}, headers=headers)
+    return client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP Financeiro", **payload}, headers=headers)
 
 
 def _fases_no_banco(db, projeto_id):
@@ -181,7 +181,7 @@ def test_erro_no_meio_da_criacao_nao_deixa_projeto_orfao(gerente, banco_vazio, m
 
     monkeypatch.setattr(services, "adicionar_cronograma", _explode)
     with TestClient(app, raise_server_exceptions=False) as cliente:
-        r = cliente.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=gerente)
+        r = cliente.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=gerente)
     assert r.status_code == 500
     assert "falha simulada" not in r.text  # sem detalhe interno para o cliente
     banco_vazio()

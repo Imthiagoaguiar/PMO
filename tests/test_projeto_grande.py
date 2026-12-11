@@ -55,7 +55,7 @@ def grande(client, criar_usuario, login):
     criar_usuario(GERENTE, PapelUsuario.GERENTE)
     h = login(GERENTE)
     linhas = _gerar_linhas(450)
-    r = postar_importacao(client, "/projetos/importar", data={"nome_projeto": "Grande"},
+    r = postar_importacao(client, "/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Grande"},
                           files={"arquivo": ("g.csv", _csv(linhas))}, headers=h)
     assert r.status_code == 201, r.text
     return {"h": h, "projeto": r.json()["projeto"], "linhas": linhas}
@@ -122,7 +122,7 @@ def test_fase_atual_e_a_primeira_com_pendencia(client, criar_usuario, login):
     criar_usuario(GERENTE, PapelUsuario.GERENTE)
     h = login(GERENTE)
     csv = "Fase;Descrição;% Conclusão\nIniciação;A;100\nPlanejamento;B;100\nExecução;C;40\nEncerramento;D;0\n".encode()
-    r = postar_importacao(client, "/projetos/importar", data={"nome_projeto": "Fases"}, files={"arquivo": ("f.csv", csv)}, headers=h)
+    r = postar_importacao(client, "/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Fases"}, files={"arquivo": ("f.csv", csv)}, headers=h)
     ind = client.get(f"/projetos/{r.json()['projeto']['id']}/indicadores", headers=h).json()
     assert ind["fase_atual"] == "Execução"
 
@@ -131,7 +131,7 @@ def test_detalhe_de_projeto_enorme_tem_tamanho_limitado(client, criar_usuario, l
     criar_usuario(GERENTE, PapelUsuario.GERENTE)
     h = login(GERENTE)
     csv = ("Fase;Descrição\n" + "".join(f"{FASES[i % 5]};Tarefa de número {i}\n" for i in range(5_000))).encode()
-    r = postar_importacao(client, "/projetos/importar", data={"nome_projeto": "Enorme"}, files={"arquivo": ("e.csv", csv)}, headers=h)
+    r = postar_importacao(client, "/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Enorme"}, files={"arquivo": ("e.csv", csv)}, headers=h)
     detalhe = client.get(f"/projetos/{r.json()['projeto']['id']}", headers=h)
     assert len(detalhe.content) < 300_000, len(detalhe.content)  # 1.000 tarefas embutidas, não 5.000
     assert sum(f["total_tarefas"] for f in detalhe.json()["fases"]) == 5_000
@@ -167,7 +167,7 @@ def test_exportacao_em_lotes_traz_todas_as_tarefas_na_ordem(client, grande, monk
     assert lidas == esperado
 
     # E a planilha grande volta pela importação sem perder nada.
-    de_volta = postar_importacao(client, "/projetos/importar", data={"nome_projeto": "Grande (cópia)"},
+    de_volta = postar_importacao(client, "/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Grande (cópia)"},
                                  files={"arquivo": ("g.xlsx", r.content)}, headers=grande["h"])
     assert de_volta.status_code == 201, de_volta.text
     assert de_volta.json()["total_tarefas_importadas"] == len(esperado)

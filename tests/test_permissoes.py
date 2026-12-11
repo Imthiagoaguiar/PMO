@@ -26,7 +26,7 @@ def cenario(client, criar_usuario, login):
         "fora": criar_usuario(FORA),
     }
     h = {k: login(e) for k, e in (("admin", ADMIN), ("dono", DONO), ("editor", EDITOR), ("leitor", LEITOR), ("fora", FORA))}
-    p = client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=h["dono"]).json()
+    p = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=h["dono"]).json()
     url_membros = f"/projetos/{p['id']}/membros"
     client.post(url_membros, json={"usuario_id": u["editor"].id, "papel": "editor"}, headers=h["dono"])
     client.post(url_membros, json={"usuario_id": u["leitor"].id}, headers=h["dono"])  # padrão: visualizador
@@ -46,11 +46,11 @@ def test_permissoes_informadas_ao_front(client, cenario):
     p, _, _, h = cenario
     todas = ["pilares", "orcamento", "linha_do_tempo", "curva_s", "gargalos", "comentarios", "arquivos", "membros", "historico"]
     esperado = {
-        "dono": {"editar": True, "gerenciar": True, "excluir": True, "comentar": True, "secoes": todas},
+        "dono": {"editar": True, "gerenciar": True, "excluir": True, "prazo": True, "comentar": True, "secoes": todas},
         # Admin sem ser membro; exclui só na fase de testes (OPERADOR_VE_CONTEUDO).
-        "admin": {"editar": True, "gerenciar": True, "excluir": True, "comentar": True, "secoes": todas},
-        "editor": {"editar": True, "gerenciar": False, "excluir": False, "comentar": True, "secoes": todas},
-        "leitor": {"editar": False, "gerenciar": False, "excluir": False, "comentar": True, "secoes": todas},  # tudo liberado no cenário
+        "admin": {"editar": True, "gerenciar": True, "excluir": True, "prazo": True, "comentar": True, "secoes": todas},
+        "editor": {"editar": True, "gerenciar": False, "excluir": False, "prazo": False, "comentar": True, "secoes": todas},
+        "leitor": {"editar": False, "gerenciar": False, "excluir": False, "prazo": False, "comentar": True, "secoes": todas},  # tudo liberado no cenário
     }
     for quem, permissoes in esperado.items():
         assert client.get(f"/projetos/{p['id']}", headers=h[quem]).json()["permissoes"] == permissoes, quem
@@ -194,7 +194,7 @@ def test_visualizador_comenta_no_projeto_e_na_tarefa(client, cenario):
 
 def test_comentario_em_tarefa_de_outro_projeto_e_quem_nao_e_membro(client, cenario):
     p, _, _, h = cenario
-    outro = client.post("/projetos/manual", json={"nome_projeto": "Outro"}, headers=h["dono"]).json()
+    outro = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Outro"}, headers=h["dono"]).json()
     tarefa_outro = client.post(
         f"/projetos/{outro['id']}/fases/{outro['fases'][0]['id']}/tarefas", json={"descricao": "T"}, headers=h["dono"]
     ).json()

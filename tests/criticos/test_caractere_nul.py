@@ -16,12 +16,12 @@ NUL_JSON = "texto\u0000escondido"
 
 @pytest.fixture
 def projeto(client, gerente):
-    return client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=gerente).json()
+    return client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=gerente).json()
 
 
 @pytest.mark.parametrize("rota, corpo", [
-    ("/projetos/manual", {"nome_projeto": NUL_JSON}),
-    ("/projetos/manual", {"nome_projeto": "ERP", "fases": [{"fase": "Iniciação", "tarefas": [{"descricao": NUL_JSON}]}]}),
+    ("/projetos/manual", {"prazo_final": "2027-12-31", "nome_projeto": NUL_JSON}),
+    ("/projetos/manual", {"prazo_final": "2027-12-31", "nome_projeto": "ERP", "fases": [{"fase": "Iniciação", "tarefas": [{"descricao": NUL_JSON}]}]}),
     ("/projetos/{id}/comentarios", {"texto": NUL_JSON}),
     ("/projetos/{id}/pilares", {"nome": NUL_JSON}),
     ("/projetos/ia", {"texto": NUL_JSON * 20}),
@@ -40,7 +40,7 @@ def test_patch_com_nul_e_recusado(client, gerente, projeto):
 
 
 def test_chave_do_json_com_nul(client, gerente):
-    r = client.post("/projetos/manual", json={"nome_projeto": "ERP", "x\u0000": 1}, headers=gerente)
+    r = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP", "x\u0000": 1}, headers=gerente)
     assert r.status_code == 422
 
 
@@ -78,5 +78,5 @@ def test_nome_do_projeto_no_formulario_da_importacao(importar):
 
 
 def test_json_invalido_continua_com_a_mensagem_do_fastapi(client, gerente):
-    r = client.post("/projetos/manual", content=b'{"nome_projeto": ', headers={**gerente, "Content-Type": "application/json"})
+    r = client.post("/projetos/manual", content=b'{"prazo_final": "2027-12-31", "nome_projeto": ', headers={**gerente, "Content-Type": "application/json"})
     assert r.status_code == 422

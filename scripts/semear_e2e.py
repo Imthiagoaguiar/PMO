@@ -4,6 +4,7 @@ Recusa rodar se o banco não for o SQLite temporário do E2E: nunca semeia o ban
 """
 
 import os
+from datetime import date
 import sys
 
 from app.database import Base, SessionLocal, engine
@@ -74,12 +75,13 @@ with SessionLocal() as db:
         u.empresa_id = empresa.id
     db.add_all([gil, eva, lia, rui, ana, rh])
     db.flush()
-    projeto = services.criar_projeto_com_fases(db, gil, "Implantação ERP")
+    projeto = services.criar_projeto_com_fases(db, gil, "Implantação ERP", prazo_final=date(2027, 12, 31))
     db.flush()
     projeto.membros += [ProjetoMembro(usuario=eva, papel=PapelProjeto.EDITOR),
                         ProjetoMembro(usuario=lia, papel=PapelProjeto.VISUALIZADOR)]
     projeto.fases[0].tarefas += [Tarefa(descricao="Termo de Abertura"), Tarefa(descricao="Tarefa de concorrência")]
-    # Segundo projeto do Gil: para trocar de projeto pelo painel lateral.
+    # Segundo projeto do Gil: para trocar de projeto pelo painel lateral. Sem prazo final, como os projetos de
+    # antes do prazo existir (mostra o aviso "ainda não tem prazo final").
     services.criar_projeto_com_fases(db, gil, "Expansão da Filial")
     _central_de_demonstracao(db, empresa, [gil, eva, lia])
     db.commit()

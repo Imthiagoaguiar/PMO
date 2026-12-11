@@ -301,6 +301,10 @@ class Projeto(Base):
     nome_projeto: Mapped[str] = mapped_column(TextoCifrado, nullable=False)
     orcamento_aprovado: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2))
     data_inicio: Mapped[Optional[date]] = mapped_column(Date)
+    # Prazo final COMPROMETIDO (diferente do "prazo previsto", que é a última tarefa do cronograma). Obrigatório nos
+    # projetos novos; os antigos ficam nulos até o PMO definir. Mudar só por PUT /projetos/{id}/prazo-final, com
+    # motivo: cada mudança fica em `alteracoes_prazo` e aparece na linha do tempo.
+    prazo_final: Mapped[Optional[date]] = mapped_column(Date)
     status: Mapped[StatusProjeto] = mapped_column(
         _enum(StatusProjeto), default=StatusProjeto.PLANEJADO, nullable=False
     )
@@ -343,10 +347,34 @@ class Projeto(Base):
     itens_orcamento: Mapped[List["ItemOrcamento"]] = relationship(
         back_populates="projeto", cascade="all, delete-orphan", order_by="(ItemOrcamento.ordem, ItemOrcamento.id)"
     )
+    alteracoes_prazo: Mapped[List["AlteracaoPrazo"]] = relationship(
+        back_populates="projeto", cascade="all, delete-orphan", order_by="(AlteracaoPrazo.criado_em, AlteracaoPrazo.id)"
+    )
 
     __table_args__ = (
         CheckConstraint("orcamento_aprovado >= 0", name="ck_projeto_orcamento_positivo"),
+        CheckConstraint("prazo_final >= data_inicio", name="ck_projeto_prazo_final"),
     )
+
+
+class AlteracaoPrazo(Base):
+    """
+    Cada vez que o prazo final foi definido ou mudado: de quanto para quanto, quem, quando e por quê.
+    Fica marcado na linha do tempo. Nunca é editado nem apagado (só vai embora junto com o projeto).
+    """
+
+    __tablename__ = "alteracoes_prazo"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    projeto_id: Mapped[int] = mapped_column(ForeignKey("projetos.id", ondelete="CASCADE"), nullable=False, index=True)
+    prazo_anterior: Mapped[Optional[date]] = mapped_column(Date)  # nulo: a definição do prazo (criação ou 1ª vez)
+    prazo_novo: Mapped[date] = mapped_column(Date, nullable=False)
+    motivo: Mapped[Optional[str]] = mapped_column(TextoCifrado)  # obrigatório em toda MUDANÇA (validado na API)
+    alterado_por_id: Mapped[Optional[int]] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    projeto: Mapped["Projeto"] = relationship(back_populates="alteracoes_prazo")
+    alterado_por: Mapped[Optional["Usuario"]] = relationship()
 
 
 class ProjetoMembro(Base):
@@ -827,6 +855,7 @@ class Importacao(Base):
     nome_projeto: Mapped[str] = mapped_column(TextoCifrado, nullable=False)
     orcamento_aprovado: Mapped[Optional[Decimal]] = mapped_column(Numeric(14, 2))
     data_inicio: Mapped[Optional[date]] = mapped_column(Date)
+    prazo_final: Mapped[Optional[date]] = mapped_column(Date)
     area_id: Mapped[Optional[int]] = mapped_column(ForeignKey("areas.id", ondelete="SET NULL"))  # área do projeto novo
     arquivo_nome: Mapped[str] = mapped_column(TextoCifrado, nullable=False)
     arquivo_bytes: Mapped[int] = mapped_column(Integer, nullable=False)

@@ -75,7 +75,7 @@ def test_backup_real_conferido_e_restauravel(tmp_path, monkeypatch, criar_usuari
     from app.models import PapelUsuario
 
     criar_usuario("dono@empresa.com.br", PapelUsuario.GERENTE)
-    client.post("/projetos/manual", json={"nome_projeto": "Para o backup"}, headers=login("dono@empresa.com.br"))
+    client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Para o backup"}, headers=login("dono@empresa.com.br"))
     with engine.begin() as c:  # o banco de teste é criado pelo create_all: o backup exige alembic_version
         c.exec_driver_sql("CREATE TABLE IF NOT EXISTS alembic_version (version_num VARCHAR(32) PRIMARY KEY)")
         c.exec_driver_sql("INSERT INTO alembic_version VALUES ('teste') ON CONFLICT DO NOTHING")

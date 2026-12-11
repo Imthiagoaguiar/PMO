@@ -54,6 +54,7 @@ test("cadastro com CNPJ fica pendente, o TI/RH aprova na área e a pessoa entra"
   await page.getByRole("button", { name: "Novo projeto" }).click()
   await expect(page.getByText("Área do projeto: PMO de Teste")).toBeVisible()
   await page.getByLabel("Nome do projeto").fill("Projeto da Nina")
+  await page.getByLabel("Prazo final").fill("2027-12-31")
   await page.getByRole("button", { name: "Criar projeto" }).click()
   await expect(page.getByRole("heading", { name: "Projeto da Nina" })).toBeVisible()
   await expect(page.getByText("Área PMO de Teste")).toBeVisible()

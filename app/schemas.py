@@ -109,6 +109,7 @@ class ProjetoManualCreate(BaseModel):
     nome_projeto: str = Field(..., min_length=3, max_length=200)
     orcamento_aprovado: Optional[Decimal] = Field(None, ge=0, max_digits=14, decimal_places=2)
     data_inicio: Optional[DataProjeto] = Field(None, description="Também é o início do cronograma encadeado")
+    prazo_final: DataProjeto = Field(..., description="Prazo final comprometido (obrigatório). Mudar depois exige motivo")
     area_id: Optional[IdBanco] = Field(None, description="Área do projeto (obrigatória para quem está em mais de uma)")
     modelo_fases: Literal["waterfall", "em_branco"] = Field(
         "waterfall",
@@ -128,6 +129,8 @@ class ProjetoManualCreate(BaseModel):
 
     @model_validator(mode="after")
     def _cronograma(self) -> "ProjetoManualCreate":
+        if self.data_inicio and self.prazo_final < self.data_inicio:
+            raise ValueError("o prazo final não pode ser antes da data de início")
         nomes = [chave_da_fase(f.fase) for f in self.fases]
         if len(nomes) != len(set(nomes)):
             raise ValueError("cada fase só pode aparecer uma vez em 'fases'")
@@ -879,6 +882,7 @@ class ProjetoResumo(BaseModel):
     nome_projeto: str
     orcamento_aprovado: Optional[Decimal]
     data_inicio: Optional[date]
+    prazo_final: Optional[date] = Field(None, description="Prazo final comprometido (nulo só em projetos antigos)")
     status: StatusProjeto
     dono_id: int
     seguir_ordem_fases: bool = True
@@ -893,6 +897,7 @@ class PermissoesProjeto(BaseModel):
     editar: bool = Field(..., description="Alterar dados do projeto e o cronograma")
     gerenciar: bool = Field(..., description="Gerenciar membros, ver o feedback e o tempo de todos")
     excluir: bool = Field(False, description="Excluir o projeto: só o PMO que o criou (e o admin em testes)")
+    prazo: bool = Field(False, description="Definir ou mudar o prazo final: a mesma regra de excluir")
     comentar: bool = True
     secoes: List[str] = Field(default_factory=list, description="Partes do projeto que este usuário pode ver (além do cronograma)")
 
@@ -916,6 +921,40 @@ class ProjetoRead(ProjetoResumo):
     permissoes: Optional[PermissoesProjeto] = None
     area_nome: Optional[str] = None
     abas_visualizador: List[str] = Field(default_factory=list, description="O que os visualizadores podem ver (além do cronograma)")
+
+
+# ---------- Prazo final ----------
+
+
+class MudancaPrazo(BaseModel):
+    prazo_final: DataProjeto
+    motivo: Optional[str] = Field(None, max_length=1000, description="Obrigatório ao MUDAR um prazo já definido")
+    versao: Optional[int] = Field(None, ge=1, le=ID_MAXIMO, description="Versão do projeto que você leu (409 se mudou)")
+
+    @field_validator("motivo", mode="before")
+    @classmethod
+    def _limpar_motivo(cls, v: Any) -> Any:
+        if not isinstance(v, str):
+            return v
+        return " ".join(v.split()) or None  # só espaços = sem motivo
+
+
+class AlteracaoPrazoRead(BaseModel):
+    id: int
+    prazo_anterior: Optional[date] = Field(None, description="Nulo: a definição do prazo (na criação ou a 1ª vez)")
+    prazo_novo: date
+    dias: Optional[int] = Field(None, description="Dias corridos que o prazo andou (+ adiou, - antecipou)")
+    motivo: Optional[str]
+    alterado_por: Optional[str] = Field(None, description="Nome de quem mudou")
+    criado_em: InstanteUTC
+
+
+class PrazoFinal(BaseModel):
+    prazo_final: Optional[date]
+    prazo_original: Optional[date] = Field(None, description="O primeiro prazo definido")
+    fim_do_cronograma: Optional[date] = Field(None, description="Última data de fim das tarefas (o previsto)")
+    dias_alem_do_prazo: Optional[int] = Field(None, description="Quantos dias o cronograma passa do prazo (só se passar)")
+    alteracoes: List[AlteracaoPrazoRead]
 
 
 class AbasVisualizador(BaseModel):

@@ -25,7 +25,7 @@ def cenario(client, criar_usuario, login):
     criar_usuario(GERENTE, PapelUsuario.GERENTE)
     editora, leitor = criar_usuario(EDITORA), criar_usuario(LEITOR)
     h = {"gerente": login(GERENTE), "editora": login(EDITORA), "leitor": login(LEITOR)}
-    p = client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=h["gerente"]).json()
+    p = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=h["gerente"]).json()
     client.post(f"/projetos/{p['id']}/membros", json={"usuario_id": editora.id, "papel": "editor"}, headers=h["gerente"])
     client.post(f"/projetos/{p['id']}/membros", json={"usuario_id": leitor.id}, headers=h["gerente"])
     # O leitor aqui é só quem lê: o editor libera todas as partes para os visualizadores (o padrão é restrito).
@@ -55,7 +55,7 @@ def test_projeto_nasce_com_os_4_pilares_padrao(client, cenario):
 
 
 def test_projeto_importado_tambem_nasce_com_os_pilares(client, cenario):
-    r = postar_importacao(client,"/projetos/importar", data={"nome_projeto": "Importado"}, headers=cenario["h"]["gerente"],
+    r = postar_importacao(client,"/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Importado"}, headers=cenario["h"]["gerente"],
                     files={"arquivo": ("p.csv", "Fase;Descrição\nIniciação;TAP\n".encode())})
     assert [p["nome"] for p in r.json()["projeto"]["pilares"]] == ["TI", "Suprimentos", "CAPEX", "Pessoas"]
 
@@ -208,7 +208,7 @@ def test_projeto_encerrado_deixa_pilares_somente_leitura(client, cenario):
 
 
 def test_pilar_de_outro_projeto_pela_url(client, cenario):
-    outro = client.post("/projetos/manual", json={"nome_projeto": "Outro"}, headers=cenario["h"]["gerente"]).json()
+    outro = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Outro"}, headers=cenario["h"]["gerente"]).json()
     alheio = outro["pilares"][0]["id"]
     r = client.patch(_url(cenario, f"/{alheio}"), json={"farol": "verde"}, headers=cenario["h"]["gerente"])
     assert r.status_code == 404
@@ -236,7 +236,7 @@ def test_alteracoes_ficam_no_historico(client, cenario):
 def test_importar_com_coluna_pilar(client, cenario):
     csv = ("Fase;Descrição;Pilar\nIniciação;TAP;ti\nExecução;Comprar servidores;  CAPEX \n"
            "Execução;Contrato;Jurídico\nEncerramento;Lições;\n")
-    r = postar_importacao(client,"/projetos/importar", data={"nome_projeto": "Com pilares"}, headers=cenario["h"]["gerente"],
+    r = postar_importacao(client,"/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Com pilares"}, headers=cenario["h"]["gerente"],
                     files={"arquivo": ("p.csv", csv.encode())})
     assert r.status_code == 201, r.text
     projeto = r.json()["projeto"]
@@ -248,7 +248,7 @@ def test_importar_com_coluna_pilar(client, cenario):
 
 def test_importar_com_pilares_demais(client, cenario):
     linhas = "".join(f"Iniciação;T{i};Frente {i}\n" for i in range(MAX_PILARES))
-    r = postar_importacao(client,"/projetos/importar", data={"nome_projeto": "Demais"}, headers=cenario["h"]["gerente"],
+    r = postar_importacao(client,"/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Demais"}, headers=cenario["h"]["gerente"],
                     files={"arquivo": ("p.csv", ("Fase;Descrição;Pilar\n" + linhas).encode())})
     assert r.status_code == 422
     assert "limite" in r.json()["detail"]["mensagem"]
@@ -261,7 +261,7 @@ def test_exportar_e_reimportar_mantem_os_pilares(client, cenario):
     df = pd.read_excel(io.BytesIO(exportado))
     assert df["Pilar"].tolist()[0] == "TI" and pd.isna(df["Pilar"].tolist()[1])
 
-    r = postar_importacao(client,"/projetos/importar", data={"nome_projeto": "Cópia"}, headers=cenario["h"]["gerente"],
+    r = postar_importacao(client,"/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Cópia"}, headers=cenario["h"]["gerente"],
                     files={"arquivo": ("copia.xlsx", exportado)})
     projeto = r.json()["projeto"]
     nomes = {p["id"]: p["nome"] for p in projeto["pilares"]}

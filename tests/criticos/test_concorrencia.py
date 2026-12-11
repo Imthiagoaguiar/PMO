@@ -75,7 +75,7 @@ def _status(respostas) -> List[int]:
 
 @pytest.fixture
 def projeto(client, gerente) -> Dict:
-    p = client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=gerente).json()
+    p = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=gerente).json()
     tarefa = client.post(f"/projetos/{p['id']}/fases/{p['fases'][0]['id']}/tarefas",
                          json={"descricao": "TAP"}, headers=gerente).json()
     return {"id": p["id"], "versao": p["versao"], "tarefa": tarefa}
@@ -88,7 +88,7 @@ def test_mesma_chave_de_idempotencia_cria_um_projeto_so(gerente, db, monkeypatch
     sincronizar(monkeypatch, services, "criar_projeto_com_fases")
     cabecalhos = {**gerente, "Idempotency-Key": "8b1f6c0e-criar-erp"}
     respostas = simultaneas([
-        lambda c: c.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=cabecalhos)
+        lambda c: c.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=cabecalhos)
     ] * N)
 
     assert _status(respostas) == [201] * N, [r.text for r in respostas]
@@ -99,7 +99,7 @@ def test_mesma_chave_de_idempotencia_cria_um_projeto_so(gerente, db, monkeypatch
 def test_chaves_diferentes_criam_projetos_diferentes(gerente, db, monkeypatch):
     sincronizar(monkeypatch, services, "criar_projeto_com_fases")
     respostas = simultaneas([
-        (lambda i: lambda c: c.post("/projetos/manual", json={"nome_projeto": f"ERP {i}"},
+        (lambda i: lambda c: c.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": f"ERP {i}"},
                                     headers={**gerente, "Idempotency-Key": f"chave-distinta-{i}"}))(i)
         for i in range(N)
     ])
@@ -113,7 +113,7 @@ def test_importacao_repetida_com_a_mesma_chave(gerente, db, monkeypatch):
     cabecalhos = {**gerente, "Idempotency-Key": "importacao-1"}
     planilha = "Fase;Descrição\nIniciação;TAP\nExecução;Construir\n".encode()
     respostas = simultaneas([
-        lambda c: c.post("/projetos/importar", data={"nome_projeto": "Importado"},
+        lambda c: c.post("/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Importado"},
                          files={"arquivo": ("p.csv", planilha)}, headers=cabecalhos)
     ] * N)
     assert _status(respostas) == [202] * N, [r.text for r in respostas]

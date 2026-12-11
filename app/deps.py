@@ -299,6 +299,11 @@ def pode_excluir(projeto: Projeto, usuario: Usuario) -> bool:
     return projeto.dono_id == usuario.id and usuario.papel == PapelUsuario.GERENTE
 
 
+def pode_mudar_prazo(projeto: Projeto, usuario: Usuario) -> bool:
+    """Definir ou mudar o prazo final: a mesma regra de excluir (o PMO que criou; o admin só na fase de testes)."""
+    return pode_excluir(projeto, usuario)
+
+
 def pode_editar(projeto: Projeto, usuario: Usuario) -> bool:
     if pode_gerenciar(projeto, usuario):
         return True

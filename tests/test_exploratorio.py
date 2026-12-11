@@ -26,7 +26,7 @@ def ambiente(monkeypatch):
 def c(client, criar_usuario, login):
     criar_usuario(GERENTE, PapelUsuario.GERENTE)
     h = login(GERENTE)
-    p = client.post("/projetos/manual", json={"nome_projeto": "ERP", "data_inicio": "2026-01-05"}, headers=h).json()
+    p = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP", "data_inicio": "2026-01-05"}, headers=h).json()
     fases = {f["titulo"]: f["id"] for f in p["fases"]}
 
     def tarefa(descricao, fase="Iniciação", **dados):

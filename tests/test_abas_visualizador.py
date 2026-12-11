@@ -31,7 +31,7 @@ def c(client, criar_usuario, login):
     editora, leitor = criar_usuario(EDITORA), criar_usuario(LEITOR)
     criar_usuario(ADMIN, PapelUsuario.ADMIN)
     h = {"dono": login(DONO), "editora": login(EDITORA), "leitor": login(LEITOR), "admin": login(ADMIN)}
-    p = client.post("/projetos/manual", json={"nome_projeto": "ERP", "orcamento_aprovado": "500000.00",
+    p = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP", "orcamento_aprovado": "500000.00",
                                               "data_inicio": "2026-03-02"}, headers=h["dono"]).json()
     base = f"/projetos/{p['id']}"
     client.post(f"{base}/membros", json={"usuario_id": editora.id, "papel": "editor"}, headers=h["dono"])

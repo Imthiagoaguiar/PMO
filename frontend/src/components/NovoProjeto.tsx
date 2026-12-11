@@ -21,11 +21,13 @@ interface DadosBasicos {
   nome: string
   orcamento: string
   dataInicio: string
+  /** Prazo final (obrigatório): pode mudar depois, com motivo, e cada mudança fica na linha do tempo. */
+  prazoFinal: string
   /** Área do projeto (id); vazio = a única área da pessoa (ou nenhuma). */
   area: string
 }
 
-const VAZIO: DadosBasicos = { nome: "", orcamento: "", dataInicio: "", area: "" }
+const VAZIO: DadosBasicos = { nome: "", orcamento: "", dataInicio: "", prazoFinal: "", area: "" }
 
 /** As áreas de quem cria: o projeto nasce numa delas (quem é da área vê o projeto). */
 function useMinhasAreas() {
@@ -55,7 +57,7 @@ function CamposBasicos({ dados, aoMudar, dataObrigatoria = false }: {
       <Campo label="Nome do projeto" htmlFor="np-nome" className="sm:col-span-3">
         <Input id="np-nome" required minLength={3} maxLength={200} value={dados.nome} onChange={(e) => aoMudar({ ...dados, nome: e.target.value })} />
       </Campo>
-      <Campo label="Orçamento aprovado (R$)" htmlFor="np-orcamento" className="sm:col-span-2">
+      <Campo label="Orçamento aprovado (R$)" htmlFor="np-orcamento">
         <Input
           id="np-orcamento"
           type="number"
@@ -70,6 +72,16 @@ function CamposBasicos({ dados, aoMudar, dataObrigatoria = false }: {
       <Campo label={dataObrigatoria ? "Data de início" : "Data de início (opcional)"} htmlFor="np-data">
         <Input id="np-data" type="date" required={dataObrigatoria} value={dados.dataInicio} onChange={(e) => aoMudar({ ...dados, dataInicio: e.target.value })} />
       </Campo>
+      <Campo label="Prazo final" htmlFor="np-prazo" dica="Pode mudar depois, com motivo.">
+        <Input
+          id="np-prazo"
+          type="date"
+          required
+          min={dados.dataInicio || undefined}
+          value={dados.prazoFinal}
+          onChange={(e) => aoMudar({ ...dados, prazoFinal: e.target.value })}
+        />
+      </Campo>
     </div>
   )
 }
@@ -79,6 +91,7 @@ function corpoBasico(d: DadosBasicos) {
     nome_projeto: d.nome.trim(),
     orcamento_aprovado: d.orcamento === "" ? null : d.orcamento,
     data_inicio: d.dataInicio || null,
+    prazo_final: d.prazoFinal,
     area_id: d.area ? Number(d.area) : null,
   }
 }
@@ -242,6 +255,7 @@ export function NovoProjeto({ aberto, aoFechar }: { aberto: boolean; aoFechar: (
       form.append("nome_projeto", basico.nome_projeto)
       if (basico.orcamento_aprovado) form.append("orcamento_aprovado", basico.orcamento_aprovado)
       if (basico.data_inicio) form.append("data_inicio", basico.data_inicio)
+      form.append("prazo_final", basico.prazo_final)
       if (basico.area_id) form.append("area_id", String(basico.area_id))
       const planilha = arquivo as File
       const chave = chaves.para(
@@ -314,8 +328,10 @@ export function NovoProjeto({ aberto, aoFechar }: { aberto: boolean; aoFechar: (
         ? sugerir.isPending ? "Analisando o texto..." : "Gerar sugestão"
         : criarManual.isPending ? "Criando..." : aba === "ia" ? `Criar projeto com ${totalSugeridas} tarefas` : "Criar projeto"
 
+  const semPrazo = !dados.prazoFinal || (!!dados.dataInicio && dados.prazoFinal < dados.dataInicio)
   const desabilitado =
     ocupado ||
+    ((aba !== "ia" || !!sugestao) && semPrazo) ||
     (aba === "planilha" && (processando || !arquivo || dados.nome.trim().length < 3)) ||
     (aba === "manual" && dados.nome.trim().length < 3) ||
     (aba === "ia" && !sugestao && texto.trim().length < 50) ||

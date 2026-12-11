@@ -29,7 +29,7 @@ def _cenario(criar_usuario):
 
 def test_rotas_exigem_token(client):
     assert client.get("/projetos").status_code == 401
-    assert client.post("/projetos/manual", json={"nome_projeto": "X"}).status_code == 401
+    assert client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "X"}).status_code == 401
     assert client.get("/usuarios").status_code == 401
 
 
@@ -150,7 +150,7 @@ def test_admin_nao_se_desativa(client, criar_usuario, login):
 
 def test_membro_nao_cria_projeto(client, criar_usuario, login):
     criar_usuario(MEMBRO)
-    r = client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=login(MEMBRO))
+    r = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=login(MEMBRO))
     assert r.status_code == 403
 
 
@@ -158,7 +158,7 @@ def test_isolamento_de_projetos_por_membro(client, criar_usuario, login):
     u = _cenario(criar_usuario)
     h_gerente, h_gerente2, h_membro, h_admin = login(GERENTE), login(GERENTE2), login(MEMBRO), login(ADMIN)
 
-    r = client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=h_gerente)
+    r = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=h_gerente)
     assert r.status_code == 201
     projeto = r.json()
     assert projeto["dono_id"] == u["gerente"].id
@@ -196,7 +196,7 @@ def test_importacao_autenticada(client, criar_usuario, login):
     with open("exemplos/cronograma_exemplo.csv", "rb") as f:
         r = postar_importacao(client,
             "/projetos/importar",
-            data={"nome_projeto": "Importado"},
+            data={"prazo_final": "2027-12-31", "nome_projeto": "Importado"},
             files={"arquivo": ("cronograma.csv", f.read())},
             headers=login(GERENTE),
         )
@@ -208,7 +208,7 @@ def test_xlsx_corrompido_nao_vaza_detalhes(client, criar_usuario, login):
     criar_usuario(GERENTE, PapelUsuario.GERENTE)
     r = postar_importacao(client,
         "/projetos/importar",
-        data={"nome_projeto": "Ruim"},
+        data={"prazo_final": "2027-12-31", "nome_projeto": "Ruim"},
         files={"arquivo": ("p.xlsx", b"isto nao e um zip")},
         headers=login(GERENTE),
     )

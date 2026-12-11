@@ -59,7 +59,7 @@ def alvo(client, criar_usuario, login) -> Dict:
     criar_usuario("admin@empresa.com.br", PapelUsuario.ADMIN)
     membro = criar_usuario("membro@empresa.com.br")
     h = login("admin@empresa.com.br")
-    p = client.post("/projetos/manual", json={"nome_projeto": "Alvo"}, headers=h).json()
+    p = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Alvo"}, headers=h).json()
     tarefa = client.post(f"/projetos/{p['id']}/fases/{p['fases'][0]['id']}/tarefas", json={"descricao": "T"}, headers=h).json()
     comentario = client.post(f"/projetos/{p['id']}/comentarios", json={"texto": "c"}, headers=h).json()
     client.post(f"/projetos/{p['id']}/membros", json={"usuario_id": membro.id}, headers=h)

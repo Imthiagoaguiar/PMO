@@ -59,7 +59,7 @@ def montar(client, criar_usuario, login, brasil_api) -> Callable[[int], Dict]:
 
     def _montar(n: int) -> Dict:
         contador["projetos"] += 1
-        p = client.post("/projetos/manual", json={"nome_projeto": f"Projeto {contador['projetos']}"}, headers=h).json()
+        p = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": f"Projeto {contador['projetos']}"}, headers=h).json()
         pid = p["id"]
         fases = [f["id"] for f in p["fases"]]
         pilares = [x["id"] for x in p["pilares"]]

@@ -21,7 +21,7 @@ def projeto(client, criar_usuario, login):
     membro = criar_usuario(MEMBRO)
     h = {"gerente": login(GERENTE), "outro": login(OUTRO_GERENTE), "membro": login(MEMBRO)}
 
-    r = client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=h["gerente"])
+    r = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=h["gerente"])
     p = r.json()
     client.post(f"/projetos/{p['id']}/membros", json={"usuario_id": membro.id}, headers=h["gerente"])
     return p, h
@@ -78,7 +78,7 @@ def test_tarefa_de_outro_projeto_pela_url(client, projeto):
     """Trocar o projeto_id na URL não pode dar acesso a tarefa de outro projeto."""
     p, h = projeto
     tarefa = _criar_tarefa(client, p, h["gerente"]).json()
-    outro = client.post("/projetos/manual", json={"nome_projeto": "Outro"}, headers=h["gerente"]).json()
+    outro = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Outro"}, headers=h["gerente"]).json()
 
     r = client.patch(f"/projetos/{outro['id']}/tarefas/{tarefa['id']}", json={"percentual_conclusao": 5}, headers=h["gerente"])
     assert r.status_code == 404

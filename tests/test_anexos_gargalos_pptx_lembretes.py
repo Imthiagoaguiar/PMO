@@ -35,7 +35,7 @@ def c(client, criar_usuario, login):
     criar_usuario(GERENTE, PapelUsuario.GERENTE)
     editora, leitor = criar_usuario(EDITORA), criar_usuario(LEITOR)
     h = {"gerente": login(GERENTE), "editora": login(EDITORA), "leitor": login(LEITOR)}
-    p = client.post("/projetos/manual", json={"nome_projeto": "ERP", "data_inicio": "2026-01-05"}, headers=h["gerente"]).json()
+    p = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP", "data_inicio": "2026-01-05"}, headers=h["gerente"]).json()
     client.post(f"/projetos/{p['id']}/membros", json={"usuario_id": editora.id, "papel": "editor"}, headers=h["gerente"])
     client.post(f"/projetos/{p['id']}/membros", json={"usuario_id": leitor.id}, headers=h["gerente"])
     # O leitor aqui é só quem lê: o editor libera todas as partes para os visualizadores (o padrão é restrito).
@@ -158,7 +158,7 @@ def test_excluir_projeto_apaga_os_arquivos(client, c):
 
 def test_anexo_de_outro_projeto_e_404(client, c):
     a = _enviar(client, c, c["tarefa"]("T")).json()
-    outro = client.post("/projetos/manual", json={"nome_projeto": "Outro"}, headers=c["h"]["gerente"]).json()
+    outro = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Outro"}, headers=c["h"]["gerente"]).json()
     assert client.get(f"/projetos/{outro['id']}/anexos/{a['id']}/download", headers=c["h"]["gerente"]).status_code == 404
     assert client.delete(f"/projetos/{outro['id']}/anexos/{a['id']}", headers=c["h"]["gerente"]).status_code == 404
 

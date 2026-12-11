@@ -25,7 +25,7 @@ UTC = timezone.utc
 
 
 def _projeto(client, h):
-    p = client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=h).json()
+    p = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=h).json()
     return p["id"], p["fases"][0]["id"]
 
 
@@ -54,7 +54,7 @@ def test_api_so_aceita_data_sem_hora_nem_fuso(client, gerente, brasil_api, valor
     pid, fase_id = _projeto(client, gerente)
     respostas = [
         client.post(f"/projetos/{pid}/fases/{fase_id}/tarefas", json={"descricao": "T", "data_inicio": valor}, headers=gerente),
-        client.post("/projetos/manual", json={"nome_projeto": "Outro", "data_inicio": valor}, headers=gerente),
+        client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Outro", "data_inicio": valor}, headers=gerente),
         client.patch(f"/projetos/{pid}", json={"data_inicio": valor}, headers=gerente),
     ]
     for r in respostas:
@@ -63,10 +63,10 @@ def test_api_so_aceita_data_sem_hora_nem_fuso(client, gerente, brasil_api, valor
 
 
 def test_importacao_tambem_recusa_data_de_inicio_com_hora(client, gerente):
-    r = postar_importacao(client,"/projetos/importar", data={"nome_projeto": "Importado", "data_inicio": "2026-03-15T01:00:00-03:00"},
+    r = postar_importacao(client,"/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Importado", "data_inicio": "2026-03-15T01:00:00-03:00"},
                     files={"arquivo": ("p.csv", "Fase;Descrição\nIniciação;TAP\n".encode())}, headers=gerente)
     assert r.status_code == 422, r.text
-    r = postar_importacao(client,"/projetos/importar", data={"nome_projeto": "Importado", "data_inicio": "1773532800"},
+    r = postar_importacao(client,"/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Importado", "data_inicio": "1773532800"},
                     files={"arquivo": ("p.csv", "Fase;Descrição\nIniciação;TAP\n".encode())}, headers=gerente)
     assert r.status_code == 422, r.text
 
@@ -85,7 +85,7 @@ def test_data_civil_e_gravada_e_devolvida_exatamente(client, gerente, brasil_api
 
 def test_planilha_com_data_e_hora_usa_o_dia_escrito(client, gerente):
     """Excel/CSV não têm fuso: "15/03/2026 23:00" é dia 15, como a pessoa escreveu."""
-    r = postar_importacao(client,"/projetos/importar", data={"nome_projeto": "Importado"}, headers=gerente, files={
+    r = postar_importacao(client,"/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Importado"}, headers=gerente, files={
         "arquivo": ("p.csv", "Fase;Descrição;Data Fim\nIniciação;TAP;2026-03-15 23:59:59\n".encode())})
     assert r.status_code == 201, r.text
     assert r.json()["projeto"]["fases"][0]["tarefas"][0]["data_fim"] == "2026-03-15"

@@ -63,6 +63,13 @@ Os nomes técnicos continuam `pmo` (pasta, pacote do front, serviços `com.pmo.*
   do projeto. Sem registro de quando começou (inclusive quem pulou de 0% direto para 100%), conta do início planejado e
   marca com *. A frase de comparação usa o planejado das próprias tarefas e só aparece a partir de 3 concluídas. O dono
   e os administradores veem todos; cada editor vê só os próprios números ("Meu tempo"). `GET /projetos/{id}/tempos`.
+- **Prazo final do projeto**: obrigatório ao criar (manual, IA ou planilha) e nunca antes do início. Pode mudar
+  durante o projeto, mas só pelo PMO que o criou (enquanto tiver o cargo; o admin só na fase de testes) e sempre
+  com motivo. Cada mudança fica registrada (quem, quando, de quanto para quanto e por quê, com o motivo cifrado) e
+  marcada na linha do tempo: bandeira no prazo atual, os prazos anteriores apagados e a lista das mudanças. O
+  cabeçalho e o indicador "Prazo previsto" avisam quando o cronograma termina depois do prazo. Projetos criados antes
+  disso aparecem com o aviso "ainda não tem prazo final" até o dono definir (a primeira definição não pede motivo).
+  `GET`/`PUT /projetos/{id}/prazo-final`; quem vê é quem vê a linha do tempo.
 - **Apresentação em PowerPoint** (.pptx) com **montador**: escolha os slides (capa, resumo, curva S, linha do tempo com
   marcos e bandeiras, marcos, pilares, orçamento, gargalos, pontos de atenção), a ordem e os títulos, escreva notas do
   apresentador e slides de texto próprios. Gráficos nativos (editáveis no PowerPoint). O admin pode enviar o **modelo

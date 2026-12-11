@@ -21,7 +21,7 @@ def c(client, criar_usuario, login):
     criar_usuario(GERENTE, PapelUsuario.GERENTE)
     leitor = criar_usuario(LEITOR)
     h = {"gerente": login(GERENTE), "leitor": login(LEITOR)}
-    p = client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=h["gerente"]).json()
+    p = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=h["gerente"]).json()
     client.post(f"/projetos/{p['id']}/membros", json={"usuario_id": leitor.id}, headers=h["gerente"])
     fase = p["fases"][0]["id"]
 
@@ -138,7 +138,7 @@ def test_dependencia_que_ja_nasceria_quebrada(client, c):
 
 def test_tarefa_de_outro_projeto(client, c):
     a = c["tarefa"]("A")
-    outro = client.post("/projetos/manual", json={"nome_projeto": "Outro"}, headers=c["h"]["gerente"]).json()
+    outro = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Outro"}, headers=c["h"]["gerente"]).json()
     alheia = client.post(f"/projetos/{outro['id']}/fases/{outro['fases'][0]['id']}/tarefas", json={"descricao": "X"},
                          headers=c["h"]["gerente"]).json()
     assert _dep(client, c, a, alheia).status_code == 404

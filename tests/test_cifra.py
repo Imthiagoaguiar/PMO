@@ -23,7 +23,7 @@ def _bruto(sql: str, **params):
 def projeto(client, criar_usuario, login):
     criar_usuario("pmo@empresa.com.br", PapelUsuario.GERENTE)
     h = login("pmo@empresa.com.br")
-    p = client.post("/projetos/manual", json={"nome_projeto": "Fusão Confidencial"}, headers=h).json()
+    p = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Fusão Confidencial"}, headers=h).json()
     fase = p["fases"][0]["id"]
     t = client.post(f"/projetos/{p['id']}/fases/{fase}/tarefas",
                     json={"descricao": "Negociar com a Acme", "responsavel": "Diretora Ana"}, headers=h)
@@ -67,7 +67,7 @@ def test_cada_empresa_usa_a_sua_chave(client, criar_usuario, login, projeto):
         db.commit()
         outra_id = outra.id
     criar_usuario("pmo@outra.com.br", PapelUsuario.GERENTE, empresa_id=outra_id)
-    client.post("/projetos/manual", json={"nome_projeto": "Projeto da outra"}, headers=login("pmo@outra.com.br"))
+    client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Projeto da outra"}, headers=login("pmo@outra.com.br"))
     empresas = {cifra.empresa_do_texto(v) for (v,) in _bruto("SELECT nome_projeto FROM projetos")}
     assert empresas == {1, outra_id}
     # A chave de uma empresa não abre o dado da outra.

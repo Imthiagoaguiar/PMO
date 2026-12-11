@@ -1,14 +1,15 @@
 import { useMutation } from "@tanstack/react-query"
-import { Plus } from "lucide-react"
+import { CalendarClock, Flag, Plus } from "lucide-react"
 import { useRef, useState, type PointerEvent as EventoPonteiro } from "react"
 import { toast } from "sonner"
 
 import { corFase, Vazio } from "@/components/comum"
 import { MarcoDialog, NOME_FORMA, SimboloMarco } from "@/components/projeto/Marcos"
+import { diasDeMudanca, HistoricoPrazo, MudarPrazoDialog } from "@/components/projeto/PrazoFinal"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { api, ehConflitoDeVersao } from "@/lib/api"
-import { useAtualizarProjeto, useMarcos } from "@/lib/consultas"
+import { useAtualizarProjeto, useMarcos, usePrazoFinal } from "@/lib/consultas"
 import * as fmt from "@/lib/formato"
 import { cn } from "@/lib/utils"
 import type { Marco, Projeto } from "@/lib/tipos"
@@ -31,9 +32,16 @@ const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "o
 /**
  * Gantt (uma barra por tarefa com início e término) + marcos: pins, bandeiras, formas e faixas.
  * Quem edita arrasta o marco para mudar a data (um clique sem arrastar abre a edição).
+ * O prazo final fica marcado (e os prazos anteriores também, com quem mudou, quando e por quê).
  */
-export function LinhaDoTempo({ projeto, podeEditar = false }: { projeto: Projeto; podeEditar?: boolean }) {
+export function LinhaDoTempo({ projeto, podeEditar = false, podeMudarPrazo = false }: {
+  projeto: Projeto
+  podeEditar?: boolean
+  podeMudarPrazo?: boolean
+}) {
   const marcos = useMarcos(projeto.id).data ?? []
+  const prazo = usePrazoFinal(projeto.id).data
+  const [mudandoPrazo, setMudandoPrazo] = useState(false)
   const atualizar = useAtualizarProjeto(projeto.id)
   const [editando, setEditando] = useState<Marco | "novo" | null>(null)
   const [arrasto, setArrasto] = useState<{ id: number; delta: number } | null>(null)
@@ -70,11 +78,29 @@ export function LinhaDoTempo({ projeto, podeEditar = false }: { projeto: Projeto
   const semDatas = projeto.fases.reduce((n, f) => n + f.tarefas.filter((t) => !t.data_inicio || !t.data_fim).length, 0)
   const parcial = linhas.length < todas.length || projeto.fases.some((f) => f.tarefas.length < f.total_tarefas)
 
-  const dialogo = editando && (
-    <MarcoDialog projetoId={projeto.id} marco={editando === "novo" ? undefined : editando} aoFechar={() => setEditando(null)} />
+  // Prazo atual e os anteriores (cada mudança deixa o prazo de antes marcado, sem apagar).
+  const prazoAtual = prazo?.prazo_final ? emDias(prazo.prazo_final) : null
+  const alteracoes = prazo?.alteracoes ?? []
+  const anteriores = alteracoes
+    .map((a, i) => ({ dia: emDias(a.prazo_novo), alteracao: a, substituida: alteracoes[i + 1] }))  // a mudança seguinte o substituiu
+    .filter(({ alteracao }) => alteracao.prazo_novo !== prazo?.prazo_final)
+  const diasDePrazo = [...(prazoAtual !== null ? [prazoAtual] : []), ...anteriores.map((a) => a.dia)]
+
+  const dialogo = (
+    <>
+      {editando && (
+        <MarcoDialog projetoId={projeto.id} marco={editando === "novo" ? undefined : editando} aoFechar={() => setEditando(null)} />
+      )}
+      {mudandoPrazo && <MudarPrazoDialog projeto={projeto} aoFechar={() => setMudandoPrazo(false)} />}
+    </>
+  )
+  const botaoPrazo = podeMudarPrazo && (
+    <Button size="sm" variant="outline" onClick={() => setMudandoPrazo(true)}>
+      <CalendarClock /> {projeto.prazo_final ? "Mudar prazo final" : "Definir prazo final"}
+    </Button>
   )
 
-  if (linhas.length === 0 && marcos.length === 0) {
+  if (linhas.length === 0 && marcos.length === 0 && diasDePrazo.length === 0) {
     return (
       <>
         <Vazio titulo="Sem tarefas com datas nem marcos">
@@ -87,14 +113,15 @@ export function LinhaDoTempo({ projeto, podeEditar = false }: { projeto: Projeto
               </Button>
             </div>
           )}
+          {botaoPrazo && <div className="mt-2">{botaoPrazo}</div>}
         </Vazio>
         {dialogo}
       </>
     )
   }
 
-  const inicios = [...linhas.map((l) => l.inicio), ...marcos.map((m) => emDias(m.data))]
-  const fins = [...linhas.map((l) => l.fim), ...marcos.map((m) => emDias(m.data_fim ?? m.data) + 1)]
+  const inicios = [...linhas.map((l) => l.inicio), ...marcos.map((m) => emDias(m.data)), ...diasDePrazo]
+  const fins = [...linhas.map((l) => l.fim), ...marcos.map((m) => emDias(m.data_fim ?? m.data) + 1), ...diasDePrazo.map((d) => d + 1)]
   const inicio = Math.min(...inicios)
   const fim = Math.max(...fins, inicio + 14)
   const total = Math.max(fim - inicio, 1)
@@ -165,12 +192,17 @@ export function LinhaDoTempo({ projeto, podeEditar = false }: { projeto: Projeto
 
   return (
     <div className="rounded-lg border bg-card p-4">
-      {podeEditar && (
+      {(podeEditar || botaoPrazo) && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-muted-foreground">Arraste um marco para mudar a data; clique para editar.</p>
-          <Button size="sm" variant="outline" onClick={() => setEditando("novo")}>
-            <Plus /> Adicionar marco
-          </Button>
+          <p className="text-xs text-muted-foreground">{podeEditar && "Arraste um marco para mudar a data; clique para editar."}</p>
+          <div className="flex flex-wrap gap-2">
+            {botaoPrazo}
+            {podeEditar && (
+              <Button size="sm" variant="outline" onClick={() => setEditando("novo")}>
+                <Plus /> Adicionar marco
+              </Button>
+            )}
+          </div>
         </div>
       )}
       <div className="overflow-x-auto">
@@ -243,6 +275,61 @@ export function LinhaDoTempo({ projeto, podeEditar = false }: { projeto: Projeto
             </div>
           )}
 
+          {diasDePrazo.length > 0 && (
+            <div className="mt-2 grid items-center gap-3" style={{ gridTemplateColumns: `${ROTULO} 1fr` }}>
+              <div className="text-sm font-medium text-muted-foreground">Prazo final</div>
+              <div className="relative h-8 rounded bg-muted/40" aria-label="Prazo final na linha do tempo">
+                {anteriores.map(({ dia, alteracao, substituida }) => (
+                  <Tooltip key={`prazo-${alteracao.id}`}>
+                    <TooltipTrigger asChild>
+                      <span
+                        tabIndex={0}
+                        aria-label={`Prazo anterior: ${fmt.data(alteracao.prazo_novo)}`}
+                        className="absolute top-1/2 -translate-y-1/2 rounded text-muted-foreground opacity-70 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        style={{ left: `calc(${posicao(dia + 0.5)} - 8px)` }}
+                      >
+                        <Flag className="size-4" aria-hidden />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-xs">
+                      <p className="font-medium">Prazo anterior: {fmt.data(alteracao.prazo_novo)}</p>
+                      {substituida && (
+                        <>
+                          <p>Mudado em {fmt.dataHora(substituida.criado_em)}{substituida.alterado_por ? ` por ${substituida.alterado_por}` : ""}
+                            {substituida.dias !== null ? ` (${diasDeMudanca(substituida.dias)})` : ""}</p>
+                          {substituida.motivo && <p className="mt-1 opacity-90">Motivo: {substituida.motivo}</p>}
+                        </>
+                      )}
+                    </TooltipContent>
+                  </Tooltip>
+                ))}
+                {prazoAtual !== null && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span
+                        tabIndex={0}
+                        aria-label={`Prazo final: ${fmt.data(prazo!.prazo_final)}`}
+                        className="absolute top-1/2 z-10 -translate-y-1/2 rounded text-[var(--marco-vermelho)] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        style={{ left: `calc(${posicao(prazoAtual + 0.5)} - 10px)` }}
+                      >
+                        <Flag className="size-5 fill-current" aria-hidden />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-xs">
+                      <p className="font-medium">Prazo final: {fmt.data(prazo!.prazo_final)}</p>
+                      {prazo!.prazo_original && prazo!.prazo_original !== prazo!.prazo_final && (
+                        <p>Original: {fmt.data(prazo!.prazo_original)}</p>
+                      )}
+                      {prazo!.dias_alem_do_prazo !== null && (
+                        <p className="mt-1">O cronograma termina {prazo!.dias_alem_do_prazo} dia(s) depois do prazo.</p>
+                      )}
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="relative mt-2 grid gap-1.5">
             {/* Semanas, faixas (períodos) e linhas dos marcos atravessam as tarefas, atrás das barras. */}
             <div className="pointer-events-none absolute inset-y-0 right-0" style={{ left: `calc(${ROTULO} + 0.75rem)` }}>
@@ -263,6 +350,12 @@ export function LinhaDoTempo({ projeto, podeEditar = false }: { projeto: Projeto
                   style={{ left: posicao(emDias(m.data) + deslocamento(m) + 0.5), borderColor: `var(--marco-${m.cor})` }}
                 />
               ))}
+              {anteriores.map(({ dia, alteracao }) => (
+                <div key={`prazo-${alteracao.id}`} className="absolute inset-y-0 border-l border-dotted border-muted-foreground/50" style={{ left: posicao(dia + 0.5) }} />
+              ))}
+              {prazoAtual !== null && (
+                <div className="absolute inset-y-0 border-l-2 border-[var(--marco-vermelho)]" style={{ left: posicao(prazoAtual + 0.5) }} />
+              )}
             </div>
 
             {linhas.map(({ tarefa, fase, iFase, inicio: i, fim: f }) => (
@@ -304,6 +397,17 @@ export function LinhaDoTempo({ projeto, podeEditar = false }: { projeto: Projeto
           </span>
         ))}
         <span>Parte escura = % concluído.</span>
+        {prazoAtual !== null && (
+          <span className="flex items-center gap-1">
+            <Flag className="size-3 fill-current text-[var(--marco-vermelho)]" aria-hidden /> Prazo final
+            {anteriores.length > 0 && <> · <Flag className="size-3" aria-hidden /> prazos anteriores</>}
+          </span>
+        )}
+        {prazo?.dias_alem_do_prazo != null && (
+          <span className="font-medium text-destructive">
+            O cronograma termina em {fmt.data(prazo.fim_do_cronograma)}, {prazo.dias_alem_do_prazo} dia(s) depois do prazo final.
+          </span>
+        )}
         {semDatas > 0 && <span>{semDatas} tarefa(s) sem datas não aparecem aqui.</span>}
         {parcial && (
           <span>
@@ -331,6 +435,7 @@ export function LinhaDoTempo({ projeto, podeEditar = false }: { projeto: Projeto
           ))}
         </ul>
       )}
+      {prazo && <HistoricoPrazo prazo={prazo} />}
       {dialogo}
     </div>
   )

@@ -29,7 +29,7 @@ def c(client, criar_usuario, login):
     criar_usuario(GERENTE, PapelUsuario.GERENTE)
     leitor = criar_usuario(LEITOR)
     h = {"gerente": login(GERENTE), "leitor": login(LEITOR)}
-    p = client.post("/projetos/manual", json={"nome_projeto": "ERP", "orcamento_aprovado": "100000.00",
+    p = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP", "orcamento_aprovado": "100000.00",
                                               "data_inicio": "2026-01-01"}, headers=h["gerente"]).json()
     client.post(f"/projetos/{p['id']}/membros", json={"usuario_id": leitor.id}, headers=h["gerente"])
     # O leitor aqui é só quem lê: o editor libera todas as partes para os visualizadores (o padrão é restrito).
@@ -242,7 +242,7 @@ def test_lancamentos_filtros_e_paginacao(client, c):
 
 def test_isolamento_e_permissoes(client, c):
     item = _item(client, c)
-    outro = client.post("/projetos/manual", json={"nome_projeto": "Outro"}, headers=c["h"]["gerente"]).json()
+    outro = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Outro"}, headers=c["h"]["gerente"]).json()
     r = client.post(f"/projetos/{outro['id']}/orcamento/lancamentos",
                     json={"item_id": item["id"], "valor": "10", "data": "2026-01-01", "descricao": "x"}, headers=c["h"]["gerente"])
     assert r.status_code == 404  # item de outro projeto

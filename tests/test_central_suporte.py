@@ -51,7 +51,7 @@ def cenario(client, criar_usuario, login):
         "colega": "colega@empresa.com.br", "ti": "ti@empresa.com.br", "ti_outra": "ti@outra.com.br"}.items()}
     for cabecalho in h.values():  # o app chama /auth/me logo depois de entrar: é aí que a pessoa fica "online"
         assert client.get("/auth/me", headers=cabecalho).status_code == 200
-    projeto = client.post("/projetos/manual", json={"nome_projeto": "Projeto Sigiloso"}, headers=h["pmo"]).json()
+    projeto = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Projeto Sigiloso"}, headers=h["pmo"]).json()
     leitor_id = client.get("/auth/me", headers=h["leitor"]).json()["id"]
     assert client.post(f"/projetos/{projeto['id']}/membros", json={"usuario_id": leitor_id, "papel": "visualizador"},
                        headers=h["pmo"]).status_code == 201

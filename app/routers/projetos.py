@@ -13,6 +13,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
+from app.auditoria import valor_json
 from app import anexos, apresentacao, cifra, auditoria, curva_s, feedback, fila, gargalos, modelos_pptx, idempotencia, orcamento, relatorio, services, tempo, tempos
 from app.config import settings
 from app.texto import normalizar
@@ -39,10 +40,12 @@ from app.deps import (
     secoes_visiveis,
     pode_gerenciar,
     pode_excluir,
+    pode_mudar_prazo,
     paginar,
     salvar,
 )
 from app.models import (
+    AlteracaoPrazo,
     AnexoTarefa,
     Area,
     Auditoria,
@@ -61,6 +64,9 @@ from app.models import (
 )
 from app.rate_limit import limite_ia, limite_importacao, limite_relatorio
 from app.schemas import (
+    AlteracaoPrazoRead,
+    MudancaPrazo,
+    PrazoFinal,
     TemposConclusao,
     AbasVisualizador,
     CurvaS,
@@ -120,7 +126,7 @@ def _projeto_read(db: Session, projeto: Projeto, usuario: Usuario) -> ProjetoRea
         ],
         pilares=[PilarResumo.model_validate(pi) for pi in projeto.pilares],
         permissoes=PermissoesProjeto(editar=pode_editar(projeto, usuario), gerenciar=pode_gerenciar(projeto, usuario),
-                                     excluir=pode_excluir(projeto, usuario),
+                                     excluir=pode_excluir(projeto, usuario), prazo=pode_mudar_prazo(projeto, usuario),
                                      comentar="comentarios" in secoes, secoes=[s_ for s_ in SECOES_DO_PROJETO if s_ in secoes]),
         abas_visualizador=[s_ for s_ in SECOES_DO_PROJETO if s_ in liberadas],
         area_nome=db.scalar(select(Area.nome).where(Area.id == projeto.area_id)) if projeto.area_id else None,
@@ -258,6 +264,7 @@ def importar_projeto(
     nome_projeto: str = Form(..., max_length=300),
     orcamento_aprovado: Optional[Decimal] = Form(None),
     data_inicio: Optional[str] = Form(None, description="AAAA-MM-DD"),
+    prazo_final: Optional[str] = Form(None, description="AAAA-MM-DD (obrigatório)"),
     area_id: Optional[int] = Form(None, ge=1, le=2_147_483_647, description="Área do projeto"),
     db: Session = Depends(get_db),
     usuario: Usuario = Depends(pode_criar_projeto),
@@ -272,7 +279,8 @@ def importar_projeto(
     # Validações baratas aqui (resposta imediata); o trabalho pesado (ler e validar as linhas) fica com o worker.
     try:
         dados = ProjetoManualCreate(
-            nome_projeto=nome_projeto, orcamento_aprovado=orcamento_aprovado, data_inicio=data_inicio or None
+            nome_projeto=nome_projeto, orcamento_aprovado=orcamento_aprovado, data_inicio=data_inicio or None,
+            prazo_final=prazo_final or None,
         )
     except ValidationError as exc:
         raise RequestValidationError(exc.errors(include_url=False, include_context=False))
@@ -301,7 +309,7 @@ def importar_projeto(
 
     importacao = Importacao(
         usuario_id=usuario.id, nome_projeto=dados.nome_projeto, orcamento_aprovado=dados.orcamento_aprovado,
-        data_inicio=dados.data_inicio, area_id=area_id, arquivo_nome=nome_arquivo, arquivo_bytes=len(conteudo), conteudo=conteudo,
+        data_inicio=dados.data_inicio, prazo_final=dados.prazo_final, area_id=area_id, arquivo_nome=nome_arquivo, arquivo_bytes=len(conteudo), conteudo=conteudo,
         ip=request.client.host if request.client else None, chave_idempotencia=chave, hash_corpo=hash_corpo,
         etapa="Na fila",
     )
@@ -701,6 +709,9 @@ def atualizar_projeto(
     conferir_versao(projeto, alteracoes.pop("versao", None))
     if projeto.status in STATUS_ENCERRADOS and set(alteracoes) - {"status"}:
         exigir_projeto_aberto(projeto)
+    novo_inicio = alteracoes.get("data_inicio")
+    if novo_inicio and projeto.prazo_final and novo_inicio > projeto.prazo_final:
+        raise HTTPException(status_code=422, detail="A data de início não pode ser depois do prazo final do projeto.")
 
     diff = auditoria.aplicar_alteracoes(projeto, alteracoes)
     if diff:
@@ -709,6 +720,75 @@ def atualizar_projeto(
         )
         salvar(db)
     return projeto
+
+
+# ---------- Prazo final ----------
+
+
+def _prazo_final(db: Session, projeto: Projeto) -> PrazoFinal:
+    alteracoes = list(db.scalars(
+        select(AlteracaoPrazo).where(AlteracaoPrazo.projeto_id == projeto.id)
+        .options(selectinload(AlteracaoPrazo.alterado_por))
+        .order_by(AlteracaoPrazo.criado_em, AlteracaoPrazo.id)))
+    fim = db.scalar(select(func.max(Tarefa.data_fim)).join(Fase, Fase.id == Tarefa.fase_id).where(Fase.projeto_id == projeto.id))
+    return PrazoFinal(
+        prazo_final=projeto.prazo_final,
+        prazo_original=alteracoes[0].prazo_novo if alteracoes else projeto.prazo_final,
+        fim_do_cronograma=fim,
+        dias_alem_do_prazo=(fim - projeto.prazo_final).days if fim and projeto.prazo_final and fim > projeto.prazo_final else None,
+        alteracoes=[AlteracaoPrazoRead(
+            id=a.id, prazo_anterior=a.prazo_anterior, prazo_novo=a.prazo_novo,
+            dias=(a.prazo_novo - a.prazo_anterior).days if a.prazo_anterior else None, motivo=a.motivo,
+            alterado_por=a.alterado_por.nome if a.alterado_por else None, criado_em=a.criado_em,
+        ) for a in alteracoes],
+    )
+
+
+@router.get("/{projeto_id}/prazo-final", response_model=PrazoFinal)
+def ver_prazo_final(
+    projeto_id: IdPath,
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(get_usuario_atual),
+) -> PrazoFinal:
+    """O prazo final, o original, o fim do cronograma e cada mudança (quem, quando, de quanto para quanto e por quê)."""
+    return _prazo_final(db, obter_projeto_com_secao(db, projeto_id, usuario, "linha_do_tempo"))
+
+
+@router.put("/{projeto_id}/prazo-final", response_model=PrazoFinal)
+def mudar_prazo_final(
+    projeto_id: IdPath,
+    payload: MudancaPrazo,
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(get_usuario_atual),
+) -> PrazoFinal:
+    """
+    Define (projeto antigo sem prazo) ou muda o prazo final. Só o PMO que criou o projeto (o admin só na fase de
+    testes). Mudar exige motivo. Tudo fica no histórico do prazo e na linha do tempo; nada é apagado.
+    """
+    projeto = obter_projeto_visivel(db, projeto_id, usuario)
+    if not pode_mudar_prazo(projeto, usuario):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail="Só o PMO que criou o projeto pode mudar o prazo final.")
+    exigir_projeto_aberto(projeto)
+    conferir_versao(projeto, payload.versao)
+    anterior = projeto.prazo_final
+    if payload.prazo_final == anterior:
+        raise HTTPException(status_code=422, detail="O prazo final já é esta data.")
+    if anterior is not None and not payload.motivo:
+        raise HTTPException(status_code=422, detail="Diga o motivo da mudança do prazo final.")
+    if projeto.data_inicio and payload.prazo_final < projeto.data_inicio:
+        raise HTTPException(status_code=422, detail="O prazo final não pode ser antes da data de início do projeto.")
+
+    projeto.prazo_final = payload.prazo_final
+    db.add(AlteracaoPrazo(projeto_id=projeto.id, prazo_anterior=anterior, prazo_novo=payload.prazo_final,
+                          motivo=payload.motivo, alterado_por_id=usuario.id))
+    auditoria.registrar(
+        db, "projeto.prazo_mudado" if anterior else "projeto.prazo_definido", "projeto", projeto.id, usuario=usuario,
+        projeto_id=projeto.id, detalhes={"prazo_final": [valor_json(anterior), valor_json(payload.prazo_final)],
+                                         "motivo": payload.motivo},
+    )
+    salvar(db)
+    return _prazo_final(db, projeto)
 
 
 @router.delete("/{projeto_id}", status_code=status.HTTP_204_NO_CONTENT)

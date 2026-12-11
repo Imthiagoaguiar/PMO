@@ -102,12 +102,12 @@ def test_senha_definida_pelo_admin_exige_troca_no_primeiro_acesso(client, criar_
     assert client.get("/auth/me", headers=h).json()["trocar_senha"] is True
     bloqueado = client.get("/projetos", headers=h)
     assert bloqueado.status_code == 403 and bloqueado.json()["detail"] == "Troque sua senha para continuar."
-    assert client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=h).status_code == 403
+    assert client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=h).status_code == 403
 
     assert client.post("/auth/alterar-senha", json={"senha_atual": TEMPORARIA, "nova_senha": NOVA}, headers=h).status_code == 204
     h = _bearer(_login(client, ALVO, NOVA))
     assert client.get("/auth/me", headers=h).json()["trocar_senha"] is False
-    assert client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=h).status_code == 201
+    assert client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=h).status_code == 201
 
 
 def test_admin_redefine_senha_esquecida(client, criar_usuario, login):
@@ -238,16 +238,16 @@ def test_corpo_grande_demais_e_recusado(client, criar_usuario, login):
     assert "maior que o permitido" in r.json()["detail"]
 
     # Requisições normais seguem funcionando.
-    assert client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=h).status_code == 201
+    assert client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=h).status_code == 201
 
 
 def test_upload_tem_limite_proprio(client, criar_usuario, login):
     criar_usuario(ALVO, PapelUsuario.GERENTE)
     h = login(ALVO)
     grande = b"Fase;Descricao\n" + b"Execucao;" + b"x" * (21 * 1024 * 1024) + b"\n"  # limite: 20 MB
-    r = postar_importacao(client,"/projetos/importar", data={"nome_projeto": "Grande"}, files={"arquivo": ("a.csv", grande)}, headers=h)
+    r = postar_importacao(client,"/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Grande"}, files={"arquivo": ("a.csv", grande)}, headers=h)
     assert r.status_code == 413
     # 1,3 MB passa do limite do JSON, mas cabe no limite do upload (chega na validação da planilha).
     medio = b"Fase;Descricao\n" + (b"Execucao;" + b"t" * 200 + b"\n") * 6_000
-    r = postar_importacao(client,"/projetos/importar", data={"nome_projeto": "Medio"}, files={"arquivo": ("a.csv", medio)}, headers=h)
+    r = postar_importacao(client,"/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Medio"}, files={"arquivo": ("a.csv", medio)}, headers=h)
     assert r.status_code != 413

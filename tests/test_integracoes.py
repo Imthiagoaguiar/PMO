@@ -79,7 +79,7 @@ def test_tarefa_com_duracao_calcula_data_fim(client, criar_usuario, login, brasi
     criar_usuario(GERENTE, PapelUsuario.GERENTE)
     membro = criar_usuario(MEMBRO)
     h, hm = login(GERENTE), login(MEMBRO)
-    p = client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=h).json()
+    p = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=h).json()
     client.post(f"/projetos/{p['id']}/membros", json={"usuario_id": membro.id}, headers=h)
     url = f"/projetos/{p['id']}/fases/{p['fases'][0]['id']}/tarefas"
 
@@ -184,7 +184,7 @@ def emails(monkeypatch) -> List[Dict[str, Any]]:
 
 def test_criar_projeto_envia_email_ao_dono(client, criar_usuario, login, emails):
     criar_usuario(GERENTE, PapelUsuario.GERENTE)
-    r = client.post("/projetos/manual", json={"nome_projeto": "ERP <script>\nBcc: x"}, headers=login(GERENTE))
+    r = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP <script>\nBcc: x"}, headers=login(GERENTE))
     assert r.status_code == 201
 
     assert len(emails) == 1
@@ -196,7 +196,7 @@ def test_criar_projeto_envia_email_ao_dono(client, criar_usuario, login, emails)
 def test_importar_projeto_tambem_envia_email(client, criar_usuario, login, emails):
     criar_usuario(GERENTE, PapelUsuario.GERENTE)
     with open("exemplos/cronograma_exemplo.csv", "rb") as f:
-        r = postar_importacao(client,"/projetos/importar", data={"nome_projeto": "Importado"},
+        r = postar_importacao(client,"/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Importado"},
                         files={"arquivo": ("c.csv", f.read())}, headers=login(GERENTE))
     assert r.status_code == 201
     assert "Importado" in emails[0]["subject"]
@@ -210,14 +210,14 @@ def test_falha_no_resend_nao_afeta_criacao(client, criar_usuario, login, monkeyp
         raise resend.exceptions.ResendError(500, "application_error", "fora do ar", "tente depois")
 
     monkeypatch.setattr(resend.Emails, "send", _falha)
-    assert client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=login(GERENTE)).status_code == 201
+    assert client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=login(GERENTE)).status_code == 201
 
 
 def test_sem_chave_do_resend_nao_envia(client, criar_usuario, login, monkeypatch):
     criar_usuario(GERENTE, PapelUsuario.GERENTE)
     monkeypatch.setattr(settings, "resend_api_key", None)
     monkeypatch.setattr(resend.Emails, "send", lambda p: pytest.fail("não deveria enviar"))
-    assert client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=login(GERENTE)).status_code == 201
+    assert client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=login(GERENTE)).status_code == 201
 
 
 # ======================= Clerk =======================
@@ -253,14 +253,14 @@ def test_clerk_primeiro_login_cria_membro_sem_acesso(client, clerk_ligado):
         "nova@empresa.com.br", "Nova Pessoa", "membro", "clerk")
 
     assert client.get("/auth/me", headers=_token_clerk()).json()["id"] == me["id"]  # não duplica
-    assert client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=_token_clerk()).status_code == 403
+    assert client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=_token_clerk()).status_code == 403
 
 
 def test_clerk_vincula_usuario_existente_e_protege_projetos(client, criar_usuario, clerk_ligado):
     gerente = criar_usuario(GERENTE, PapelUsuario.GERENTE)
     h = _token_clerk(primaryEmail=GERENTE)
 
-    r = client.post("/projetos/manual", json={"nome_projeto": "ERP via Clerk"}, headers=h)
+    r = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP via Clerk"}, headers=h)
     assert r.status_code == 201
     assert r.json()["dono_id"] == gerente.id  # mesma conta, mesmo papel
     assert client.get("/auth/me", headers=h).json()["provedor_auth"] == "clerk"
@@ -310,7 +310,7 @@ def test_criar_projeto_com_cronograma_encadeado(client, criar_usuario, login, br
     criar_usuario(GERENTE, PapelUsuario.GERENTE)
     h = login(GERENTE)
     payload = {
-        "nome_projeto": "ERP",
+        "prazo_final": "2027-12-31", "nome_projeto": "ERP",
         "data_inicio": "2026-04-17",  # sexta
         "fases": [
             # Fora de ordem de propósito: o cronograma segue a ordem do Waterfall, não a da lista.
@@ -352,7 +352,7 @@ def test_criar_projeto_com_cronograma_encadeado(client, criar_usuario, login, br
 def test_criar_projeto_com_cronograma_invalido(client, criar_usuario, login, fases, data_inicio):
     criar_usuario(GERENTE, PapelUsuario.GERENTE)
     h = login(GERENTE)
-    r = client.post("/projetos/manual", json={"nome_projeto": "ERP", "data_inicio": data_inicio, "fases": fases}, headers=h)
+    r = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP", "data_inicio": data_inicio, "fases": fases}, headers=h)
     assert r.status_code == 422
     assert client.get("/projetos", headers=h).json()["total"] == 0  # tudo ou nada
 
@@ -368,7 +368,7 @@ def test_fluxo_completo_sugestao_da_ia_vira_projeto(client, criar_usuario, login
 
     # O front envia a sugestão de volta, sem transformar o formato.
     r = client.post("/projetos/manual", headers=h, json={
-        "nome_projeto": sugestao["nome_projeto"], "data_inicio": "2026-04-17", "fases": sugestao["fases"],
+        "prazo_final": "2027-12-31", "nome_projeto": sugestao["nome_projeto"], "data_inicio": "2026-04-17", "fases": sugestao["fases"],
     })
     assert r.status_code == 201, r.text
     tarefas = [t for f in r.json()["fases"] for t in f["tarefas"]]
@@ -402,7 +402,7 @@ def test_admin_pre_cadastra_usuario_do_clerk(client, criar_usuario, login, clerk
     h = _token_clerk(sub="user_gerente", primaryEmail=NOVO_GERENTE, fullName="Nome Vindo do Clerk")
     me = client.get("/auth/me", headers=h).json()
     assert (me["id"], me["papel"], me["nome"]) == (criado["id"], "gerente", "Novo Gerente")
-    assert client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=h).status_code == 201
+    assert client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=h).status_code == 201
 
     listagem = client.get("/usuarios?busca=novo.gerente", headers=h_admin).json()["itens"]
     assert listagem[0]["aguardando_primeiro_login"] is False

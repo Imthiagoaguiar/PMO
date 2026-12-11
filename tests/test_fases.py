@@ -26,7 +26,7 @@ def cenario(client, criar_usuario, login):
     criar_usuario(GERENTE, PapelUsuario.GERENTE)
     editora, leitor = criar_usuario(EDITORA), criar_usuario(LEITOR)
     h = {"gerente": login(GERENTE), "editora": login(EDITORA), "leitor": login(LEITOR)}
-    p = client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=h["gerente"]).json()
+    p = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=h["gerente"]).json()
     client.post(f"/projetos/{p['id']}/membros", json={"usuario_id": editora.id, "papel": "editor"}, headers=h["gerente"])
     client.post(f"/projetos/{p['id']}/membros", json={"usuario_id": leitor.id}, headers=h["gerente"])
     return {"h": h, "id": p["id"], "fases": {f["titulo"]: f["id"] for f in p["fases"]}}
@@ -56,10 +56,10 @@ def test_projeto_nasce_com_o_waterfall_por_padrao(client, cenario):
 
 def test_projeto_em_branco_nasce_sem_fases_ou_so_com_as_escolhidas(client, cenario):
     h = cenario["h"]["gerente"]
-    vazio = client.post("/projetos/manual", json={"nome_projeto": "Livre", "modelo_fases": "em_branco"}, headers=h).json()
+    vazio = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Livre", "modelo_fases": "em_branco"}, headers=h).json()
     assert vazio["fases"] == []
     proprio = client.post("/projetos/manual", json={
-        "nome_projeto": "Ágil", "modelo_fases": "em_branco", "data_inicio": "2026-03-02",
+        "prazo_final": "2027-12-31", "nome_projeto": "Ágil", "modelo_fases": "em_branco", "data_inicio": "2026-03-02",
         "fases": [{"fase": "Sprint 1", "tarefas": [{"descricao": "A", "duracao_dias_uteis": 2}]},
                   {"fase": "  Sprint   2 ", "tarefas": [{"descricao": "B", "duracao_dias_uteis": 1}]}],
     }, headers=h).json()
@@ -70,7 +70,7 @@ def test_projeto_em_branco_nasce_sem_fases_ou_so_com_as_escolhidas(client, cenar
 
 def test_waterfall_com_fase_propria_na_criacao(client, cenario):
     p = client.post("/projetos/manual", json={
-        "nome_projeto": "Misto", "fases": [{"fase": "execucao", "tarefas": [{"descricao": "X"}]},
+        "prazo_final": "2027-12-31", "nome_projeto": "Misto", "fases": [{"fase": "execucao", "tarefas": [{"descricao": "X"}]},
                                            {"fase": "Pós-implantação", "tarefas": [{"descricao": "Y"}]}],
     }, headers=cenario["h"]["gerente"]).json()
     assert [f["titulo"] for f in p["fases"]] == [*FASES_WATERFALL, "Pós-implantação"]
@@ -78,7 +78,7 @@ def test_waterfall_com_fase_propria_na_criacao(client, cenario):
 
 
 def test_nomes_repetidos_na_criacao_sao_recusados(client, cenario):
-    r = client.post("/projetos/manual", json={"nome_projeto": "Dup", "modelo_fases": "em_branco",
+    r = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Dup", "modelo_fases": "em_branco",
                                               "fases": [{"fase": "Teste"}, {"fase": "TESTE "}]}, headers=cenario["h"]["gerente"])
     assert r.status_code == 422
 
@@ -199,7 +199,7 @@ def test_escolhas_invalidas_na_exclusao(client, cenario, criar_usuario, login):
     execucao = cenario["fases"]["Execução"]
     h = cenario["h"]["gerente"]
     _tarefa(client, cenario, execucao)
-    outro = client.post("/projetos/manual", json={"nome_projeto": "Outro"}, headers=h).json()
+    outro = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Outro"}, headers=h).json()
     de_outro_projeto = outro["fases"][0]["id"]
     assert client.delete(_url(cenario, f"/{execucao}?mover_para={execucao}"), headers=h).status_code == 422
     assert client.delete(_url(cenario, f"/{execucao}?mover_para={de_outro_projeto}"), headers=h).status_code == 404
@@ -236,7 +236,7 @@ def test_seguir_ordem_das_fases(client, cenario):
 
 def test_importacao_com_fases_proprias(client, cenario):
     csv = ("Fase;Descrição\nExecução;A\nHomologação;B\nexecucao;C\nTreinamento;D\nHOMOLOGAÇÃO;E\n").encode()
-    r = postar_importacao(client, "/projetos/importar", data={"nome_projeto": "Plan"},
+    r = postar_importacao(client, "/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Plan"},
                           files={"arquivo": ("p.csv", csv)}, headers=cenario["h"]["gerente"])
     assert r.status_code == 201, r.text
     fases = r.json()["projeto"]["fases"]
@@ -247,7 +247,7 @@ def test_importacao_com_fases_proprias(client, cenario):
 
 def test_importacao_com_fases_demais(client, cenario):
     csv = ("Fase;Descrição\n" + "".join(f"Etapa {i};T\n" for i in range(MAX_FASES))).encode()
-    r = postar_importacao(client, "/projetos/importar", data={"nome_projeto": "Demais"},
+    r = postar_importacao(client, "/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Demais"},
                           files={"arquivo": ("p.csv", csv)}, headers=cenario["h"]["gerente"])
     assert r.status_code == 422 and "limite" in r.json()["detail"]["mensagem"]
 
@@ -260,7 +260,7 @@ def test_exportar_e_reimportar_com_fase_renomeada(client, cenario):
     planilha = client.get(f"/projetos/{cenario['id']}/exportar", headers=h).content
     linhas = list(openpyxl.load_workbook(io.BytesIO(planilha)).active.iter_rows(values_only=True))
     assert linhas[1][0] == "Garantia"
-    r = postar_importacao(client, "/projetos/importar", data={"nome_projeto": "Cópia"},
+    r = postar_importacao(client, "/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Cópia"},
                           files={"arquivo": ("c.xlsx", planilha)}, headers=h)
     assert "Garantia" in [f["titulo"] for f in r.json()["projeto"]["fases"]]
 

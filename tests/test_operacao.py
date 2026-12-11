@@ -27,7 +27,7 @@ def cenario(client, criar_usuario, login):
         "fora": criar_usuario(FORA),
     }
     h = {k: login(e) for k, e in (("admin", ADMIN), ("gerente", GERENTE), ("membro", MEMBRO), ("fora", FORA))}
-    p = client.post("/projetos/manual", json={"nome_projeto": "ERP"}, headers=h["gerente"]).json()
+    p = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "ERP"}, headers=h["gerente"]).json()
     # Neste arquivo o "membro" é editor: os testes exercitam edição por quem não é dono.
     client.post(f"/projetos/{p['id']}/membros", json={"usuario_id": u["membro"].id, "papel": "editor"},
                 headers=h["gerente"])
@@ -150,7 +150,7 @@ def test_rate_limit_no_login(client, criar_usuario):
 def test_paginacao_e_busca_de_projetos(client, cenario):
     _, _, h = cenario
     for nome in ("Portal RH", "Portal Vendas", "Migração 100%"):
-        client.post("/projetos/manual", json={"nome_projeto": nome}, headers=h["gerente"])
+        client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": nome}, headers=h["gerente"])
 
     r = client.get("/projetos?limite=2&offset=0", headers=h["gerente"]).json()
     assert (len(r["itens"]), r["total"]) == (2, 4)
@@ -194,7 +194,7 @@ def test_exportar_e_reimportar(client, cenario):
 
     # O arquivo exportado é aceito de volta pela importação.
     r = postar_importacao(client,
-        "/projetos/importar", data={"nome_projeto": "Cópia do ERP"},
+        "/projetos/importar", data={"prazo_final": "2027-12-31", "nome_projeto": "Cópia do ERP"},
         files={"arquivo": ("erp.xlsx", r.content)}, headers=h["gerente"],
     )
     assert r.status_code == 201, r.text
