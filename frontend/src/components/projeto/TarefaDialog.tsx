@@ -12,12 +12,13 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { api, ehConflitoDeVersao } from "@/lib/api"
 import { useAtualizarProjeto } from "@/lib/consultas"
-import { notificarErro } from "@/lib/formato"
+import { data as formatarData, notificarErro } from "@/lib/formato"
 import type { Fase, Membro, PilarResumo, Projeto, Tarefa } from "@/lib/tipos"
 
 const SEM_RESPONSAVEL = "nenhum"
 const SEM_PILAR = "sem-pilar"
 const TEXTO_LIVRE = "texto"
+const SEM_DEPENDENCIA = "nenhuma"
 
 interface Props {
   projetoId: number
@@ -48,6 +49,10 @@ export function TarefaDialog({ projetoId, fases, membros, pilares, faseInicial, 
     return tarefa?.responsavel ? TEXTO_LIVRE : SEM_RESPONSAVEL
   })
   const [responsavelTexto, setResponsavelTexto] = useState(tarefa?.responsavel ?? "")
+  // Só na criação: "depende de" (só começa depois dela). O início vem do término dela (no dia útil seguinte).
+  const [dependeDe, setDependeDe] = useState(SEM_DEPENDENCIA)
+  const outras = tarefa ? [] : (projeto?.fases ?? []).flatMap((f) => f.tarefas.map((t) => ({ tarefa: t, fase: f.titulo })))
+  const predecessora = outras.find((o) => String(o.tarefa.id) === dependeDe)?.tarefa
 
   function corpo(): Record<string, unknown> {
     const dados: Record<string, unknown> = {
@@ -60,6 +65,7 @@ export function TarefaDialog({ projetoId, fases, membros, pilares, faseInicial, 
     }
     if (modoFim === "duracao" && duracao) dados.duracao_dias_uteis = Number(duracao)
     else dados.data_fim = dataFim || null
+    if (predecessora) dados.depende_de_id = predecessora.id
     if (tarefa) {
       dados.fase_id = Number(faseId)
       // PATCH só com o que mudou (o histórico fica limpo).
@@ -81,9 +87,12 @@ export function TarefaDialog({ projetoId, fases, membros, pilares, faseInicial, 
     },
     onSuccess: (salva) => {
       atualizar()
-      toast.success(tarefa ? "Tarefa atualizada." : "Tarefa criada.", {
-        description: modoFim === "duracao" && salva.data_fim ? `Término calculado: ${salva.data_fim.split("-").reverse().join("/")}` : undefined,
-      })
+      const avisos = [
+        predecessora && salva.data_inicio && salva.data_inicio !== dataInicio
+          ? `Começa em ${formatarData(salva.data_inicio)}, depois de “${predecessora.descricao}”.` : null,
+        modoFim === "duracao" && salva.data_fim ? `Término calculado: ${formatarData(salva.data_fim)}` : null,
+      ].filter(Boolean)
+      toast.success(tarefa ? "Tarefa atualizada." : "Tarefa criada.", { description: avisos.join(" ") || undefined })
       aoFechar()
     },
     onError: (erro) => {
@@ -96,7 +105,9 @@ export function TarefaDialog({ projetoId, fases, membros, pilares, faseInicial, 
   })
 
   const datasInvalidas = modoFim === "data" && !!dataInicio && !!dataFim && dataFim < dataInicio
-  const duracaoSemInicio = modoFim === "duracao" && !!duracao && !dataInicio
+  // Com "depende de" (e a outra com término), o início vem dela: a duração não precisa de início.
+  const inicioPelaDependencia = !!predecessora?.data_fim
+  const duracaoSemInicio = modoFim === "duracao" && !!duracao && !dataInicio && !inicioPelaDependencia
 
   function enviar(e: FormEvent) {
     e.preventDefault()
@@ -151,9 +162,42 @@ export function TarefaDialog({ projetoId, fases, membros, pilares, faseInicial, 
             </Campo>
           )}
 
+          {!tarefa && outras.length > 0 && (
+            <Campo label="Depende de (opcional)">
+              <Select value={dependeDe} onValueChange={setDependeDe}>
+                <SelectTrigger className="w-full" aria-label="Depende de">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={SEM_DEPENDENCIA}>Nenhuma</SelectItem>
+                  {outras.map(({ tarefa: t, fase }) => (
+                    <SelectItem key={t.id} value={String(t.id)}>
+                      {t.descricao} <span className="text-muted-foreground">({fase})</span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {predecessora && (
+                <p className="text-xs text-muted-foreground" role="status">
+                  {!predecessora.data_fim
+                    ? `Só começa depois que “${predecessora.descricao}” terminar. Ela ainda não tem término: defina o início quando souber.`
+                    : dataInicio && dataInicio > predecessora.data_fim
+                      ? `“${predecessora.descricao}” termina em ${formatarData(predecessora.data_fim)}; o início que você escolheu já é depois e fica como está.`
+                      : `Só começa depois que “${predecessora.descricao}” terminar: o início vai para o dia útil seguinte a ${formatarData(predecessora.data_fim)}.`}
+                </p>
+              )}
+            </Campo>
+          )}
+
           <div className="grid grid-cols-2 gap-4">
             <Campo label="Início" htmlFor="t-inicio">
-              <Input id="t-inicio" type="date" value={dataInicio} onChange={(e) => setDataInicio(e.target.value)} />
+              <Input
+                id="t-inicio"
+                type="date"
+                value={dataInicio}
+                placeholder={inicioPelaDependencia ? "Automático" : undefined}
+                onChange={(e) => setDataInicio(e.target.value)}
+              />
             </Campo>
             {modoFim === "data" ? (
               <Campo label="Término" htmlFor="t-fim">
@@ -232,7 +276,7 @@ export function TarefaDialog({ projetoId, fases, membros, pilares, faseInicial, 
               <AnexosDaTarefa projetoId={projeto.id} tarefa={tarefa} podeEditar />
             </>
           ) : (
-            <p className="text-xs text-muted-foreground">Depois de criar a tarefa, você pode definir de quais outras ela depende e anexar arquivos.</p>
+            <p className="text-xs text-muted-foreground">Depois de criar a tarefa, você pode anexar arquivos e adicionar outras dependências.</p>
           )}
 
           <DialogFooter>

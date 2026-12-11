@@ -259,6 +259,11 @@ class TarefaCreate(BaseModel):
         None, ge=1, le=1000,
         description="Calcula a data_fim a partir da data_inicio, pulando fins de semana e feriados nacionais",
     )
+    depende_de_id: Optional[IdBanco] = Field(
+        None,
+        description="Tarefa que precisa terminar antes (só começa depois dela): sem data_inicio, o início vira o dia "
+                    "útil seguinte ao término dela; com data_inicio antes disso, é empurrado para lá",
+    )
 
     @field_validator("descricao", "responsavel", mode="before")
     @classmethod
@@ -272,8 +277,8 @@ class TarefaCreate(BaseModel):
         if self.duracao_dias_uteis is not None:
             if self.data_fim is not None:
                 raise ValueError("informe data_fim OU duracao_dias_uteis, não os dois")
-            if self.data_inicio is None:
-                raise ValueError("duracao_dias_uteis exige data_inicio")
+            if self.data_inicio is None and self.depende_de_id is None:
+                raise ValueError("duracao_dias_uteis exige data_inicio (ou depende_de_id)")
         return self
 
 

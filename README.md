@@ -13,6 +13,9 @@ Os nomes técnicos continuam `pmo` (pasta, pacote do front, serviços `com.pmo.*
   A planilha aceita fases próprias (criadas na ordem em que aparecem).
 - **Dependências entre tarefas**: "B só começa depois que A terminar" ou "C só termina depois de A". O sistema bloqueia
   o avanço que quebraria a regra, recusa ciclos e empurra as datas das sucessoras (dias úteis, em cascata).
+  Ao criar uma tarefa, o campo **"Depende de"** já liga as duas: o início da nova vira o dia útil seguinte ao término
+  da outra (a duração em dias úteis conta dali). Um início informado antes disso é empurrado; um mais tarde fica.
+  Ligar a dependência numa tarefa que ainda não tem início também preenche o início do mesmo jeito.
 - **SaaS com empresas isoladas** (plano A de privacidade, fase 1):
   - Cada **empresa** (CNPJ + domínios de e-mail) é isolada: ninguém vê nada de outra empresa.
   - Dentro dela, **áreas** (ex.: PMO de TI, PMO de ADM): quem é de uma área vê os projetos dela (sem ser membro, como

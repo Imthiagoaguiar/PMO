@@ -6,6 +6,7 @@ Regras das dependências entre tarefas ("B depende de A").
 - Reabrir A (sair de 100%) é recusado se a sucessora já avançou além do que a regra permite.
 - Sem ciclos: A -> B -> C -> A tornaria as três impossíveis de começar.
 - Reprogramar: empurra as datas das sucessoras para depois de A (em dias úteis), em cascata.
+- Começa depois de A e ainda não tem início: o início vira o dia útil seguinte ao término de A.
 """
 
 from collections import defaultdict, deque
@@ -129,14 +130,28 @@ def dias_uteis(inicio: date, fim: date) -> int:
     return max(total, 1)
 
 
-def _empurrar(tipo: TipoDependencia, pred: Tarefa, suc: Tarefa) -> bool:
-    """Ajusta as datas de `suc` para respeitar `pred`. True se mudou alguma coisa (só empurra para frente)."""
+def inicio_depois_de(pred: Tarefa) -> Optional[date]:
+    """Quando começa quem só começa depois de `pred`: o dia útil seguinte ao término dela (None sem término)."""
+    return proximo_dia_util(pred.data_fim + timedelta(days=1)) if pred.data_fim else None
+
+
+def empurrar(tipo: TipoDependencia, pred: Tarefa, suc: Tarefa) -> bool:
+    """
+    Ajusta as datas de `suc` para respeitar `pred`. True se mudou alguma coisa. Só empurra para frente: uma
+    sucessora marcada para mais tarde fica onde está. Sem início, "começa depois de A" ganha o início logo
+    após o término de A (o término dela, se havia e ficou antes, vai junto para o mesmo dia).
+    """
     if pred.data_fim is None:
         return False
     if tipo == TipoDependencia.INICIO_APOS_FIM:
-        if suc.data_inicio is None:
+        minimo = inicio_depois_de(pred)
+        if minimo is None:  # (não acontece: pred.data_fim foi conferido acima)
             return False
-        minimo = proximo_dia_util(pred.data_fim + timedelta(days=1))
+        if suc.data_inicio is None:
+            suc.data_inicio = minimo
+            if suc.data_fim is not None and suc.data_fim < minimo:
+                suc.data_fim = minimo
+            return True
         if suc.data_inicio >= minimo:
             return False
         duracao = dias_uteis(suc.data_inicio, suc.data_fim) if suc.data_fim else None
@@ -167,7 +182,7 @@ def reprogramar(db: Session, projeto_id: int, a_partir_de: Optional[List[int]] =
         for suc_id, tipo in saidas.get(pred_id, ()):
             passos += 1
             suc = db.get(Tarefa, suc_id)
-            if pred is not None and suc is not None and _empurrar(tipo, pred, suc):
+            if pred is not None and suc is not None and empurrar(tipo, pred, suc):
                 mudadas[suc.id] = suc
                 fila.append(suc.id)  # quem depende dela pode precisar andar também
     return list(mudadas.values())

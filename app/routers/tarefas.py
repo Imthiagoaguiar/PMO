@@ -12,7 +12,7 @@ Regras:
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import auditoria, dependencias, tempo
@@ -30,7 +30,7 @@ from app.deps import (
     paginar,
     salvar,
 )
-from app.models import Fase, Projeto, Tarefa, Usuario
+from app.models import DependenciaTarefa, Fase, Projeto, Tarefa, TipoDependencia, Usuario
 from app.security import ID_MAXIMO
 from app.schemas import MinhaTarefa, Pagina, TarefaCreate, TarefaRead, TarefaUpdate
 
@@ -90,13 +90,37 @@ def criar_tarefa(
     _validar_responsavel(projeto, payload.responsavel_id)
     _validar_pilar(projeto, payload.pilar_id)
 
-    dados = payload.model_dump(exclude={"duracao_dias_uteis"})
+    # "Depende de": a nova tarefa só começa depois que a outra terminar (o início vem do término dela).
+    predecessora: Optional[Tarefa] = None
+    if payload.depende_de_id is not None:
+        dependencias.travar_projeto(db, projeto)
+        predecessora = db.scalar(select(Tarefa).join(Fase).where(
+            Tarefa.id == payload.depende_de_id, Fase.projeto_id == projeto.id))
+        if predecessora is None:  # também barra tarefa de OUTRO projeto (IDOR)
+            raise HTTPException(status_code=422, detail="A tarefa da qual esta depende precisa ser deste projeto.")
+        total = db.scalar(select(func.count()).select_from(DependenciaTarefa)
+                          .where(DependenciaTarefa.projeto_id == projeto.id)) or 0
+        if total >= dependencias.MAX_DEPENDENCIAS:
+            raise HTTPException(status_code=422,
+                                detail=f"Limite de {dependencias.MAX_DEPENDENCIAS} dependências por projeto.")
+
+    dados = payload.model_dump(exclude={"duracao_dias_uteis", "depende_de_id"})
     if payload.duracao_dias_uteis is not None:
+        inicio = payload.data_inicio or (dependencias.inicio_depois_de(predecessora) if predecessora else None)
+        if inicio is None:
+            raise HTTPException(status_code=422, detail=(
+                f"Informe o início: “{predecessora.descricao if predecessora else ''}” ainda não tem data de término "
+                "para a nova tarefa começar depois dela."))
         # Como no cronograma encadeado: começar num sábado/feriado é começar no próximo dia útil.
-        dados["data_inicio"] = proximo_dia_util(payload.data_inicio)
+        dados["data_inicio"] = proximo_dia_util(inicio)
         dados["data_fim"] = calcular_data_fim(dados["data_inicio"], payload.duracao_dias_uteis)
 
     tarefa = Tarefa(fase_id=fase.id, **dados)
+    if predecessora is not None:
+        motivo = dependencias.violacao(TipoDependencia.INICIO_APOS_FIM, predecessora, tarefa)
+        if motivo:
+            raise HTTPException(status_code=422, detail=f"A tarefa já nasceria com a dependência quebrada: {motivo}")
+        dependencias.empurrar(TipoDependencia.INICIO_APOS_FIM, predecessora, tarefa)
     if tarefa.percentual_conclusao >= 100:
         tarefa.concluida_em = tempo.agora_utc()
     db.add(tarefa)
@@ -105,6 +129,16 @@ def criar_tarefa(
         db, "tarefa.criada", "tarefa", tarefa.id, usuario=usuario, projeto_id=projeto.id,
         detalhes={"descricao": tarefa.descricao, "fase": fase.titulo},
     )
+    if predecessora is not None:
+        dep = DependenciaTarefa(projeto_id=projeto.id, predecessora_id=predecessora.id, sucessora_id=tarefa.id,
+                                tipo=TipoDependencia.INICIO_APOS_FIM)
+        db.add(dep)
+        db.flush()
+        auditoria.registrar(
+            db, "dependencia.criada", "dependencia", dep.id, usuario=usuario, projeto_id=projeto.id,
+            detalhes={"predecessora": predecessora.descricao, "sucessora": tarefa.descricao,
+                      "tipo": dep.tipo.value, "reprogramadas": 0},
+        )
     salvar(db)
     return tarefa
 

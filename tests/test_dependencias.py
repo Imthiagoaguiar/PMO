@@ -222,3 +222,85 @@ def test_historico_registra(client, c):
     _dep(client, c, a, b)
     acoes = [e["acao"] for e in client.get(f"/projetos/{c['id']}/historico", headers=c["h"]["gerente"]).json()["itens"]]
     assert "dependencia.criada" in acoes
+
+
+# ---------- "Depende de": o início vem do término da outra ----------
+
+
+def _nova(client, c, descricao, **dados):
+    fase = client.get(f"/projetos/{c['id']}", headers=c["h"]["gerente"]).json()["fases"][0]["id"]
+    return client.post(f"/projetos/{c['id']}/fases/{fase}/tarefas", json={"descricao": descricao, **dados},
+                       headers=c["h"]["gerente"])
+
+
+def test_nova_tarefa_que_depende_de_outra_comeca_no_dia_util_seguinte_ao_termino(client, c):
+    a = c["tarefa"]("Levantar requisitos", data_inicio="2026-03-02", data_fim="2026-03-06")  # termina sexta
+    r = _nova(client, c, "Configurar o ERP", depende_de_id=a["id"], duracao_dias_uteis=3)
+    assert r.status_code == 201, r.text
+    b = r.json()
+    assert (b["data_inicio"], b["data_fim"]) == ("2026-03-09", "2026-03-11")  # segunda, 3 dias úteis
+
+    deps = client.get(f"/projetos/{c['id']}/dependencias", headers=c["h"]["gerente"]).json()
+    assert [(d["predecessora_id"], d["sucessora_id"], d["tipo"]) for d in deps] == [(a["id"], b["id"], "inicio_apos_fim")]
+    assert _pct(client, c, b, 10).status_code == 422  # e a regra vale: só anda depois que A terminar
+
+    # Sem duração nem término: só o início.
+    so_inicio = _nova(client, c, "Treinar a equipe", depende_de_id=a["id"]).json()
+    assert (so_inicio["data_inicio"], so_inicio["data_fim"]) == ("2026-03-09", None)
+
+    acoes = [e["acao"] for e in client.get(f"/projetos/{c['id']}/historico?limite=100", headers=c["h"]["gerente"]).json()["itens"]]
+    assert acoes.count("dependencia.criada") == 2
+
+
+def test_inicio_informado_antes_do_termino_e_empurrado_e_depois_e_respeitado(client, c):
+    a = c["tarefa"]("A", data_inicio="2026-03-02", data_fim="2026-03-06")
+    cedo = _nova(client, c, "Cedo", depende_de_id=a["id"], data_inicio="2026-03-04", duracao_dias_uteis=2).json()
+    assert (cedo["data_inicio"], cedo["data_fim"]) == ("2026-03-09", "2026-03-10")  # mantém os 2 dias úteis
+    tarde = _nova(client, c, "Tarde", depende_de_id=a["id"], data_inicio="2026-03-16", data_fim="2026-03-20").json()
+    assert (tarde["data_inicio"], tarde["data_fim"]) == ("2026-03-16", "2026-03-20")  # mais tarde: fica
+
+
+def test_termino_numa_sexta_antes_de_feriado_pula_o_feriado(client, c, monkeypatch):
+    from datetime import date
+    monkeypatch.setattr(feriados, "feriados_nacionais", lambda ano: frozenset({date(2026, 4, 21)}))  # Tiradentes, terça
+    a = c["tarefa"]("A", data_inicio="2026-04-13", data_fim="2026-04-20")  # termina segunda 20/04
+    b = _nova(client, c, "B", depende_de_id=a["id"]).json()
+    assert b["data_inicio"] == "2026-04-22"
+
+
+def test_depende_de_validacoes(client, c):
+    sem_datas = c["tarefa"]("Sem datas")
+    # A outra ainda não tem término: a nova fica sem início (sem duração) ou pede o início (com duração).
+    r = _nova(client, c, "B", depende_de_id=sem_datas["id"])
+    assert r.status_code == 201 and r.json()["data_inicio"] is None
+    r = _nova(client, c, "C", depende_de_id=sem_datas["id"], duracao_dias_uteis=2)
+    assert r.status_code == 422 and "ainda não tem data de término" in r.json()["detail"]
+    # Duração sem início e sem "depende de" continua recusada.
+    assert _nova(client, c, "D", duracao_dias_uteis=2).status_code == 422
+    # Já começada, dependendo de uma que não terminou: nasceria quebrada.
+    r = _nova(client, c, "E", depende_de_id=sem_datas["id"], percentual_conclusao=20)
+    assert r.status_code == 422 and "nasceria com a dependência quebrada" in r.json()["detail"]
+    # Tarefa de outro projeto (IDOR) ou inexistente.
+    outro = client.post("/projetos/manual", json={"prazo_final": "2027-12-31", "nome_projeto": "Outro"}, headers=c["h"]["gerente"]).json()
+    alheia = client.post(f"/projetos/{outro['id']}/fases/{outro['fases'][0]['id']}/tarefas", json={"descricao": "X"},
+                         headers=c["h"]["gerente"]).json()
+    for id_ in (alheia["id"], 999_999):
+        r = _nova(client, c, "F", depende_de_id=id_)
+        assert r.status_code == 422 and r.json()["detail"] == "A tarefa da qual esta depende precisa ser deste projeto."
+    nomes = [t["descricao"] for f in client.get(f"/projetos/{c['id']}", headers=c["h"]["gerente"]).json()["fases"] for t in f["tarefas"]]
+    assert "C" not in nomes and "E" not in nomes and "F" not in nomes  # nada criado pela metade
+
+
+def test_dependencia_numa_tarefa_sem_inicio_preenche_o_inicio(client, c):
+    a = c["tarefa"]("A", data_inicio="2026-03-02", data_fim="2026-03-06")
+    b = c["tarefa"]("B")  # criada antes, sem datas
+    r = _dep(client, c, a, b)
+    assert r.status_code == 201
+    assert [(t["descricao"], t["data_inicio"], t["data_fim"]) for t in r.json()["reprogramadas"]] == [("B", "2026-03-09", None)]
+    # Só com término, antes do novo início: o término vai junto para o mesmo dia.
+    cc = c["tarefa"]("C", data_fim="2026-03-03")
+    r = _dep(client, c, a, cc)
+    assert [(t["data_inicio"], t["data_fim"]) for t in r.json()["reprogramadas"]] == [("2026-03-09", "2026-03-09")]
+    # Sem ajustar datas, nada muda.
+    d = c["tarefa"]("D")
+    assert _dep(client, c, a, d, ajustar_datas=False).json()["reprogramadas"] == []
