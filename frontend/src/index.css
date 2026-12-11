@@ -57,9 +57,56 @@
   --situacao-pessoas: #2563eb;
 }
 
+/* Modo escuro: mesma identidade (preto, branco e o amarelo da marca), invertida. O botão principal vira branco
+   com texto preto; o amarelo continua só como detalhe. color-scheme deixa calendário, rolagem e campos nativos
+   escuros também. */
+:root {
+  color-scheme: light;
+}
+
 .dark {
+  color-scheme: dark;
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.195 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.215 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.985 0 0);
+  --primary-foreground: oklch(0.145 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.249 0 0);
+  --muted-foreground: oklch(0.72 0 0);
+  --accent: oklch(0.3 0.05 95);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.72 0 0);
+
+  --fase-1: oklch(0.68 0.14 245);
+  --fase-2: oklch(0.66 0.15 285);
+  --fase-3: oklch(0.7 0.15 160);
+  --fase-4: oklch(0.76 0.15 75);
+  --fase-5: oklch(0.66 0.03 255);
+
   --serie-realizado: #3987e5;
   --serie-planejado: #d95926;
+
+  --marco-vermelho: #ef4444;
+  --marco-laranja: #f97316;
+  --marco-amarelo: #eab308;
+  --marco-verde: #22c55e;
+  --marco-azul: #3b82f6;
+  --marco-roxo: #8b5cf6;
+  --marco-cinza: #94a3b8;
+
+  --situacao-ok: #22c55e;
+  --situacao-alerta: #f59e0b;
+  --situacao-erro: #ef4444;
+  --situacao-desligado: #64748b;
+  --situacao-pessoas: #3b82f6;
 }
 
 @theme inline {

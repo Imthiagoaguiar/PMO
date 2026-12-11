@@ -16,13 +16,13 @@ const GRAVIDADE: Record<GravidadeAchado, { rotulo: string; classe: string }> = {
   critica: { rotulo: "Crítica", classe: "bg-red-600 text-white" },
   alta: { rotulo: "Alta", classe: "bg-orange-500 text-white" },
   media: { rotulo: "Média", classe: "bg-amber-400 text-amber-950" },
-  baixa: { rotulo: "Baixa", classe: "bg-slate-200 text-slate-800" },
+  baixa: { rotulo: "Baixa", classe: "bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-100" },
 }
 
 function SeloGravidade({ gravidade }: { gravidade: GravidadeAchado | null }) {
   if (!gravidade) {
     return (
-      <Badge variant="outline" className="gap-1 border-emerald-500/40 text-emerald-700">
+      <Badge variant="outline" className="gap-1 border-emerald-500/40 text-emerald-700 dark:text-emerald-400">
         <CheckCircle2 className="size-3" /> Sem achados
       </Badge>
     )
@@ -54,7 +54,7 @@ export function Vigia() {
         <div
           className={cn(
             "mb-4 flex items-center gap-2 rounded-md border px-4 py-2.5 text-sm",
-            situacao.data.atrasado ? "border-amber-300 bg-amber-50 text-amber-900" : "bg-card text-muted-foreground",
+            situacao.data.atrasado ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200" : "bg-card text-muted-foreground",
           )}
         >
           {situacao.data.atrasado ? <AlertTriangle className="size-4" /> : <Clock className="size-4" />}
@@ -63,7 +63,7 @@ export function Vigia() {
             : "O vigia ainda não rodou."}
           {situacao.data.atrasado && (
             <span className="font-medium">
-              Ele parece parado: rode <code className="rounded bg-amber-100 px-1">python -m app.vigia</code> ao lado da API.
+              Ele parece parado: rode <code className="rounded bg-amber-100 px-1 dark:bg-amber-900/60">python -m app.vigia</code> ao lado da API.
             </span>
           )}
         </div>
@@ -129,7 +129,7 @@ function DetalheRodada({ id }: { id: number }) {
       <CardContent className="grid gap-4">
         <p className="text-sm">{r.resumo}</p>
         {achados.length === 0 ? (
-          <p className="flex items-center gap-2 text-sm text-emerald-700">
+          <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
             <CheckCircle2 className="size-4" /> Nenhum erro ou falha encontrado nesta janela.
           </p>
         ) : (

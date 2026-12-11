@@ -68,7 +68,7 @@ export function SeloDependencia({ mapa, tarefa }: { mapa: MapaDependencias; tare
       <TooltipTrigger asChild>
         <Badge
           variant="outline"
-          className={travas.length ? "ml-2 gap-1 border-amber-300 bg-amber-50 align-middle font-normal text-amber-800" : "ml-2 gap-1 align-middle font-normal"}
+          className={travas.length ? "ml-2 gap-1 border-amber-300 bg-amber-50 align-middle font-normal text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200" : "ml-2 gap-1 align-middle font-normal"}
           tabIndex={0}
         >
           {travas.length ? <Lock className="size-3" /> : <Link2 className="size-3" />}

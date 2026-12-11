@@ -293,7 +293,7 @@ export function Usuarios() {
                           {u.aguardando_primeiro_login && <Badge variant="secondary">Aguardando 1º acesso</Badge>}
                           {u.trocar_senha && <Badge variant="secondary">Troca de senha pendente</Badge>}
                           {u.dois_fatores_ativo && (
-                            <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">
+                            <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
                               <ShieldCheck /> 2FA
                             </Badge>
                           )}

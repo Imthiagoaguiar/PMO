@@ -143,10 +143,10 @@ export function Orcamento({ projeto, podeEditar }: { projeto: Projeto; podeEdita
           {r.alertas.map((a) => (
             <li key={a.mensagem} className={cn(
               "flex items-start gap-2 rounded-md border px-3 py-2 text-sm",
-              a.nivel === "alto" ? "border-destructive/40 bg-destructive/5" : a.nivel === "medio" ? "border-amber-300 bg-amber-50" : "bg-muted/40",
+              a.nivel === "alto" ? "border-destructive/40 bg-destructive/5" : a.nivel === "medio" ? "border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40" : "bg-muted/40",
             )}>
               {a.nivel === "info" ? <Info className="mt-0.5 size-4 shrink-0" /> : (
-                <AlertTriangle className={cn("mt-0.5 size-4 shrink-0", a.nivel === "alto" ? "text-destructive" : "text-amber-600")} />
+                <AlertTriangle className={cn("mt-0.5 size-4 shrink-0", a.nivel === "alto" ? "text-destructive" : "text-amber-600 dark:text-amber-400")} />
               )}
               <span>
                 <span className="sr-only">{a.nivel === "alto" ? "Alerta grave: " : a.nivel === "medio" ? "Atenção: " : "Nota: "}</span>
@@ -481,7 +481,7 @@ function Lancamentos({ projeto, itens, podeEditar, aoEditar, aoConfirmar }: {
                     )}
                   </TableCell>
                   <TableCell className="text-muted-foreground">{l.documento ?? "—"}</TableCell>
-                  <TableCell className={cn("text-right tabular-nums", Number(l.valor) < 0 && "text-emerald-700")}>
+                  <TableCell className={cn("text-right tabular-nums", Number(l.valor) < 0 && "text-emerald-700 dark:text-emerald-400")}>
                     {fmt.moeda(l.valor)}{Number(l.valor) < 0 && <span className="sr-only"> (estorno)</span>}
                   </TableCell>
                   <TableCell className="text-muted-foreground">{l.criado_por?.nome ?? "—"}</TableCell>

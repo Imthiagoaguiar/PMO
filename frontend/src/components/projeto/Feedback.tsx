@@ -47,7 +47,7 @@ function CartaoFeedback({ projetoId, entidade, tipo }: { projetoId: number; enti
             <p className="mb-1.5 text-sm font-medium">Pontos fortes</p>
             <ul className="grid gap-1.5 text-sm">
               {entidade.pontos_fortes.map((f) => (
-                <li key={f} className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden />{f}</li>
+                <li key={f} className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />{f}</li>
               ))}
             </ul>
           </div>
@@ -57,7 +57,7 @@ function CartaoFeedback({ projetoId, entidade, tipo }: { projetoId: number; enti
             <p className="mb-1.5 text-sm font-medium">Pontos a melhorar</p>
             <ul className="grid gap-1.5 text-sm">
               {entidade.pontos_a_melhorar.map((f) => (
-                <li key={f} className="flex gap-2"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />{f}</li>
+                <li key={f} className="flex gap-2"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />{f}</li>
               ))}
             </ul>
           </div>

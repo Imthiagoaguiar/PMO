@@ -234,7 +234,7 @@ function GerenciarAtivo({ status, aoAlterar }: { status: StatusDoisFatores; aoAl
 
   return (
     <div className="grid gap-4">
-      <div className="flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+      <div className="flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200">
         <ShieldCheck className="size-5 shrink-0" />
         <div>
           <p className="font-medium">Ativa</p>

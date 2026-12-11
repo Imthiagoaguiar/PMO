@@ -1,5 +1,5 @@
 import { useIsFetching, useIsMutating, useMutation } from "@tanstack/react-query"
-import { Bell, BellOff, Building2, ChevronDown, FileText, FolderKanban, Headset, KeyRound, LifeBuoy, ListChecks, Loader2, LogOut, Radar, ScrollText, ShieldCheck, UserCheck, Users } from "lucide-react"
+import { Bell, BellOff, Building2, ChevronDown, FileText, FolderKanban, Headset, KeyRound, LifeBuoy, ListChecks, Loader2, LogOut, Monitor, Moon, Radar, ScrollText, ShieldCheck, Sun, UserCheck, Users } from "lucide-react"
 import { toast } from "sonner"
 import { useState } from "react"
 import { NavLink, Outlet, useNavigate } from "react-router"
@@ -14,10 +14,13 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { api } from "@/lib/api"
+import { useTema, type Tema } from "@/lib/tema"
 import { useAuth, useUsuario } from "@/lib/auth"
 import * as fmt from "@/lib/formato"
 import type { Usuario } from "@/lib/tipos"
@@ -92,6 +95,7 @@ export function Layout() {
             <Loader2 className="size-4 animate-spin" aria-hidden />
             <span className="hidden sm:inline">{ocupado ? "Atualizando..." : ""}</span>
           </span>
+          <TrocarTema />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="gap-2">
@@ -117,7 +121,7 @@ export function Layout() {
               {usuario.provedor_auth === "local" && (
                 <DropdownMenuItem onSelect={() => setConfigurando2fa(true)}>
                   <ShieldCheck /> Verificação em duas etapas
-                  {usuario.dois_fatores_ativo && <span className="ml-auto text-xs text-emerald-600">ativa</span>}
+                  {usuario.dois_fatores_ativo && <span className="ml-auto text-xs text-emerald-600 dark:text-emerald-400">ativa</span>}
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem onSelect={() => lembretes.mutate()} disabled={lembretes.isPending}>
@@ -145,5 +149,36 @@ export function Layout() {
       <AlterarSenha aberto={alterandoSenha} aoFechar={() => setAlterandoSenha(false)} />
       <DoisFatoresDialog aberto={configurando2fa} aoFechar={() => setConfigurando2fa(false)} />
     </div>
+  )
+}
+
+const TEMAS: { valor: Tema; rotulo: string; icone: typeof Sun }[] = [
+  { valor: "claro", rotulo: "Claro", icone: Sun },
+  { valor: "escuro", rotulo: "Escuro", icone: Moon },
+  { valor: "sistema", rotulo: "Igual ao computador", icone: Monitor },
+]
+
+/** Claro, escuro ou igual ao computador. Fica guardado neste navegador. */
+function TrocarTema() {
+  const { tema, efetivo, mudar } = useTema()
+  const Icone = efetivo === "escuro" ? Moon : Sun
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={`Tema: ${TEMAS.find((t) => t.valor === tema)!.rotulo}. Trocar tema`}>
+          <Icone />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuLabel>Tema</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={tema} onValueChange={(v) => mudar(v as Tema)}>
+          {TEMAS.map(({ valor, rotulo, icone: IconeTema }) => (
+            <DropdownMenuRadioItem key={valor} value={valor}>
+              <IconeTema /> {rotulo}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

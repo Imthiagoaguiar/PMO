@@ -7,10 +7,10 @@ import { cn } from "@/lib/utils"
 import type { PapelProjeto, PapelUsuario, StatusProjeto } from "@/lib/tipos"
 
 const CORES_STATUS: Record<StatusProjeto, string> = {
-  Planejado: "bg-slate-100 text-slate-700 border-slate-200",
-  "Em andamento": "bg-blue-50 text-blue-700 border-blue-200",
-  Concluído: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  Cancelado: "bg-red-50 text-red-700 border-red-200",
+  Planejado: "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-700",
+  "Em andamento": "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-900",
+  Concluído: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900",
+  Cancelado: "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-900",
 }
 
 export function StatusBadge({ status }: { status: StatusProjeto }) {

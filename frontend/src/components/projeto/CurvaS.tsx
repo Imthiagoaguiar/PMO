@@ -11,7 +11,7 @@ function Kpi({ titulo, valor, detalhe, tom }: { titulo: string; valor: string; d
     <Card className="gap-1 py-4">
       <CardHeader className="px-4">
         <CardDescription>{titulo}</CardDescription>
-        <CardTitle className={cn("text-2xl tabular-nums", tom === "ruim" && "text-destructive", tom === "bom" && "text-emerald-700")}>{valor}</CardTitle>
+        <CardTitle className={cn("text-2xl tabular-nums", tom === "ruim" && "text-destructive", tom === "bom" && "text-emerald-700 dark:text-emerald-400")}>{valor}</CardTitle>
       </CardHeader>
       <CardContent className="px-4 text-xs text-muted-foreground">{detalhe}</CardContent>
     </Card>

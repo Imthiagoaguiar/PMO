@@ -41,7 +41,7 @@ function CamposBasicos({ dados, aoMudar, dataObrigatoria = false }: {
 }) {
   const areas = useMinhasAreas().data ?? []
   return (
-    <div className="grid gap-4 sm:grid-cols-3">
+    <div className="grid items-start gap-4 sm:grid-cols-3">
       {areas.length > 1 ? (
         <Campo label="Área do projeto" className="sm:col-span-3" dica="Quem é da área vê o projeto; de outras áreas, só quem você convidar.">
           <Select value={dados.area} onValueChange={(v) => aoMudar({ ...dados, area: v })}>
