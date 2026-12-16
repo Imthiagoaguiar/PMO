@@ -6,7 +6,8 @@ FROM node:22-alpine AS build
 WORKDIR /site
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY index.html vite.config.js ./
+# Todas as páginas (index.html, cadastro.html...): página nova entra sozinha.
+COPY *.html vite.config.js ./
 COPY src ./src
 COPY public ./public
 RUN npm run build
