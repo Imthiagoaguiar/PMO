@@ -500,6 +500,29 @@ docker compose --env-file deploy/.env.producao -f deploy/docker-compose.yml exec
 - **O CI confere o deploy:** a cada push, ele constrói as imagens, sobe tudo com HTTPS local e testa
   login, cookie, worker, vigia e backup.
 
+## Site de divulgação (`site/`)
+
+Página de marketing do produto, com o link para baixar o app empacotado. É um site estático, separado do sistema:
+não fala com a API e não tem login. Usa o mesmo Vite e o mesmo Tailwind do front, nas mesmas versões.
+
+```bash
+cd site
+npm install
+npm run dev       # http://localhost:5180 (desenvolvimento)
+npm run build     # gera site/dist/, pronto para qualquer hospedagem estática
+npm run preview   # serve o dist/ em http://localhost:5180, igual ao publicado
+```
+
+- **Sem nada de fora:** sem CDN e sem Google Fonts (a fonte é a do sistema: SF no Mac, Segoe no Windows). O build
+  coloca uma política de segurança (CSP) que só deixa a página carregar arquivos do próprio site.
+- **Botão de download:** lê `site/public/downloads.json`. Enquanto `url` estiver `null`, o botão mostra
+  "Em breve". Quando sair um instalador, preencha `url` (link https, por exemplo de um Release do GitHub ou de um
+  bucket), `tamanho_mb` e `sha256` (`shasum -a 256 arquivo.dmg`). O site lê o arquivo a cada visita, então trocar a
+  versão não exige gerar o site de novo: basta subir o `downloads.json` novo. Link que não seja https ou do próprio
+  site é ignorado.
+- A aba (macOS ou Windows) já vem escolhida pelo sistema de quem visita.
+- O botão "Animação ativa" e o "reduzir movimento" do sistema param o fundo animado e o teaser.
+
 ## CI
 
 `.github/workflows/ci.yml` roda a cada push e pull request:

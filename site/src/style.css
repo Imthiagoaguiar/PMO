@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+@theme {
+  /* Pilha nativa: SF no Mac, Segoe no Windows. Sem fonte externa (nada vai ao Google). */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable", "Segoe UI", Inter, Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+
+  --color-krono-black: #000000;
+  --color-krono-surface: #121311;
+  --color-krono-charcoal: #1f1e19;
+  --color-krono-ocean: #1f4b5d;
+  --color-krono-aqua: #68cfeb;
+  --color-krono-white: #fafafa;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--color-krono-black);
+  color: var(--color-krono-white);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Foco visível para quem navega pelo teclado */
+:focus-visible {
+  outline: 2px solid var(--color-krono-aqua);
+  outline-offset: 3px;
+}
+
+/* Cabeçalho com vidro fosco sutil ao rolar */
+.nav-scrolled {
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom-color: rgba(250, 250, 250, 0.08);
+}
+
+/* Vinheta do hero para contraste do texto */
+.hero-vinheta {
+  background: radial-gradient(circle at 50% 48%, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.68) 72%, #000000 100%);
+}
+
+/* Moldura cinematográfica em vidro escuro */
+.cinema-frame {
+  background: #000000;
+  border: 1px solid rgba(250, 250, 250, 0.11);
+  box-shadow:
+    0 32px 96px rgba(0, 0, 0, 0.92),
+    0 0 0 1px rgba(31, 75, 93, 0.16),
+    inset 0 1px 0 rgba(250, 250, 250, 0.06);
+}
+
+.barra-progresso {
+  width: 0%;
+}
+
+/* Indicador sutil de rolagem */
+@keyframes scrollPulse {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateY(6px);
+    opacity: 0.85;
+  }
+}
+
+.scroll-indicator {
+  animation: scrollPulse 2.4s ease-in-out infinite;
+}
+
+/* Respeito ao "reduzir movimento" do sistema e ao botão da página */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.reduced-motion-mode *,
+.reduced-motion-mode *::before,
+.reduced-motion-mode *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+
+html:has(.reduced-motion-mode) {
+  scroll-behavior: auto;
+}
+
+.reduced-motion-mode .scroll-indicator {
+  animation: none !important;
+  opacity: 0.5;
+}

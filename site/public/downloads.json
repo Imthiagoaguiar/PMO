@@ -1,0 +1,17 @@
+{
+  "versao": "1.0.0",
+  "plataformas": {
+    "macos": {
+      "url": null,
+      "arquivo": "KRONO-1.0.0-universal.dmg",
+      "tamanho_mb": null,
+      "sha256": null
+    },
+    "windows": {
+      "url": null,
+      "arquivo": "KRONO-1.0.0-x64-setup.exe",
+      "tamanho_mb": null,
+      "sha256": null
+    }
+  }
+}

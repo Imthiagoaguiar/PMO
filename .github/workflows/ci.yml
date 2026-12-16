@@ -95,6 +95,27 @@ jobs:
       - name: Vulnerabilidades nas dependências (npm audit)
         run: npm audit --omit=dev --audit-level=high
 
+  site:
+    name: Site de divulgação (build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: A página publicada sai com a política de segurança (CSP)
+        run: grep -q 'Content-Security-Policy' dist/index.html
+      - name: Vulnerabilidades nas dependências (npm audit)
+        run: npm audit --audit-level=high
+
   e2e:
     name: Navegador (Playwright)
     runs-on: ubuntu-latest
