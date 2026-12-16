@@ -1,0 +1,38 @@
+# Site de divulgação do KRONO num servidor (separado do sistema). Dentro da pasta site/:
+#   docker compose up -d --build
+# Variáveis (num arquivo .env ao lado deste, ou no ambiente):
+#   DOMINIO      vazio => HTTP na porta 80, para um balanceador/proxy na frente fazer o HTTPS (vários contêineres).
+#                krono.com.br => o contêiner tira o certificado HTTPS sozinho (um servidor, sem balanceador).
+#   PORTA_HTTP   porta do servidor ligada à 80 do contêiner (padrão 80). Para vários contêineres na mesma
+#                máquina, suba cada um com outra porta: PORTA_HTTP=8081 docker compose -p krono-site-2 up -d
+#   PORTA_HTTPS  idem para a 443 (só usada com DOMINIO).
+name: krono-site
+
+services:
+  site:
+    build: .
+    image: krono-site:latest
+    environment:
+      DOMINIO: ${DOMINIO:-:80}
+    ports:
+      - "${PORTA_HTTP:-80}:80"
+      - "${PORTA_HTTPS:-443}:443"
+      - "${PORTA_HTTPS:-443}:443/udp"
+    volumes:
+      # Lista de instaladores: edite public/downloads.json no servidor e vale na hora, sem gerar a imagem de novo.
+      - ./public/downloads.json:/srv/downloads.json:ro
+      # Instaladores servidos pelo próprio site (opcional): coloque os .dmg/.exe em site/instaladores/ e use
+      # "url": "instaladores/KRONO-1.0.0-universal.dmg" no downloads.json.
+      - ./instaladores:/srv/instaladores:ro
+      - caddy_data:/data  # certificados HTTPS: não apague
+      - caddy_config:/config
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

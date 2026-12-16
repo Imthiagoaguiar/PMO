@@ -21,7 +21,7 @@ export function TelaDaMarca({ children, className }: { children: React.ReactNode
       <div className="flex items-center gap-3 text-white">
         <Logo className="size-11" />
         <div>
-          <p className="text-3xl font-extrabold leading-none tracking-tight">OMPY</p>
+          <p className="text-3xl font-extrabold leading-none tracking-tight">KRONO</p>
           <p className="mt-1 text-sm text-white/70">Gestão de projetos, <span className="text-marca">da ideia à entrega</span></p>
         </div>
       </div>

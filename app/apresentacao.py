@@ -32,7 +32,7 @@ from app.config import settings
 from app.models import CorMarco, FarolPilar, FormaMarco, MarcoLinhaTempo, Projeto
 from app.schemas import CurvaS, Gargalos, PilarRead, ProjetoIndicadores, ResumoOrcamento
 
-OCEANO = RGBColor(0x1F, 0x4B, 0x5D)  # paleta OMPY: Ocean Blue, Aqua, Soft White e Charcoal (index.css)
+OCEANO = RGBColor(0x1F, 0x4B, 0x5D)  # paleta KRONO: Ocean Blue, Aqua, Soft White e Charcoal (index.css)
 AQUA = RGBColor(0x68, 0xCF, 0xEB)
 TEXTO = RGBColor(0x1F, 0x1E, 0x19)  # Charcoal
 FRACO = RGBColor(0x6B, 0x6B, 0x6B)
@@ -607,7 +607,7 @@ def gerar_pptx(d: DadosApresentacao, slides: Optional[Sequence[Any]] = None, mod
                 continue
             if not m.com_modelo and pedido.tipo != "capa":
                 _texto(slide, MARGEM, ALTURA - Inches(0.45), LARGURA - 2 * MARGEM, Inches(0.3),
-                       f"{_limpo(d.projeto.nome_projeto, 80)} · OMPY", 9, cor=FRACO)
+                       f"{_limpo(d.projeto.nome_projeto, 80)} · KRONO", 9, cor=FRACO)
             m.reposicionar(slide)
             if pedido.notas:
                 slide.notes_slide.notes_text_frame.text = _limpo(pedido.notas, 3000)

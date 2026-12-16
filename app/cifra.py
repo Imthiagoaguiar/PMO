@@ -34,6 +34,9 @@ from sqlalchemy.types import TypeDecorator
 
 from app.config import settings
 
+# "OMPY" (nome antigo do produto) em MAGICO, no sal do HKDF e na chave de dev é proposital: esses bytes entram
+# na cifra e no cabeçalho dos arquivos já gravados. Trocar por "KRONO" deixaria anexos, backups e campos cifrados
+# ilegíveis. São identificadores técnicos, como os serviços com.pmo.*, e não aparecem para ninguém.
 PREFIXO = "c1."
 KID_PLATAFORMA = 0  # dado sem empresa (ou gravado fora do ORM): chave da plataforma
 MAGICO = b"OMPYC1"

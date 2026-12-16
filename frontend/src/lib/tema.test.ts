@@ -20,9 +20,9 @@ describe("tema", () => {
 
   it("automático é o padrão e não fica salvo", () => {
     mudarTema("automatico")
-    expect(localStorage.getItem("ompy.aparencia")).toBeNull()
+    expect(localStorage.getItem("krono.aparencia")).toBeNull()
     expect(lerTema()).toBe("automatico")
-    localStorage.setItem("ompy.aparencia", "roxo")
+    localStorage.setItem("krono.aparencia", "roxo")
     expect(lerTema()).toBe("automatico")
   })
 
@@ -50,7 +50,7 @@ describe("tema", () => {
   it("recusa horário inválido ou igual nas duas pontas", () => {
     expect(mudarHorario({ escurece: "18:00", clareia: "18:00" })).toBe(false)
     expect(mudarHorario({ escurece: "25:00", clareia: "06:00" })).toBe(false)
-    localStorage.setItem("ompy.aparencia.horario", "lixo")
+    localStorage.setItem("krono.aparencia.horario", "lixo")
     expect(lerHorario()).toEqual(HORARIO_PADRAO)
   })
 
@@ -61,5 +61,17 @@ describe("tema", () => {
     const tema = await import("@/lib/tema")
     expect(localStorage.getItem("ompy.tema")).toBeNull()
     expect(tema.lerTema()).toBe("automatico")
+  })
+
+  it("a escolha guardada quando o produto se chamava OMPY continua valendo", async () => {
+    localStorage.setItem("ompy.aparencia", "escuro")
+    localStorage.setItem("ompy.aparencia.horario", "19:00-07:00")
+    const { vi } = await import("vitest")
+    vi.resetModules()
+    const tema = await import("@/lib/tema")
+    expect(tema.lerTema()).toBe("escuro")
+    expect(tema.lerHorario()).toEqual({ escurece: "19:00", clareia: "07:00" })
+    expect(localStorage.getItem("ompy.aparencia")).toBeNull()
+    expect(localStorage.getItem("ompy.aparencia.horario")).toBeNull()
   })
 })

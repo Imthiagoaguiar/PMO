@@ -40,14 +40,14 @@ def cenario(client, criar_usuario, login):
         db.add(outra)
         db.commit()
         outra_id = outra.id
-    criar_usuario("operador@ompy.com.br", PapelUsuario.ADMIN)
+    criar_usuario("operador@krono.com.br", PapelUsuario.ADMIN)
     criar_usuario("pmo@empresa.com.br", PapelUsuario.GERENTE)
     criar_usuario("leitor@empresa.com.br")
     criar_usuario("colega@empresa.com.br")
     criar_usuario("ti@empresa.com.br", PapelUsuario.ACESSOS)
     criar_usuario("ti@outra.com.br", PapelUsuario.ACESSOS, empresa_id=outra_id)
     h = {nome: login(email) for nome, email in {
-        "op": "operador@ompy.com.br", "pmo": "pmo@empresa.com.br", "leitor": "leitor@empresa.com.br",
+        "op": "operador@krono.com.br", "pmo": "pmo@empresa.com.br", "leitor": "leitor@empresa.com.br",
         "colega": "colega@empresa.com.br", "ti": "ti@empresa.com.br", "ti_outra": "ti@outra.com.br"}.items()}
     for cabecalho in h.values():  # o app chama /auth/me logo depois de entrar: é aí que a pessoa fica "online"
         assert client.get("/auth/me", headers=cabecalho).status_code == 200
@@ -192,7 +192,7 @@ def test_conversa_no_chamado(client, cenario):
     client.patch(f"/central/chamados/{chamado['id']}", json={"status": "aguardando_cliente"}, headers=h["op"])
     r = client.post(f"/suporte/chamados/{chamado['id']}/mensagens", json={"texto": "Obrigado!"}, headers=h["colega"])
     assert r.json()["status"] == "aberto"  # a resposta do cliente volta para a fila
-    assert [(m["autor_nome"], m["do_suporte"]) for m in r.json()["historico"]] == [("Suporte OMPY", True), ("colega", False)]
+    assert [(m["autor_nome"], m["do_suporte"]) for m in r.json()["historico"]] == [("Suporte KRONO", True), ("colega", False)]
     # TI/RH da empresa vê todos os chamados dela; o de outra empresa, nenhum.
     assert [c["id"] for c in client.get("/suporte/chamados", headers=h["ti"]).json()] == [chamado["id"]]
     assert client.get("/suporte/chamados", headers=h["ti_outra"]).json() == []

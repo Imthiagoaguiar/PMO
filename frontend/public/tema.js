@@ -5,10 +5,16 @@
 ;(function () {
   try {
     localStorage.removeItem("ompy.tema") // escolha da versão anterior: descartada (ver src/lib/tema.ts)
-    var tema = localStorage.getItem("ompy.aparencia")
+    // O produto se chamava OMPY: a escolha guardada com o nome antigo passa para as chaves novas.
+    ;["aparencia", "aparencia.horario"].forEach(function (nome) {
+      var antiga = localStorage.getItem("ompy." + nome)
+      if (antiga !== null && localStorage.getItem("krono." + nome) === null) localStorage.setItem("krono." + nome, antiga)
+      localStorage.removeItem("ompy." + nome)
+    })
+    var tema = localStorage.getItem("krono.aparencia")
     var escuro = tema === "escuro"
     if (tema !== "claro" && tema !== "escuro") {
-      var horas = /^(\d\d):(\d\d)-(\d\d):(\d\d)$/.exec(localStorage.getItem("ompy.aparencia.horario") || "") || [0, 18, 0, 6, 0]
+      var horas = /^(\d\d):(\d\d)-(\d\d):(\d\d)$/.exec(localStorage.getItem("krono.aparencia.horario") || "") || [0, 18, 0, 6, 0]
       var e = Number(horas[1]) * 60 + Number(horas[2])
       var c = Number(horas[3]) * 60 + Number(horas[4])
       var agora = new Date()

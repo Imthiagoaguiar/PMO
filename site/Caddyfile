@@ -1,0 +1,62 @@
+# Servidor do site de divulgação do KRONO (estático), separado do sistema.
+#
+# DOMINIO: vazio (padrão) => HTTP na porta 80, para ficar atrás de um balanceador/proxy que faz o HTTPS
+#          (o caso de vários contêineres). Um domínio (ex.: krono.com.br) => o próprio contêiner tira o
+#          certificado HTTPS (Let's Encrypt) e escuta nas portas 80 e 443.
+# SITE_ROOT: onde está o site compilado (no contêiner: /srv).
+{
+	admin off
+}
+
+# Cabeçalhos de segurança: em toda resposta, inclusive nas de erro.
+(seguranca) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		# Igual à que o build coloca no HTML, mais frame-ancestors (que só vale como cabeçalho).
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		-Server
+	}
+}
+
+# Checagem de saúde do Docker: porta interna, só de dentro do contêiner, igual com ou sem HTTPS.
+http://127.0.0.1:{$PORTA_SAUDE:8099} {
+	bind 127.0.0.1
+	respond "ok" 200
+}
+
+{$DOMINIO::80} {
+	encode zstd gzip
+	root * {$SITE_ROOT:/srv}
+
+	# Checagem de saúde para o balanceador.
+	respond /saude "ok" 200
+
+	# Arquivos com hash no nome nunca mudam: cache de 1 ano.
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+
+	# A página e a lista de instaladores mudam a cada versão: o navegador sempre confere.
+	@sempre_conferir path / /index.html /downloads.json
+	header @sempre_conferir Cache-Control "no-cache"
+
+	# Instaladores servidos pelo próprio site (pasta montada em /srv/instaladores).
+	@instaladores path /instaladores/*
+	header @instaladores {
+		Cache-Control "public, max-age=3600"
+		Content-Disposition "attachment"
+	}
+
+	import seguranca
+
+	handle_errors {
+		import seguranca
+		respond "{err.status_code} {err.status_text}"
+	}
+
+	file_server
+}

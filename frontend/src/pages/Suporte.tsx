@@ -182,7 +182,7 @@ export function Suporte() {
   const consulta = useQuery({ queryKey: ["suporte", "lista"], queryFn: () => api<ChamadoResumo[]>("/suporte/chamados") })
   return (
     <>
-      <Cabecalho titulo="Suporte" descricao="Problemas e dúvidas sobre o OMPY. O suporte nunca vê os seus projetos sem a sua autorização.">
+      <Cabecalho titulo="Suporte" descricao="Problemas e dúvidas sobre o KRONO. O suporte nunca vê os seus projetos sem a sua autorização.">
         <Button onClick={() => setNovo(true)}><Plus /> Abrir chamado</Button>
       </Cabecalho>
       {consulta.isPending ? <Carregando /> : consulta.isError ? <ErroCarregar erro={consulta.error} /> : consulta.data.length === 0 ? (

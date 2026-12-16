@@ -422,7 +422,7 @@ def cadastro(payload: CadastroConta, tarefas: BackgroundTasks, db: Session = Dep
 
     empresa = db.scalar(select(Empresa).where(Empresa.cnpj == payload.cnpj, Empresa.ativa.is_(True)))
     if empresa is None:
-        raise HTTPException(status_code=422, detail="Este CNPJ não usa o OMPY. Fale com o TI/RH da sua empresa.")
+        raise HTTPException(status_code=422, detail="Este CNPJ não usa o KRONO. Fale com o TI/RH da sua empresa.")
     email = str(payload.email).strip().lower()
     acessos.exigir_dominio(empresa, email)
     acessos.validar_senha(payload.senha, email, payload.nome)

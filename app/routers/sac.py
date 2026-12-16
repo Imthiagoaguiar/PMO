@@ -1,6 +1,6 @@
 """
 Entrada de e-mails do SAC (webhook): o encaminhador de e-mails (CloudMailin, Mailgun, Postmark, um Apps Script...)
-manda cada e-mail recebido em sac@... para POST /sac/email com o header X-OMPY-SAC-Token.
+manda cada e-mail recebido em sac@... para POST /sac/email com o header X-KRONO-SAC-Token.
 
 O agente do SAC reconhece a empresa pelo remetente: se for de uma empresa cliente, o chamado é criado na hora (e
 triado); senão, a mensagem fica na caixa de entrada da central para o operador decidir.
@@ -27,7 +27,7 @@ limite_emails = LimitadorTaxa("sac-email", max_requisicoes=120, janela_segundos=
 
 @router.post("/email", status_code=status.HTTP_202_ACCEPTED, dependencies=[Depends(limite_emails)])
 def receber_email(payload: EmailSac, tarefas: BackgroundTasks, db: Session = Depends(get_db),
-                  token: Optional[str] = Header(None, alias="X-OMPY-SAC-Token")) -> dict:
+                  token: Optional[str] = Header(None, alias="X-KRONO-SAC-Token")) -> dict:
     if not settings.sac_webhook_token or not token or not hmac.compare_digest(token, settings.sac_webhook_token):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Não autenticado.")
     mensagem = MensagemSac(canal="email", remetente=payload.de.strip()[:320], assunto=(payload.assunto or "").strip()[:500] or None,

@@ -25,7 +25,7 @@ test("cliente abre chamado e autoriza; o operador atende pela central com o mapa
   await page.context().clearCookies() // sai da sessão da Eva
   await entrar(page, "admin@e2e.com")
   await page.getByRole("link", { name: "Central" }).click()
-  await expect(page.getByText("Central OMPY")).toBeVisible()
+  await expect(page.getByText("Central KRONO")).toBeVisible()
   await expect(page.getByText("Pessoas online").first()).toBeVisible()
   await expect(page.getByText(/ao vivo ·/)).toBeVisible()
   await expect(page.locator(".leaflet-container")).toBeVisible()

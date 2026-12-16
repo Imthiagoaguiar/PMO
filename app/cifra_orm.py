@@ -14,8 +14,8 @@ from sqlalchemy.orm.attributes import set_committed_value
 
 from app import cifra
 
-_CHAVE_CACHE = "ompy_empresa_de"
-_CHAVE_TROCAS = "ompy_trocas_pendentes"
+_CHAVE_CACHE = "krono_empresa_de"
+_CHAVE_TROCAS = "krono_trocas_pendentes"
 
 
 def _consultar(conexao: Any, sessao: Optional[Session], sql: str, ident: Optional[int]) -> Optional[int]:
@@ -75,14 +75,14 @@ def _antes(mapper: Any, conexao: Any, alvo: Any) -> None:
         estado.dict[chave] = cifra.cifrar_valor(tipo, valor, empresa)
         claros[chave] = valor
     if claros:
-        alvo.__dict__["_ompy_claros"] = claros
+        alvo.__dict__["_krono_claros"] = claros
         sessao = object_session(alvo)
         if sessao is not None:
             sessao.info.setdefault(_CHAVE_TROCAS, []).append(alvo)
 
 
 def _restaurar(alvo: Any) -> None:
-    claros = alvo.__dict__.pop("_ompy_claros", None)
+    claros = alvo.__dict__.pop("_krono_claros", None)
     for chave, valor in (claros or {}).items():
         set_committed_value(alvo, chave, valor)
 
@@ -108,7 +108,7 @@ def registrar(Base: Any) -> None:
     def _desfazer(sessao: Session, _transacao: Any) -> None:
         # Flush que falhou no meio: o objeto não fica com o texto cifrado na mão da aplicação.
         for alvo in sessao.info.pop(_CHAVE_TROCAS, []):
-            claros = alvo.__dict__.pop("_ompy_claros", None)
+            claros = alvo.__dict__.pop("_krono_claros", None)
             for chave, valor in (claros or {}).items():
                 alvo.__dict__[chave] = valor
         sessao.info.pop(_CHAVE_CACHE, None)

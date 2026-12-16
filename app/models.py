@@ -1016,7 +1016,7 @@ class Ocorrencia(Base):
 
 class Presenca(Base):
     """
-    Período em que a pessoa esteve usando o OMPY (de um IP): começa na primeira requisição, `fim` avança a cada
+    Período em que a pessoa esteve usando o KRONO (de um IP): começa na primeira requisição, `fim` avança a cada
     minuto de uso; 30 min parado (ou sair) encerra. Base dos indicadores "logados agora" e "tempo médio".
     """
 

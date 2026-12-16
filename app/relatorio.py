@@ -36,7 +36,7 @@ MAX_TAREFAS_LINHA_DO_TEMPO = 60
 LINHAS_POR_BLOCO = 30
 
 COR_PRIMARIA = colors.HexColor("#1d4ed8")  # séries "realizado" dos gráficos
-COR_MARCA = colors.HexColor("#1f4b5d")  # paleta OMPY: Ocean Blue, Aqua, Soft White e Charcoal (index.css)
+COR_MARCA = colors.HexColor("#1f4b5d")  # paleta KRONO: Ocean Blue, Aqua, Soft White e Charcoal (index.css)
 COR_AQUA = colors.HexColor("#68cfeb")
 COR_TEXTO_FRACO = colors.HexColor("#6b6b6b")
 COR_BORDA = colors.HexColor("#e5e5e5")
@@ -664,14 +664,14 @@ def gerar_pdf(d: DadosRelatorio) -> bytes:
     nome = _limpo(d.projeto.nome_projeto)
     documento = SimpleDocTemplate(
         buffer, pagesize=A4, leftMargin=MARGEM, rightMargin=MARGEM, topMargin=MARGEM, bottomMargin=MARGEM,
-        title=f"Relatório - {nome}", author=_limpo(d.gerado_por), subject="Relatório do projeto", creator="OMPY",
+        title=f"Relatório - {nome}", author=_limpo(d.gerado_por), subject="Relatório do projeto", creator="KRONO",
     )
 
     def _rodape(canvas: Any, doc: Any) -> None:
         canvas.saveState()
         canvas.setFont("Helvetica", 7)
         canvas.setFillColor(COR_TEXTO_FRACO)
-        canvas.drawString(MARGEM, MARGEM / 2, "OMPY · " + (nome if len(nome) <= 80 else nome[:79] + "…"))
+        canvas.drawString(MARGEM, MARGEM / 2, "KRONO · " + (nome if len(nome) <= 80 else nome[:79] + "…"))
         canvas.drawRightString(A4[0] - MARGEM, MARGEM / 2, f"Página {doc.page}")
         canvas.restoreState()
 

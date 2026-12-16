@@ -83,7 +83,7 @@ export function Login() {
           <>
             <CardHeader>
               <CardTitle className="text-xl">Entrar</CardTitle>
-              <CardDescription>Use seu e-mail e senha do OMPY.</CardDescription>
+              <CardDescription>Use seu e-mail e senha do KRONO.</CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={enviarSenha} className="grid gap-4">

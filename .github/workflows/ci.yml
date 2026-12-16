@@ -115,6 +115,25 @@ jobs:
         run: grep -q 'Content-Security-Policy' dist/index.html
       - name: Vulnerabilidades nas dependências (npm audit)
         run: npm audit --audit-level=high
+      - name: Contêiner do site sobe, fica saudável e manda os cabeçalhos de segurança
+        run: |
+          set -e
+          PORTA_HTTP=8080 PORTA_HTTPS=8443 docker compose up -d --build
+          for i in $(seq 1 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q site)")" = healthy ] && break
+            sleep 2
+          done
+          docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q site)" | grep -qx healthy
+          curl -sf http://localhost:8080/ | grep -q 'Da ideia à entrega'
+          curl -sfI http://localhost:8080/ | grep -qi "content-security-policy: default-src 'self'"
+          curl -sfI http://localhost:8080/ | grep -qi "x-frame-options: DENY"
+          curl -sf http://localhost:8080/downloads.json | grep -q '"plataformas"'
+          curl -sf http://localhost:8080/saude | grep -qx ok
+          curl -sI http://localhost:8080/nao-existe | grep -qi "x-content-type-options: nosniff"
+          ! curl -sI http://localhost:8080/ | grep -qi "^server:"
+      - name: Logs do contêiner (se falhar)
+        if: failure()
+        run: docker compose logs --tail 80
 
   e2e:
     name: Navegador (Playwright)

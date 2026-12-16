@@ -126,7 +126,7 @@ class Settings(BaseSettings):
     # (admin) só vê um projeto quando o cliente autoriza, e só para ler (acesso de suporte, com prazo).
     operador_ve_conteudo: bool = True
     # Agente do SAC: o webhook de e-mail (POST /sac/email) só aceita quem manda este segredo no header
-    # X-OMPY-SAC-Token. Vazio = webhook desligado. Gere com: python -c "import secrets; print(secrets.token_urlsafe(32))"
+    # X-KRONO-SAC-Token. Vazio = webhook desligado. Gere com: python -c "import secrets; print(secrets.token_urlsafe(32))"
     sac_webhook_token: Optional[str] = None
 
     # Mente pensante (Claude, Managed Agents da Anthropic): só código e bugs, nunca dados de cliente.
@@ -173,7 +173,7 @@ class Settings(BaseSettings):
 
     resend_api_key: Optional[str] = None
     # Em teste, o Resend só entrega a partir de onboarding@resend.dev (e só para o e-mail da sua conta).
-    email_remetente: str = "OMPY <onboarding@resend.dev>"
+    email_remetente: str = "KRONO <onboarding@resend.dev>"
     # Endereço do front usado nos links dos e-mails (redefinição de senha). Padrão: a 1ª de CORS_ORIGENS.
     frontend_url: Optional[str] = None
     redefinicao_senha_minutos: int = Field(30, ge=5, le=24 * 60)

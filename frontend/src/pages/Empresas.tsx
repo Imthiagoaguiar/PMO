@@ -149,7 +149,7 @@ export function Empresas() {
   })
   return (
     <>
-      <Cabecalho titulo="Empresas" descricao="Clientes do OMPY. Aqui só aparecem dados de cadastro e quantidades, nunca os projetos.">
+      <Cabecalho titulo="Empresas" descricao="Clientes do KRONO. Aqui só aparecem dados de cadastro e quantidades, nunca os projetos.">
         <Button onClick={() => setNova(true)}><Plus /> Nova empresa</Button>
       </Cabecalho>
       {consulta.isPending ? <Carregando /> : consulta.isError ? <ErroCarregar erro={consulta.error} /> : consulta.data.length === 0 ? (

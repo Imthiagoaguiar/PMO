@@ -69,13 +69,13 @@ def enviar_redefinicao_senha(destinatario: str, nome_destinatario: str, link: st
     pessoa_html, link_html = html.escape(_linha_unica(nome_destinatario)), html.escape(link, quote=True)
     return _enviar(
         destinatario,
-        "Redefinição de senha do OMPY",
+        "Redefinição de senha do KRONO",
         f"<p>Olá, {pessoa_html}.</p>"
-        "<p>Recebemos um pedido para redefinir a sua senha do OMPY.</p>"
+        "<p>Recebemos um pedido para redefinir a sua senha do KRONO.</p>"
         f'<p><a href="{link_html}">Criar uma nova senha</a></p>'
         f"<p>O link vale por {minutos} minutos e só pode ser usado uma vez. "
         "Se você não pediu, ignore este e-mail: a sua senha continua a mesma.</p>",
-        f"Olá, {nome_destinatario}.\n\nRecebemos um pedido para redefinir a sua senha do OMPY.\n"
+        f"Olá, {nome_destinatario}.\n\nRecebemos um pedido para redefinir a sua senha do KRONO.\n"
         f"Crie uma nova senha em: {link}\n\nO link vale por {minutos} minutos e só pode ser usado uma vez. "
         "Se você não pediu, ignore este e-mail: a sua senha continua a mesma.",
         "redefinição de senha",
@@ -89,11 +89,11 @@ def enviar_conta_pendente(destinatario: str, nome_destinatario: str, nome_pessoa
     email_html = html.escape(_linha_unica(email_pessoa))
     return _enviar(
         destinatario,
-        "OMPY: conta nova esperando aprovação",
-        f"<p>Olá, {pessoa_html}.</p><p><strong>{quem_html}</strong> ({email_html}) pediu acesso ao OMPY da sua empresa.</p>"
+        "KRONO: conta nova esperando aprovação",
+        f"<p>Olá, {pessoa_html}.</p><p><strong>{quem_html}</strong> ({email_html}) pediu acesso ao KRONO da sua empresa.</p>"
         f'<p><a href="{html.escape(link, quote=True)}">Aprovar ou recusar</a></p>'
         "<p>Só aprove quem você reconhece como funcionário da empresa.</p>",
-        f"Olá, {nome_destinatario}.\n\n{nome_pessoa} ({email_pessoa}) pediu acesso ao OMPY da sua empresa.\n"
+        f"Olá, {nome_destinatario}.\n\n{nome_pessoa} ({email_pessoa}) pediu acesso ao KRONO da sua empresa.\n"
         f"Aprove ou recuse em: {link}\n\nSó aprove quem você reconhece como funcionário da empresa.",
         "conta pendente",
     )
@@ -104,10 +104,10 @@ def enviar_conta_aprovada(destinatario: str, nome_destinatario: str) -> bool:
     pessoa_html = html.escape(_linha_unica(nome_destinatario))
     return _enviar(
         destinatario,
-        "OMPY: sua conta foi aprovada",
-        f"<p>Olá, {pessoa_html}.</p><p>O TI/RH da sua empresa aprovou o seu acesso ao OMPY.</p>"
+        "KRONO: sua conta foi aprovada",
+        f"<p>Olá, {pessoa_html}.</p><p>O TI/RH da sua empresa aprovou o seu acesso ao KRONO.</p>"
         f'<p><a href="{html.escape(link, quote=True)}">Entrar</a></p>',
-        f"Olá, {nome_destinatario}.\n\nO TI/RH da sua empresa aprovou o seu acesso ao OMPY.\nEntre em: {link}",
+        f"Olá, {nome_destinatario}.\n\nO TI/RH da sua empresa aprovou o seu acesso ao KRONO.\nEntre em: {link}",
         "conta aprovada",
     )
 
@@ -134,10 +134,10 @@ def enviar_lembrete_atrasadas(destinatario: str, nome_destinatario: str, tarefas
     )
     mais = f"<p>…e mais {quantidade - 50} tarefa(s).</p>" if quantidade > 50 else ""
     rodape = ("Você recebe este lembrete a cada 4 horas em dias úteis enquanto houver tarefas atrasadas. "
-              "Para pausar por um dia: no OMPY, menu do seu nome → Silenciar lembretes.")
+              "Para pausar por um dia: no KRONO, menu do seu nome → Silenciar lembretes.")
     return _enviar(
         destinatario,
-        f"OMPY: você tem {quantidade} tarefa(s) atrasada(s)",
+        f"KRONO: você tem {quantidade} tarefa(s) atrasada(s)",
         f"<p>Olá, {html.escape(pessoa)}.</p><p>Estas tarefas sob sua responsabilidade passaram do prazo:</p>"
         "<table cellpadding='6' style='border-collapse:collapse'><tr><th align='left'>Tarefa</th>"
         "<th align='left'>Projeto</th><th align='left'>Prazo</th><th align='left'>Atraso</th><th align='left'>Feito</th></tr>"

@@ -23,7 +23,7 @@ export function Termos() {
       <Card className="w-full max-w-3xl">
         <CardHeader>
           <CardTitle className="text-xl">Termos de uso e privacidade</CardTitle>
-          <CardDescription>Como o OMPY trata os dados da sua empresa. Versão de 29/11/2026.</CardDescription>
+          <CardDescription>Como o KRONO trata os dados da sua empresa. Versão de 29/11/2026.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-6">
           <Secao titulo="1. Os projetos são da sua empresa">
@@ -36,16 +36,16 @@ export function Termos() {
               cifrados com uma chave exclusiva da sua empresa. Quem obtiver só o banco de dados, um backup ou o disco não consegue lê-los.</p>
           </Secao>
           <Secao titulo="3. O suporte só vê o seu projeto com autorização">
-            <p>Para resolver um chamado, o suporte do OMPY pode pedir para ver um projeto. Só quem edita o projeto pode autorizar, por um prazo
+            <p>Para resolver um chamado, o suporte do KRONO pode pedir para ver um projeto. Só quem edita o projeto pode autorizar, por um prazo
               (4, 24 ou 72 horas), e pode cortar o acesso a qualquer momento. O acesso é somente leitura, e cada entrada do suporte fica registrada no
               histórico do projeto.</p>
           </Secao>
           <Secao titulo="4. Rastreador de erros">
-            <p>O OMPY tem um rastreador de erros que funciona em segundo plano, sem nada para você ver ou fazer. Ele serve só para encontrarmos e
+            <p>O KRONO tem um rastreador de erros que funciona em segundo plano, sem nada para você ver ou fazer. Ele serve só para encontrarmos e
               corrigirmos falhas do sistema. Quando algo quebra (um erro no servidor ou uma tela que não abre), ele registra:</p>
             <ul className="list-disc space-y-1 pl-5">
               <li>o tipo do erro e a mensagem técnica, já limpa: textos entre aspas, números, e-mails e endereços são trocados por marcadores;</li>
-              <li>a pilha de chamadas, ou seja, em que parte do código do OMPY o erro aconteceu;</li>
+              <li>a pilha de chamadas, ou seja, em que parte do código do KRONO o erro aconteceu;</li>
               <li>a tela onde aconteceu (sem os números de identificação), a versão do sistema e o navegador;</li>
               <li>o endereço IP, para estimar a cidade, e a empresa, quando você está logado.</li>
             </ul>
@@ -59,7 +59,7 @@ export function Termos() {
             <p>As mensagens dos chamados de suporte (o que você escreve ao suporte e os e-mails enviados ao SAC) são lidas por uma IA de terceiro
               (Groq), que resume, classifica e sugere uma resposta ao atendente. Uma pessoa sempre decide o que é respondido. Nada dos seus
               projetos é enviado junto.</p>
-            <p>Para corrigir o código do OMPY, usamos uma IA de terceiro (Claude, da Anthropic). Ela recebe apenas o código-fonte do OMPY e os
+            <p>Para corrigir o código do KRONO, usamos uma IA de terceiro (Claude, da Anthropic). Ela recebe apenas o código-fonte do KRONO e os
               erros do rastreador já limpos: nunca chamados, nomes de empresas, pessoas, IPs ou conteúdo de projetos.</p>
           </Secao>
           <Secao titulo="7. Seus direitos (LGPD)">

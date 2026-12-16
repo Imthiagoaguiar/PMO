@@ -23,3 +23,7 @@ deploy/.env.producao
 e2e/.resultados/
 e2e/.relatorio/
 dados/
+
+# Instaladores do app (pesados): ficam no servidor, fora do git.
+site/instaladores/*
+!site/instaladores/.gitkeep

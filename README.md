@@ -1,8 +1,10 @@
-# OMPY
+# KRONO
 
 Gestão de projetos, da ideia à entrega (PMO para projetos Waterfall). Paleta Ocean Blue (#1F4B5D), Aqua (#68CFEB), Soft White (#FAFAFA) e Charcoal (#1F1E19), no sistema, no PDF e no
 PowerPoint (as variáveis ficam em `frontend/src/index.css`); a logo é uma lâmpada Aqua, a "ideia" (`frontend/src/components/Logo.tsx` e `frontend/public/favicon.svg`).
 Os nomes técnicos continuam `pmo` (pasta, pacote do front, serviços `com.pmo.*`): trocar só a marca não exige migrar nada.
+O produto se chamava OMPY: o nome antigo ficou só nos identificadores da criptografia (`app/cifra.py`), que não podem
+mudar sem deixar os arquivos e campos já cifrados ilegíveis.
 
 - `app/` — API: FastAPI + SQLAlchemy (PostgreSQL) + Pandas
 - `frontend/` — React + TypeScript (Vite, Tailwind, shadcn/ui, TanStack Query)
@@ -434,7 +436,7 @@ Uma pessoa sempre decide. Os agentes sugerem, organizam e investigam.
 
 **2. Agente do SAC (Groq, gratuito)** — `app/sac.py`
 - **Mensagem colada:** o botão **Ler mensagem do SAC** recebe o e-mail, a mensagem de WhatsApp ou a anotação da ligação. O agente reconhece a empresa e a pessoa pelo e-mail e monta o chamado (assunto, descrição, gravidade, categoria) para você conferir.
-- **E-mail encaminhado:** `POST /sac/email`, com o header `X-OMPY-SAC-Token` igual ao `SAC_WEBHOOK_TOKEN`.
+- **E-mail encaminhado:** `POST /sac/email`, com o header `X-KRONO-SAC-Token` igual ao `SAC_WEBHOOK_TOKEN`.
   - O corpo é `{"de", "assunto", "texto"}`. Mapeie o seu encaminhador (CloudMailin, Mailgun, Postmark, Apps Script) para esse formato.
   - Remetente de uma empresa cliente: o chamado é criado e triado sozinho.
   - Remetente desconhecido: a mensagem vai para a **Caixa do SAC**, para você decidir.
@@ -522,6 +524,27 @@ npm run preview   # serve o dist/ em http://localhost:5180, igual ao publicado
   site é ignorado.
 - A aba (macOS ou Windows) já vem escolhida pelo sistema de quem visita.
 - O botão "Animação ativa" e o "reduzir movimento" do sistema param o fundo animado e o teaser.
+
+**Publicar com Docker** (servidores próprios, separados do sistema). A pasta `site/` é independente: basta copiá-la
+(ou clonar o repositório) no servidor.
+
+```bash
+cd site
+docker compose up -d --build                         # HTTP na porta 80, atrás de um balanceador com HTTPS
+DOMINIO=krono.com.br docker compose up -d --build    # um servidor só: o contêiner tira o certificado HTTPS
+```
+
+- **Vários contêineres:** suba um por servidor (ou vários na mesma máquina, cada um numa porta:
+  `PORTA_HTTP=8081 docker compose -p krono-site-2 up -d`) e aponte o balanceador para eles. A checagem de saúde para
+  o balanceador é `GET /saude` (responde `ok`). O contêiner tem também a sua própria (`HEALTHCHECK` do Docker).
+- **Sem Docker Compose:** `docker build -t krono-site site/` e `docker run -d -p 80:80 krono-site`.
+- **Instaladores:** podem ficar fora (link https no `downloads.json`) ou no próprio site: coloque os arquivos em
+  `site/instaladores/` (fica fora do git) e use `"url": "instaladores/KRONO-1.0.0-universal.dmg"`. Com vários
+  contêineres, cada servidor precisa ter os arquivos.
+- **Trocar de versão sem gerar a imagem:** o compose monta `site/public/downloads.json` dentro do contêiner. Edite no
+  servidor e vale na hora.
+- O contêiner roda com o sistema de arquivos só de leitura, sem permissões extras do Linux além de abrir as portas
+  80/443, e manda os mesmos cabeçalhos de segurança do sistema (CSP, HSTS, X-Frame-Options...), inclusive nas páginas de erro.
 
 ## CI
 
