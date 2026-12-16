@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 
@@ -8,7 +9,9 @@ const CSP = [
   "script-src 'self'",
   "style-src 'self'",
   "img-src 'self' data:",
-  "connect-src 'self'",
+  // A API do sistema fica em outro endereço (config.json). Aqui vale qualquer https (e a API local, em teste);
+  // no servidor, o cabeçalho do Caddy restringe ao endereço exato da API.
+  "connect-src 'self' https: http://localhost:8000",
   "font-src 'self'",
   "object-src 'none'",
   "base-uri 'none'",
@@ -27,4 +30,9 @@ export default defineConfig({
   // Caminhos relativos: o site funciona na raiz de um domínio ou numa subpasta.
   base: './',
   plugins: [tailwindcss(), cspNoBuild],
+  build: {
+    rollupOptions: {
+      input: { inicio: resolve(import.meta.dirname, 'index.html'), cadastro: resolve(import.meta.dirname, 'cadastro.html') },
+    },
+  },
 });

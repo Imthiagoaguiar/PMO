@@ -4,6 +4,9 @@
 #          (o caso de vários contêineres). Um domínio (ex.: krono.com.br) => o próprio contêiner tira o
 #          certificado HTTPS (Let's Encrypt) e escuta nas portas 80 e 443.
 # SITE_ROOT: onde está o site compilado (no contêiner: /srv).
+# API_URL: endereço público da API do sistema, com o /api (ex.: https://app.krono.com.br/api). O cadastro de
+#          empresa chama a API daí; vazio = o formulário avisa que o cadastro está indisponível.
+# APP_URL: endereço do sistema (ex.: https://app.krono.com.br), para o link dos termos de uso.
 {
 	admin off
 }
@@ -18,7 +21,7 @@
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()"
 		Cross-Origin-Opener-Policy "same-origin"
 		# Igual à que o build coloca no HTML, mais frame-ancestors (que só vale como cabeçalho).
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' {$API_URL}/; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 		-Server
 	}
 }
@@ -36,12 +39,17 @@ http://127.0.0.1:{$PORTA_SAUDE:8099} {
 	# Checagem de saúde para o balanceador.
 	respond /saude "ok" 200
 
+	# Onde ficam a API e o sistema: vem das variáveis do contêiner (não precisa gerar a imagem de novo).
+	@config path /config.json
+	header @config Content-Type "application/json; charset=utf-8"
+	respond @config `{"api": "{$API_URL}", "app": "{$APP_URL}"}` 200
+
 	# Arquivos com hash no nome nunca mudam: cache de 1 ano.
 	@assets path /assets/*
 	header @assets Cache-Control "public, max-age=31536000, immutable"
 
 	# A página e a lista de instaladores mudam a cada versão: o navegador sempre confere.
-	@sempre_conferir path / /index.html /downloads.json
+	@sempre_conferir path / /index.html /cadastro.html /downloads.json /config.json
 	header @sempre_conferir Cache-Control "no-cache"
 
 	# Instaladores servidos pelo próprio site (pasta montada em /srv/instaladores).

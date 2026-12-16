@@ -10,6 +10,9 @@ import { Input } from "@/components/ui/input"
 import { ApiError } from "@/lib/api"
 import { useAuth } from "@/lib/auth"
 
+// Site de divulgação (onde a empresa se cadastra e escolhe o plano). Sem VITE_SITE_URL, em dev usa o local.
+const SITE = ((import.meta.env.VITE_SITE_URL as string | undefined) ?? (import.meta.env.DEV ? "http://localhost:5190" : "")).replace(/\/$/, "")
+
 function mensagem(err: unknown) {
   return err instanceof ApiError ? err.message : "Não foi possível entrar."
 }
@@ -103,6 +106,14 @@ export function Login() {
                 <p className="text-center text-sm text-muted-foreground">
                   Primeiro acesso? <Link to="/cadastro" className="font-medium text-foreground underline-offset-4 hover:underline">Criar conta</Link>
                 </p>
+                {SITE && (
+                  <p className="text-center text-sm text-muted-foreground">
+                    Empresa nova?{" "}
+                    <a href={`${SITE}/cadastro.html`} className="font-medium text-foreground underline-offset-4 hover:underline">
+                      Cadastre no site
+                    </a>
+                  </p>
+                )}
                 <Link to="/termos" className="text-center text-xs text-muted-foreground hover:underline">Termos de uso e privacidade</Link>
               </form>
             </CardContent>

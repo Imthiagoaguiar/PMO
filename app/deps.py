@@ -116,6 +116,10 @@ def get_usuario_sessao(
             usuario = services.usuario_do_clerk(db, identidade)
         except services.AcessoNegado as exc:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
+        # No login próprio isso é conferido ao entrar (e desativar a empresa derruba as sessões); no Clerk não há
+        # "entrar" do nosso lado, então confere aqui.
+        if (motivo := services.empresa_fora(db, usuario)) is not None:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=motivo)
     else:
         try:
             acesso = decodificar_access_token(token)

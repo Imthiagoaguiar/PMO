@@ -13,15 +13,16 @@ O front guarda o access token só em memória e chama /auth/refresh ao recarrega
 import hmac
 import logging
 from datetime import timedelta
-from typing import Optional, Union
+from typing import List, Optional, Union
 
 from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Request, Response, status
+from sqlalchemy.exc import IntegrityError
 import jwt
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app import auditoria, dois_fatores, presenca, senhas, services
+from app import auditoria, dois_fatores, planos, presenca, senhas, services
 from app.config import settings
 from app.database import get_db
 from app.deps import get_usuario_atual, get_usuario_sessao
@@ -33,6 +34,7 @@ from app.rate_limit import (
     limite_config_2fa,
     limite_esqueci_senha,
     limite_cadastro,
+    limite_cadastro_empresa,
     limite_esqueci_senha_email,
     limite_login,
     limite_login_2fa,
@@ -43,6 +45,8 @@ from app.schemas import (
     SENHA_MAX,
     AlterarSenha,
     CadastroConta,
+    CadastroEmpresa,
+    EmpresaDoUsuario,
     CodigoDoisFatores,
     CodigosRecuperacao,
     ConfiguracaoDoisFatores,
@@ -52,10 +56,12 @@ from app.schemas import (
     EsqueciSenha,
     LoginDoisFatores,
     PedidoRecebido,
+    PlanoRead,
     RedefinirSenhaPorLink,
     SilenciarLembretes,
     StatusDoisFatores,
     TokenResposta,
+    UsuarioLogado,
     UsuarioRead,
 )
 from app.security import (
@@ -191,6 +197,9 @@ def login(
         # Só depois da senha certa (por fora não dá para saber se um e-mail tem conta pendente).
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
                             detail="Sua conta ainda aguarda a aprovação do TI/RH da sua empresa.")
+    if senha_correta and not motivo_barrado and usuario.ativo and (fora := services.empresa_fora(db, usuario)):
+        # Empresa aguardando ativação ou suspensa: também só depois da senha certa.
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=fora)
     if motivo_barrado or not senha_correta or not usuario.ativo:
         if motivo_barrado:
             # Tentativa durante o bloqueio: registra, mas não conta de novo (não prolonga o bloqueio).
@@ -348,10 +357,19 @@ def logout(
     _apagar_cookie(response)
 
 
-@router.get("/me", response_model=UsuarioRead)
-def usuario_logado(usuario: Usuario = Depends(get_usuario_sessao)) -> Usuario:
-    """`trocar_senha: true` -> o front deve mostrar só a tela de troca de senha."""
-    return usuario
+@router.get("/me", response_model=UsuarioLogado)
+def usuario_logado(usuario: Usuario = Depends(get_usuario_sessao), db: Session = Depends(get_db)) -> UsuarioLogado:
+    """
+    `trocar_senha: true` -> o front deve mostrar só a tela de troca de senha. `empresa` traz o plano: o sistema
+    descobre a empresa e o plano pelo login (e-mail e senha), sem a pessoa informar nada.
+    """
+    eu = UsuarioLogado.model_validate(UsuarioRead.model_validate(usuario).model_dump())
+    if usuario.empresa_id is not None and (empresa := db.get(Empresa, usuario.empresa_id)) is not None:
+        plano = planos.do_codigo(empresa.plano)
+        eu.empresa = EmpresaDoUsuario(nome=empresa.nome, plano=plano.codigo, plano_nome=plano.nome,
+                                      limite_pessoas=plano.limite_pessoas,
+                                      pessoas_ativas=planos.pessoas_ativas(db, empresa.id))
+    return eu
 
 
 @router.post("/alterar-senha", status_code=status.HTTP_204_NO_CONTENT)
@@ -440,6 +458,80 @@ def cadastro(payload: CadastroConta, tarefas: BackgroundTasks, db: Session = Dep
                                                Usuario.ativo.is_(True), Usuario.aguardando_aprovacao.is_(False))):
         tarefas.add_task(notificacoes.enviar_conta_pendente, ti.email, ti.nome, novo.nome, novo.email)
     return PedidoRecebido(mensagem=MENSAGEM_CADASTRO)
+
+
+# ---------- Cadastro da empresa pelo site ----------
+
+# E-mail pessoal não serve: o domínio do e-mail é o que liga os colegas à empresa (eles pedem conta com ele).
+PROVEDORES_GRATUITOS = frozenset({
+    "gmail.com", "googlemail.com", "hotmail.com", "hotmail.com.br", "outlook.com", "outlook.com.br", "live.com",
+    "msn.com", "yahoo.com", "yahoo.com.br", "ymail.com", "icloud.com", "me.com", "mac.com", "aol.com", "bol.com.br",
+    "uol.com.br", "terra.com.br", "ig.com.br", "globo.com", "globomail.com", "zipmail.com.br", "r7.com",
+    "protonmail.com", "proton.me", "pm.me", "gmx.com", "gmx.net", "yandex.com", "mail.com", "tutanota.com", "zoho.com",
+})
+
+MENSAGEM_EMPRESA_RECEBIDA = (
+    "Recebemos o cadastro da sua empresa. Vamos conferir os dados e você recebe um e-mail quando o acesso for "
+    "ativado. Depois é só baixar o KRONO e entrar com o seu e-mail e senha."
+)
+
+
+@router.get("/planos", response_model=List[PlanoRead])
+def listar_planos() -> List[PlanoRead]:
+    """Planos do KRONO (público: o site de divulgação mostra esta lista e usa no cadastro)."""
+    return [PlanoRead(codigo=p.codigo, nome=p.nome, limite_pessoas=p.limite_pessoas, descricao=p.descricao)
+            for p in planos.PLANOS.values()]
+
+
+@router.post("/cadastro-empresa", response_model=PedidoRecebido, status_code=status.HTTP_202_ACCEPTED,
+             dependencies=[Depends(limite_cadastro_empresa)])
+def cadastro_empresa(payload: CadastroEmpresa, tarefas: BackgroundTasks, db: Session = Depends(get_db)) -> PedidoRecebido:
+    """
+    Empresa nova pelo site: cria a empresa (aguardando ativação, com o plano escolhido e o domínio do e-mail de quem
+    cadastra) e a conta dessa pessoa, que vira o TI/RH da empresa. Ninguém entra até o operador ativar.
+    E-mail que já tem conta recebe a mesma resposta, sem criar nada (não revela quem existe).
+    """
+    from app import acessos
+
+    if payload.site:  # armadilha preenchida: robô. Responde igual e não grava nada.
+        return PedidoRecebido(mensagem=MENSAGEM_EMPRESA_RECEBIDA)
+    email = str(payload.email).strip().lower()
+    dominio = acessos.dominio_do_email(email)
+    if dominio in PROVEDORES_GRATUITOS:
+        raise HTTPException(status_code=422, detail="Use o seu e-mail da empresa (não vale e-mail pessoal, como Gmail ou "
+                                                    "Hotmail): é pelo domínio dele que os colegas entram na empresa.")
+    acessos.validar_senha(payload.senha, email, payload.nome)
+    if db.scalar(select(Empresa.id).where(Empresa.cnpj == payload.cnpj)) is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="Este CNPJ já usa o KRONO. Peça a sua conta ao TI/RH da empresa, pela tela de "
+                                   "cadastro do próprio sistema.")
+    if any(dominio in (dominios or []) for dominios in db.scalars(select(Empresa.dominios))):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="Este domínio de e-mail já está ligado a outra empresa no KRONO. Fale com o suporte.")
+    if db.scalar(select(Usuario.id).where(Usuario.email == email)) is not None:
+        auditoria.registrar(db, "empresa.cadastro_repetido", "usuario", None, detalhes={"email": email})
+        db.commit()
+        return PedidoRecebido(mensagem=MENSAGEM_EMPRESA_RECEBIDA)
+
+    empresa = Empresa(nome=payload.empresa, cnpj=payload.cnpj, dominios=[dominio], plano=payload.plano,
+                      ativa=False, aguardando_ativacao=True)
+    db.add(empresa)
+    try:
+        db.flush()
+    except IntegrityError:  # corrida: o mesmo CNPJ cadastrado ao mesmo tempo
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Este CNPJ já usa o KRONO.")
+    responsavel = Usuario(email=email, nome=payload.nome, senha_hash=gerar_hash_senha(payload.senha),
+                          papel=PapelUsuario.ACESSOS, empresa_id=empresa.id)
+    db.add(responsavel)
+    db.flush()
+    auditoria.registrar(db, "empresa.cadastro_site", "empresa", empresa.id, usuario=responsavel,
+                        detalhes={"empresa": empresa.nome, "cnpj": empresa.cnpj, "plano": empresa.plano, "email": email})
+    db.commit()
+    for operador in db.scalars(select(Usuario).where(Usuario.papel == PapelUsuario.ADMIN, Usuario.ativo.is_(True))):
+        tarefas.add_task(notificacoes.enviar_empresa_pendente, operador.email, operador.nome, empresa.nome,
+                         planos.do_codigo(empresa.plano).nome)
+    return PedidoRecebido(mensagem=MENSAGEM_EMPRESA_RECEBIDA)
 
 
 MENSAGEM_PEDIDO_RECEBIDO = (

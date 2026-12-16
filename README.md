@@ -25,6 +25,17 @@ mudar sem deixar os arquivos e campos já cifrados ilegíveis.
   - Cargos: **PMO** (cria projetos nas suas áreas), **membro** e **TI/RH** (portal **Acessos**: aprova contas, cria
     áreas, define cargos, desativa quem sai; não vê projetos). Não existe "admin da empresa" que vê tudo.
   - **Cadastro**: a pessoa informa o CNPJ e o e-mail do domínio da empresa; a conta fica pendente até o TI/RH aprovar.
+  - **Cadastro da empresa pelo site** (`site/cadastro.html`): o responsável informa a empresa, o CNPJ, o plano e cria a
+    conta com o e-mail da empresa (e-mail pessoal, como Gmail, é recusado: o domínio é o que liga os colegas à empresa).
+    Ele vira o TI/RH dela. A empresa fica **aguardando ativação**: ninguém dela entra até o operador clicar em
+    "Ativar empresa" em **Empresas** (o TI/RH recebe um e-mail). Mesmo CNPJ ou domínio de outra empresa: recusado.
+  - **Planos** (`app/planos.py`, o único lugar com nomes e limites; o site lê em `GET /auth/planos`): Essencial (até 10
+    pessoas com acesso), Profissional (até 50) e Empresarial (sem limite). Todas as funções em todos. Criar, aprovar ou
+    reativar alguém além do limite é recusado (pedido pendente e conta desativada não ocupam vaga). Empresas de antes
+    dos planos e as criadas no painel ficam no Empresarial. O operador troca o plano em **Empresas**.
+  - **Login:** e-mail e senha. O sistema descobre a empresa e o plano pelo login (`GET /auth/me` traz `empresa`).
+    Empresa aguardando ativação ou suspensa não entra (a mensagem só aparece para quem acertou a senha), e suspender
+    uma empresa derruba na hora as sessões de todo mundo dela.
   - **Operador da plataforma** (papel admin): cadastra as empresas em **Empresas** e cria as primeiras contas com senha
     provisória (troca obrigatória). Por enquanto ainda vê todos os projetos; a fase 2 tira esse acesso.
   - Dados de antes das empresas ficaram em "Minha empresa", área "Geral" (migração `6bd353ebf51d`).
@@ -504,15 +515,16 @@ docker compose --env-file deploy/.env.producao -f deploy/docker-compose.yml exec
 
 ## Site de divulgação (`site/`)
 
-Página de marketing do produto, com o link para baixar o app empacotado. É um site estático, separado do sistema:
-não fala com a API e não tem login. Usa o mesmo Vite e o mesmo Tailwind do front, nas mesmas versões.
+Página de marketing do produto (fundo claro), com os planos, o cadastro da empresa (`cadastro.html`) e o link para
+baixar o app empacotado. É um site estático, em servidores separados do sistema: só chama a API para listar os planos
+e enviar o cadastro. Usa o mesmo Vite e o mesmo Tailwind do front, nas mesmas versões.
 
 ```bash
 cd site
 npm install
-npm run dev       # http://localhost:5180 (desenvolvimento)
+npm run dev       # http://localhost:5190 (desenvolvimento)
 npm run build     # gera site/dist/, pronto para qualquer hospedagem estática
-npm run preview   # serve o dist/ em http://localhost:5180, igual ao publicado
+npm run preview   # serve o dist/ em http://localhost:5190, igual ao publicado
 ```
 
 - **Sem nada de fora:** sem CDN e sem Google Fonts (a fonte é a do sistema: SF no Mac, Segoe no Windows). O build
@@ -523,7 +535,11 @@ npm run preview   # serve o dist/ em http://localhost:5180, igual ao publicado
   versão não exige gerar o site de novo: basta subir o `downloads.json` novo. Link que não seja https ou do próprio
   site é ignorado.
 - A aba (macOS ou Windows) já vem escolhida pelo sistema de quem visita.
-- O botão "Animação ativa" e o "reduzir movimento" do sistema param o fundo animado e o teaser.
+- O "reduzir movimento" do sistema operacional para o fundo animado e o teaser.
+- **Onde fica a API:** `config.json` (`{"api": ..., "app": ...}`). Em desenvolvimento vale `site/public/config.json`
+  (API em `localhost:8000`, sistema em `localhost:5173`); no contêiner, o Caddy responde com as variáveis `API_URL`
+  (com o `/api`, ex.: `https://app.krono.com.br/api`) e `APP_URL`, e a CSP libera só essa API. **Na API, coloque o
+  endereço do site em `CORS_ORIGENS`** (senão o navegador bloqueia o cadastro).
 
 **Publicar com Docker** (servidores próprios, separados do sistema). A pasta `site/` é independente: basta copiá-la
 (ou clonar o repositório) no servidor.
@@ -532,6 +548,8 @@ npm run preview   # serve o dist/ em http://localhost:5180, igual ao publicado
 cd site
 docker compose up -d --build                         # HTTP na porta 80, atrás de um balanceador com HTTPS
 DOMINIO=krono.com.br docker compose up -d --build    # um servidor só: o contêiner tira o certificado HTTPS
+# Em qualquer dos dois, diga onde está a API do sistema (para os planos e o cadastro):
+API_URL=https://app.krono.com.br/api APP_URL=https://app.krono.com.br docker compose up -d --build
 ```
 
 - **Vários contêineres:** suba um por servidor (ou vários na mesma máquina, cada um numa porta:
@@ -552,6 +570,7 @@ DOMINIO=krono.com.br docker compose up -d --build    # um servidor só: o contê
 - **Back-end:** ruff, bandit, pip-audit, testes no SQLite (cobertura mínima de 85%) e no Postgres
   (incluindo concorrência e backup), e todas as migrations descendo e subindo do zero.
 - **Front-end:** tipos, build e npm audit.
+- **Site:** build, npm audit e o contêiner subindo saudável, com os cabeçalhos de segurança e o `config.json`.
 - **Deploy:** imagens Docker e subida completa.
 
 ## Manutenção

@@ -13,7 +13,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import acessos, auditoria, services
+from app import acessos, auditoria, planos, services
 from app.database import get_db
 from app.deps import IdPath, exigir_papel, get_usuario_atual, salvar
 from app.integracoes import notificacoes
@@ -139,6 +139,7 @@ def aprovar(usuario_id: IdPath, payload: AprovarConta, tarefas: BackgroundTasks,
     alvo = _pessoa_da_empresa(db, empresa, usuario_id)
     if not alvo.aguardando_aprovacao:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Esta conta já foi aprovada.")
+    planos.exigir_vaga(db, empresa)
     ids = acessos.areas_validas(db, empresa.id, payload.area_ids)
     alvo.aguardando_aprovacao, alvo.papel = False, PapelUsuario(payload.papel)
     acessos.definir_areas(db, alvo, ids)
@@ -183,6 +184,8 @@ def atualizar_pessoa(usuario_id: IdPath, payload: AtualizarPessoa, db: Session =
             detalhes["areas"] = [antes, sorted(ids)]
             acessos.definir_areas(db, alvo, ids)
     if payload.ativo is not None and payload.ativo != alvo.ativo:
+        if payload.ativo:
+            planos.exigir_vaga(db, empresa)  # reativar ocupa vaga de novo
         detalhes["ativo"] = [alvo.ativo, payload.ativo]
         alvo.ativo = payload.ativo
         if not alvo.ativo:

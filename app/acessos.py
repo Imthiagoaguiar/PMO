@@ -10,7 +10,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app import senhas
+from app import planos, senhas
 from app.models import Area, Empresa, PapelUsuario, Projeto, Usuario, UsuarioArea
 from app.schemas import AreaRead, AreaResumo, PessoaEmpresa
 from app.security import gerar_hash_senha
@@ -99,6 +99,7 @@ def criar_pessoa(db: Session, empresa: Empresa, nome: str, email: str, senha: st
     validar_senha(senha, email, nome)
     if db.scalar(select(Usuario.id).where(Usuario.email == email)) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Já existe uma conta com este e-mail.")
+    planos.exigir_vaga(db, empresa)
     ids = areas_validas(db, empresa.id, area_ids)
     usuario = Usuario(email=email, nome=nome, senha_hash=gerar_hash_senha(senha), papel=PapelUsuario(papel),
                       empresa_id=empresa.id, trocar_senha=provisoria)

@@ -112,6 +112,39 @@ def enviar_conta_aprovada(destinatario: str, nome_destinatario: str) -> bool:
     )
 
 
+def enviar_empresa_pendente(destinatario: str, nome_destinatario: str, nome_empresa: str, nome_plano: str) -> bool:
+    """Para o operador da plataforma: uma empresa se cadastrou pelo site e espera a ativação."""
+    link = f"{settings.url_do_front}/empresas"
+    pessoa_html, empresa_html = html.escape(_linha_unica(nome_destinatario)), html.escape(_linha_unica(nome_empresa))
+    plano_html = html.escape(_linha_unica(nome_plano))
+    return _enviar(
+        destinatario,
+        "KRONO: empresa nova esperando ativação",
+        f"<p>Olá, {pessoa_html}.</p><p><strong>{empresa_html}</strong> se cadastrou pelo site no plano {plano_html}.</p>"
+        f'<p><a href="{html.escape(link, quote=True)}">Conferir e ativar</a></p>',
+        f"Olá, {nome_destinatario}.\n\n{nome_empresa} se cadastrou pelo site no plano {nome_plano}.\n"
+        f"Confira e ative em: {link}",
+        "empresa pendente",
+    )
+
+
+def enviar_empresa_ativada(destinatario: str, nome_destinatario: str, nome_empresa: str) -> bool:
+    """Para o TI/RH da empresa: o acesso foi ativado; já dá para entrar e aprovar os colegas."""
+    link = f"{settings.url_do_front}/login"
+    pessoa_html, empresa_html = html.escape(_linha_unica(nome_destinatario)), html.escape(_linha_unica(nome_empresa))
+    return _enviar(
+        destinatario,
+        "KRONO: o acesso da sua empresa foi ativado",
+        f"<p>Olá, {pessoa_html}.</p><p>O KRONO da <strong>{empresa_html}</strong> está ativo. Entre com o seu e-mail e "
+        "senha. Os colegas pedem conta pela tela de cadastro do sistema, com o CNPJ da empresa, e você aprova.</p>"
+        f'<p><a href="{html.escape(link, quote=True)}">Entrar</a></p>',
+        f"Olá, {nome_destinatario}.\n\nO KRONO da {nome_empresa} está ativo. Entre com o seu e-mail e senha.\n"
+        "Os colegas pedem conta pela tela de cadastro do sistema, com o CNPJ da empresa, e você aprova.\n"
+        f"Entre em: {link}",
+        "empresa ativada",
+    )
+
+
 def enviar_lembrete_atrasadas(destinatario: str, nome_destinatario: str, tarefas: list) -> bool:
     """
     Um e-mail com TODAS as tarefas atrasadas da pessoa (lista de dicts: tarefa, projeto, prazo, dias,

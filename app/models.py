@@ -141,6 +141,10 @@ class Empresa(Base):
     cnpj: Mapped[Optional[str]] = mapped_column(String(14), unique=True)  # só os 14 dígitos
     dominios: Mapped[list] = mapped_column(JSON, nullable=False, default=list)  # ex.: ["empresaa.com.br"]
     ativa: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
+    # Plano contratado (app/planos.py): limita quantas pessoas têm acesso ativo.
+    plano: Mapped[str] = mapped_column(String(20), default="empresarial", server_default="empresarial", nullable=False)
+    # Cadastrada pelo site: fica inativa até o operador conferir e ativar (ninguém dela entra antes disso).
+    aguardando_ativacao: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
     criada_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     areas: Mapped[List["Area"]] = relationship(back_populates="empresa", order_by="Area.nome")

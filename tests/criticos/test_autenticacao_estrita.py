@@ -31,6 +31,9 @@ ROTAS_PUBLICAS = {
     ("POST", "/auth/esqueci-senha"),  # quem esqueceu a senha não tem token; resposta igual para todo e-mail
     ("POST", "/auth/redefinir-senha"),  # usa o link de 30 min do e-mail, não o access token
     ("POST", "/auth/cadastro"),       # pedido de conta (CNPJ + e-mail da empresa): fica pendente até o TI/RH aprovar
+    ("GET", "/auth/planos"),          # nomes e limites dos planos: o site de divulgação mostra (nada da empresa)
+    # Cadastro de empresa pelo site: fica inativa até o operador ativar (limite por IP, armadilha para robô).
+    ("POST", "/auth/cadastro-empresa"),
     # Rastreador de bugs: a tela de login também quebra (limite por IP; testado em tests/test_agentes_suporte.py).
     ("POST", "/rastreador/erros"),
     # Webhook do e-mail do SAC: autenticado pelo segredo X-KRONO-SAC-Token, não por login de pessoa.

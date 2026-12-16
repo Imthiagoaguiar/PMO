@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Building2, Plus, UserPlus } from "lucide-react"
+import { Building2, CheckCircle2, Plus, UserPlus } from "lucide-react"
 import { useState, type FormEvent } from "react"
 import { toast } from "sonner"
 
@@ -14,7 +14,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { api } from "@/lib/api"
 import * as fmt from "@/lib/formato"
-import type { Empresa, PapelNaEmpresa } from "@/lib/tipos"
+import type { CodigoPlano, Empresa, PapelNaEmpresa, Plano } from "@/lib/tipos"
+
+/** Planos vêm da API (app/planos.py): nomes e limites num lugar só. */
+function usePlanos() {
+  return useQuery({ queryKey: ["planos"], queryFn: () => api<Plano[]>("/auth/planos"), staleTime: Infinity })
+}
+
+function textoDoLimite(limite: number | null) {
+  return limite === null ? "sem limite de pessoas" : `até ${limite} pessoas`
+}
 
 function cnpjFormatado(c: string | null) {
   return c && c.length === 14 ? `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8, 12)}-${c.slice(12)}` : "—"
@@ -28,8 +37,10 @@ function NovaEmpresa({ aoFechar }: { aoFechar: () => void }) {
   const [cnpj, setCnpj] = useState("")
   const [dominios, setDominios] = useState("")
   const [areas, setAreas] = useState("")
+  const [plano, setPlano] = useState<CodigoPlano>("empresarial")
+  const planos = usePlanos()
   const criar = useMutation({
-    mutationFn: () => api("/empresas", { method: "POST", json: { nome: nome.trim(), cnpj, dominios: lista(dominios), areas: lista(areas) } }),
+    mutationFn: () => api("/empresas", { method: "POST", json: { nome: nome.trim(), cnpj, dominios: lista(dominios), areas: lista(areas), plano } }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["empresas"] })
       toast.success("Empresa cadastrada. Agora crie a conta do TI/RH dela.")
@@ -53,6 +64,16 @@ function NovaEmpresa({ aoFechar }: { aoFechar: () => void }) {
           <Campo label="CNPJ" htmlFor="e-cnpj"><Input id="e-cnpj" required inputMode="numeric" placeholder="00.000.000/0000-00" value={cnpj} onChange={(e) => setCnpj(e.target.value)} /></Campo>
           <Campo label="Domínios de e-mail" htmlFor="e-dominios" dica="Separe por vírgula. Só e-mails desses domínios criam conta.">
             <Input id="e-dominios" required placeholder="empresa.com.br" value={dominios} onChange={(e) => setDominios(e.target.value)} />
+          </Campo>
+          <Campo label="Plano">
+            <Select value={plano} onValueChange={(v) => setPlano(v as CodigoPlano)}>
+              <SelectTrigger className="w-full" aria-label="Plano"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {(planos.data ?? []).map((p) => (
+                  <SelectItem key={p.codigo} value={p.codigo}>{p.nome} ({textoDoLimite(p.limite_pessoas)})</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </Campo>
           <Campo label="Áreas iniciais (opcional)" htmlFor="e-areas" dica="Uma por linha (ex.: PMO de TI). O TI/RH da empresa cria outras depois.">
             <Textarea id="e-areas" value={areas} onChange={(e) => setAreas(e.target.value)} />
@@ -142,26 +163,35 @@ export function Empresas() {
   const consulta = useQuery({ queryKey: ["empresas"], queryFn: () => api<Empresa[]>("/empresas") })
   const [nova, setNova] = useState(false)
   const [conta, setConta] = useState<Empresa | null>(null)
-  const ativar = useMutation({
-    mutationFn: (e: Empresa) => api(`/empresas/${e.id}`, { method: "PATCH", json: { ativa: !e.ativa } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["empresas"] }),
+  const planos = usePlanos()
+  const alterar = useMutation({
+    mutationFn: ({ empresa, json }: { empresa: Empresa; json: { ativa?: boolean; plano?: CodigoPlano } }) =>
+      api(`/empresas/${empresa.id}`, { method: "PATCH", json }),
+    onSuccess: (_, { empresa, json }) => {
+      qc.invalidateQueries({ queryKey: ["empresas"] })
+      if (json.ativa && empresa.aguardando_ativacao) toast.success(`${empresa.nome} ativada. O TI/RH dela recebe um e-mail e já pode entrar.`)
+    },
     onError: fmt.notificarErro,
   })
+  // Quem se cadastrou pelo site e espera a ativação aparece primeiro.
+  const empresas = [...(consulta.data ?? [])].sort((a, b) => Number(b.aguardando_ativacao) - Number(a.aguardando_ativacao))
   return (
     <>
       <Cabecalho titulo="Empresas" descricao="Clientes do KRONO. Aqui só aparecem dados de cadastro e quantidades, nunca os projetos.">
         <Button onClick={() => setNova(true)}><Plus /> Nova empresa</Button>
       </Cabecalho>
-      {consulta.isPending ? <Carregando /> : consulta.isError ? <ErroCarregar erro={consulta.error} /> : consulta.data.length === 0 ? (
+      {consulta.isPending ? <Carregando /> : consulta.isError ? <ErroCarregar erro={consulta.error} /> : empresas.length === 0 ? (
         <Vazio titulo="Nenhuma empresa ainda">Cadastre a primeira com o nome, o CNPJ e o domínio de e-mail dela.</Vazio>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          {consulta.data.map((e) => (
-            <Card key={e.id} className={e.ativa ? undefined : "opacity-70"}>
+          {empresas.map((e) => (
+            <Card key={e.id} className={e.aguardando_ativacao ? "border-amber-500/60" : e.ativa ? undefined : "opacity-70"}>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
                   <Building2 className="size-4" aria-hidden /> {e.nome}
-                  {!e.ativa && <Badge variant="outline">Suspensa</Badge>}
+                  {e.aguardando_ativacao ? (
+                    <Badge className="bg-amber-500/15 text-amber-800 dark:text-amber-300">Aguardando ativação</Badge>
+                  ) : !e.ativa && <Badge variant="outline">Suspensa</Badge>}
                 </CardTitle>
                 <CardDescription>
                   CNPJ {cnpjFormatado(e.cnpj)} · {e.dominios.map((d) => `@${d}`).join(", ") || "sem domínio"}
@@ -169,18 +199,43 @@ export function Empresas() {
               </CardHeader>
               <CardContent className="grid gap-3 text-sm">
                 <p>
-                  {fmt.pluralizar(e.pessoas, "pessoa", "pessoas")}
+                  {e.limite_pessoas === null
+                    ? `${fmt.pluralizar(e.pessoas_ativas, "pessoa", "pessoas")} com acesso`
+                    : `${e.pessoas_ativas} de ${e.limite_pessoas} pessoas com acesso`}
                   {e.pendentes > 0 && <span className="text-muted-foreground"> · {e.pendentes} esperando o TI/RH</span>}
                 </p>
+                <div className="flex items-center gap-2">
+                  <span className="text-muted-foreground">Plano</span>
+                  <Select value={e.plano} disabled={alterar.isPending}
+                    onValueChange={(v) => alterar.mutate({ empresa: e, json: { plano: v as CodigoPlano } })}>
+                    <SelectTrigger size="sm" className="w-auto" aria-label={`Plano de ${e.nome}`}><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {(planos.data ?? []).map((p) => (
+                        <SelectItem key={p.codigo} value={p.codigo}>{p.nome} ({textoDoLimite(p.limite_pessoas)})</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
                 <div className="flex flex-wrap gap-1">
                   {e.areas.length ? e.areas.map((a) => <Badge key={a.id} variant="outline">{a.nome}</Badge>) : <span className="text-muted-foreground">Sem áreas</span>}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="outline" onClick={() => setConta(e)}><UserPlus /> Criar conta</Button>
-                  <Button size="sm" variant="ghost" disabled={ativar.isPending}
-                    onClick={() => window.confirm(e.ativa ? `Suspender ${e.nome}? Ninguém de lá consegue criar conta nova.` : `Reativar ${e.nome}?`) && ativar.mutate(e)}>
-                    {e.ativa ? "Suspender cadastro" : "Reativar"}
-                  </Button>
+                  {e.aguardando_ativacao ? (
+                    <Button size="sm" disabled={alterar.isPending}
+                      onClick={() => window.confirm(`Ativar ${e.nome}? Confira antes o CNPJ e o domínio. O TI/RH dela recebe um e-mail e já pode entrar.`)
+                        && alterar.mutate({ empresa: e, json: { ativa: true } })}>
+                      <CheckCircle2 /> Ativar empresa
+                    </Button>
+                  ) : (
+                    <>
+                      <Button size="sm" variant="outline" onClick={() => setConta(e)}><UserPlus /> Criar conta</Button>
+                      <Button size="sm" variant="ghost" disabled={alterar.isPending}
+                        onClick={() => window.confirm(e.ativa ? `Suspender ${e.nome}? Todo mundo de lá sai na hora e ninguém entra até reativar.` : `Reativar ${e.nome}?`)
+                          && alterar.mutate({ empresa: e, json: { ativa: !e.ativa } })}>
+                        {e.ativa ? "Suspender acesso" : "Reativar"}
+                      </Button>
+                    </>
+                  )}
                 </div>
               </CardContent>
             </Card>

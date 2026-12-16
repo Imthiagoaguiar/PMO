@@ -107,6 +107,12 @@ export function Layout() {
                 <div className="truncate">{usuario.nome}</div>
                 <div className="truncate text-xs font-normal text-muted-foreground">{usuario.email}</div>
                 <div className="text-xs font-normal text-muted-foreground">{NOMES_PAPEL_USUARIO[usuario.papel]}</div>
+                {usuario.empresa && (
+                  <>
+                    <div className="truncate text-xs font-normal text-muted-foreground">{usuario.empresa.nome}</div>
+                    <div className="text-xs font-normal text-muted-foreground">Plano {usuario.empresa.plano_nome}</div>
+                  </>
+                )}
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               {usuario.provedor_auth === "local" && (

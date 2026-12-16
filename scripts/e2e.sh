@@ -5,7 +5,7 @@
 #   PW_CHANNEL=chrome scripts/e2e.sh   # usa o Google Chrome instalado (sem baixar navegador)
 #   scripts/e2e.sh --headed        # argumentos extras vão para o playwright test
 #
-# Portas próprias (API 8100, front 5180): não colide com a API/front que você estiver rodando.
+# Portas próprias (API 8100, front 5180): não colide com a API/front (5173) nem com o site (5190) que estiverem rodando.
 set -euo pipefail
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
 PY="${PYTHON:-$RAIZ/.venv/bin/python}"

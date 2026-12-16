@@ -1150,6 +1150,7 @@ class PedidoRecebido(BaseModel):
     mensagem: str
 
 
+
 class TokenResposta(BaseModel):
     access_token: str
     token_type: str = "bearer"
@@ -1413,8 +1414,19 @@ class AreaNova(BaseModel):
         return _strip_ou_none(v)
 
 
+CodigoPlano = Literal["essencial", "profissional", "empresarial"]  # app/planos.py
+
+
+class PlanoRead(BaseModel):
+    codigo: CodigoPlano
+    nome: str
+    limite_pessoas: Optional[int] = Field(None, description="Pessoas com acesso ativo; nulo = sem limite")
+    descricao: str
+
+
 class EmpresaNova(BaseModel):
     nome: str = Field(..., min_length=2, max_length=200)
+    plano: CodigoPlano = "empresarial"
     cnpj: str = Field(..., description="Com ou sem pontuação")
     dominios: List[str] = Field(..., min_length=1, max_length=10, description='Domínios de e-mail aceitos, ex.: ["empresa.com.br"]')
     areas: List[str] = Field(default_factory=list, max_length=50, description="Áreas iniciais (ex.: PMO de TI)")
@@ -1443,7 +1455,8 @@ class EmpresaNova(BaseModel):
 class EmpresaAtualizar(BaseModel):
     nome: Optional[str] = Field(None, min_length=2, max_length=200)
     dominios: Optional[List[str]] = Field(None, min_length=1, max_length=10)
-    ativa: Optional[bool] = None
+    ativa: Optional[bool] = Field(None, description="true numa empresa aguardando ativação = ativar (avisa o TI/RH dela)")
+    plano: Optional[CodigoPlano] = None
 
     @field_validator("dominios")
     @classmethod
@@ -1452,7 +1465,7 @@ class EmpresaAtualizar(BaseModel):
 
     @model_validator(mode="after")
     def _obrigatorios(self) -> "EmpresaAtualizar":
-        _proibir_nulos(self, ("nome", "dominios", "ativa"))
+        _proibir_nulos(self, ("nome", "dominios", "ativa", "plano"))
         return self
 
 
@@ -1464,8 +1477,12 @@ class EmpresaRead(BaseModel):
     cnpj: Optional[str]
     dominios: List[str]
     ativa: bool
+    aguardando_ativacao: bool = False
+    plano: CodigoPlano = "empresarial"
+    limite_pessoas: Optional[int] = None
     areas: List[AreaResumo] = []
     pessoas: int = 0
+    pessoas_ativas: int = Field(0, description="Contas ativas e aprovadas: o que conta para o limite do plano")
     pendentes: int = 0
 
 
@@ -1483,6 +1500,44 @@ class CadastroConta(BaseModel):
         return _strip_ou_none(v)
 
     _cnpj = field_validator("cnpj")(classmethod(lambda cls, v: _cnpj_valido(v)))
+
+
+class CadastroEmpresa(BaseModel):
+    """
+    Cadastro de uma empresa nova pelo site: dados da empresa, plano e a conta de quem cadastra (vira o TI/RH dela).
+    A empresa fica aguardando a ativação do operador; ninguém dela entra antes disso.
+    """
+
+    empresa: str = Field(..., min_length=2, max_length=200)
+    cnpj: str
+    plano: CodigoPlano
+    nome: str = Field(..., min_length=2, max_length=150)
+    email: EmailStr
+    senha: str = Field(..., min_length=SENHA_MIN, max_length=SENHA_MAX)
+    aceite_termos: Literal[True] = Field(..., description="Leu e aceitou os termos de uso e privacidade")
+    # Armadilha para robôs: campo escondido no formulário. Gente de verdade deixa vazio.
+    site: Optional[str] = Field(None, max_length=200)
+
+    @field_validator("empresa", "nome", mode="before")
+    @classmethod
+    def _limpar(cls, v: Any) -> Any:
+        return _strip_ou_none(v)
+
+    _cnpj = field_validator("cnpj")(classmethod(lambda cls, v: _cnpj_valido(v)))
+
+
+class EmpresaDoUsuario(BaseModel):
+    """A empresa de quem está logado e o plano dela (o sistema descobre pelo login)."""
+
+    nome: str
+    plano: CodigoPlano
+    plano_nome: str
+    limite_pessoas: Optional[int]
+    pessoas_ativas: int
+
+
+class UsuarioLogado(UsuarioRead):
+    empresa: Optional[EmpresaDoUsuario] = Field(None, description="Empresa e plano (nulo: conta sem empresa)")
 
 
 PapelNaEmpresa = Literal["gerente", "membro", "acessos"]

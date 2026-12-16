@@ -1,4 +1,5 @@
 import './style.css';
+import { carregarPlanos, textoDoLimite } from './config.js';
 
 const FONTE = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, Roboto, sans-serif';
 
@@ -61,7 +62,7 @@ function desenharHero(agora) {
     mouse.y += (mouse.ty - mouse.y) * 0.04;
   }
 
-  heroCtx.fillStyle = '#000000';
+  heroCtx.fillStyle = '#FAFAFA';
   heroCtx.fillRect(0, 0, heroW, heroH);
 
   const celular = heroW < 768;
@@ -78,9 +79,9 @@ function desenharHero(agora) {
     cy,
     Math.max(heroW, heroH) * 0.62,
   );
-  brilho.addColorStop(0, 'rgba(31, 75, 93, 0.22)');
-  brilho.addColorStop(0.45, 'rgba(104, 207, 235, 0.06)');
-  brilho.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  brilho.addColorStop(0, 'rgba(104, 207, 235, 0.22)');
+  brilho.addColorStop(0.45, 'rgba(31, 75, 93, 0.05)');
+  brilho.addColorStop(1, 'rgba(250, 250, 250, 0)');
   heroCtx.fillStyle = brilho;
   heroCtx.fillRect(0, 0, heroW, heroH);
 
@@ -97,13 +98,13 @@ function desenharHero(agora) {
 
     heroCtx.beginPath();
     heroCtx.arc(0, 0, raio, 0, Math.PI * 2);
-    heroCtx.strokeStyle = 'rgba(31, 75, 93, 0.14)';
+    heroCtx.strokeStyle = 'rgba(31, 75, 93, 0.10)';
     heroCtx.lineWidth = 1;
     heroCtx.stroke();
 
     heroCtx.beginPath();
     heroCtx.arc(0, 0, raio, angulo, angulo + comprimento);
-    heroCtx.strokeStyle = i % 2 === 0 ? `rgba(104, 207, 235, ${0.22 - i * 0.025})` : `rgba(31, 75, 93, ${0.42 - i * 0.04})`;
+    heroCtx.strokeStyle = i % 2 === 0 ? `rgba(104, 207, 235, ${0.75 - i * 0.08})` : `rgba(31, 75, 93, ${0.38 - i * 0.04})`;
     heroCtx.lineWidth = i % 2 === 0 ? 1.6 : 2.2;
     heroCtx.lineCap = 'round';
     heroCtx.stroke();
@@ -111,7 +112,7 @@ function desenharHero(agora) {
     const px = Math.cos(angulo + comprimento) * raio;
     const py = Math.sin(angulo + comprimento) * raio;
     const ponto = heroCtx.createRadialGradient(px, py, 0, px, py, 14);
-    ponto.addColorStop(0, 'rgba(104, 207, 235, 0.7)');
+    ponto.addColorStop(0, 'rgba(104, 207, 235, 0.9)');
     ponto.addColorStop(1, 'rgba(104, 207, 235, 0)');
     heroCtx.fillStyle = ponto;
     heroCtx.beginPath();
@@ -140,8 +141,8 @@ function desenharHero(agora) {
 
     const grad = heroCtx.createLinearGradient(0, yBase, heroW, yBase);
     grad.addColorStop(0, 'rgba(31, 75, 93, 0)');
-    grad.addColorStop(0.28, w === 1 ? 'rgba(104, 207, 235, 0.22)' : 'rgba(31, 75, 93, 0.34)');
-    grad.addColorStop(0.55, 'rgba(104, 207, 235, 0.16)');
+    grad.addColorStop(0.28, w === 1 ? 'rgba(104, 207, 235, 0.6)' : 'rgba(31, 75, 93, 0.28)');
+    grad.addColorStop(0.55, 'rgba(104, 207, 235, 0.4)');
     grad.addColorStop(1, 'rgba(31, 75, 93, 0)');
 
     heroCtx.strokeStyle = grad;
@@ -208,7 +209,7 @@ function legenda(texto, alpha, yRel = 0.82) {
   teaserCtx.save();
   const tamanho = Math.max(13, Math.min(20, teaserW * 0.022));
   teaserCtx.font = `400 ${tamanho}px ${FONTE}`;
-  teaserCtx.fillStyle = `rgba(250, 250, 250, ${0.9 * alpha})`;
+  teaserCtx.fillStyle = `rgba(31, 30, 25, ${0.85 * alpha})`;
   teaserCtx.textAlign = 'center';
   teaserCtx.textBaseline = 'middle';
   teaserCtx.fillText(texto, teaserW * 0.5, teaserH * yRel);
@@ -216,7 +217,7 @@ function legenda(texto, alpha, yRel = 0.82) {
 }
 
 function desenharTeaser(t) {
-  teaserCtx.fillStyle = '#000000';
+  teaserCtx.fillStyle = '#FAFAFA';
   teaserCtx.fillRect(0, 0, teaserW, teaserH);
 
   const cx = teaserW * 0.5;
@@ -234,7 +235,7 @@ function desenharTeaser(t) {
       const r = 10 + onda * (menor * 0.36);
       teaserCtx.beginPath();
       teaserCtx.arc(cx, cy, r, 0, Math.PI * 2);
-      teaserCtx.strokeStyle = `rgba(104, 207, 235, ${(1 - onda) * 0.55 * alpha})`;
+      teaserCtx.strokeStyle = `rgba(31, 75, 93, ${(1 - onda) * 0.45 * alpha})`;
       teaserCtx.lineWidth = 1.5;
       teaserCtx.stroke();
     }
@@ -242,8 +243,8 @@ function desenharTeaser(t) {
     const pulso = 0.8 + 0.2 * Math.sin(t * 5.2);
     const halo = teaserCtx.createRadialGradient(cx, cy, 0, cx, cy, 56 * pulso);
     halo.addColorStop(0, `rgba(104, 207, 235, ${0.95 * alpha})`);
-    halo.addColorStop(0.35, `rgba(31, 75, 93, ${0.45 * alpha})`);
-    halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    halo.addColorStop(0.35, `rgba(104, 207, 235, ${0.35 * alpha})`);
+    halo.addColorStop(1, 'rgba(250, 250, 250, 0)');
     teaserCtx.fillStyle = halo;
     teaserCtx.beginPath();
     teaserCtx.arc(cx, cy, 56 * pulso, 0, Math.PI * 2);
@@ -251,7 +252,7 @@ function desenharTeaser(t) {
 
     teaserCtx.beginPath();
     teaserCtx.arc(cx, cy, 4.5, 0, Math.PI * 2);
-    teaserCtx.fillStyle = `rgba(250, 250, 250, ${alpha})`;
+    teaserCtx.fillStyle = `rgba(31, 75, 93, ${alpha})`;
     teaserCtx.fill();
 
     legenda('O tempo de um projeto nunca para.', Math.max(0, Math.min(1, (t - 0.8) / 0.8)) * saida);
@@ -272,9 +273,9 @@ function desenharTeaser(t) {
       const aqua = i % 2 === 0;
 
       const grad = teaserCtx.createLinearGradient(x, y, x + comprimento, y);
-      grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      grad.addColorStop(0, 'rgba(250, 250, 250, 0)');
       grad.addColorStop(0.5, aqua ? `rgba(104, 207, 235, ${0.75 * alpha})` : `rgba(31, 75, 93, ${0.9 * alpha})`);
-      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      grad.addColorStop(1, 'rgba(250, 250, 250, 0)');
 
       teaserCtx.beginPath();
       teaserCtx.moveTo(x, y);
@@ -295,16 +296,16 @@ function desenharTeaser(t) {
 
     const raio = menor * (0.45 + Math.sin(local * 0.8) * 0.04);
     const clarao = teaserCtx.createRadialGradient(cx, cy, 0, cx, cy, raio);
-    clarao.addColorStop(0, `rgba(104, 207, 235, ${0.24 * alpha})`);
-    clarao.addColorStop(0.45, `rgba(31, 75, 93, ${0.18 * alpha})`);
-    clarao.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    clarao.addColorStop(0, `rgba(104, 207, 235, ${0.35 * alpha})`);
+    clarao.addColorStop(0.45, `rgba(104, 207, 235, ${0.12 * alpha})`);
+    clarao.addColorStop(1, 'rgba(250, 250, 250, 0)');
     teaserCtx.fillStyle = clarao;
     teaserCtx.fillRect(0, 0, teaserW, teaserH);
 
     teaserCtx.save();
     const tamanho = Math.max(26, Math.min(54, teaserW * 0.056));
     teaserCtx.font = `600 ${tamanho}px ${FONTE}`;
-    teaserCtx.fillStyle = `rgba(250, 250, 250, ${alpha})`;
+    teaserCtx.fillStyle = `rgba(31, 30, 25, ${alpha})`;
     teaserCtx.textAlign = 'center';
     teaserCtx.textBaseline = 'middle';
     teaserCtx.fillText('K R O N O', cx, cy);
@@ -317,7 +318,7 @@ function desenharTeaser(t) {
 }
 
 // Toca sozinho quando aparece na tela, a menos que a pessoa tenha pausado ou
-// desligado as animações.
+// o computador peça para reduzir movimento.
 function decidirAutoPlay() {
   teaserTocando = teaserVisivel && !pausadoPeloUsuario && !movimentoReduzido;
   atualizarControles();
@@ -328,7 +329,7 @@ new IntersectionObserver((entradas) => {
   decidirAutoPlay();
 }, { threshold: 0.45 }).observe(teaserCanvas);
 
-// Play manual funciona mesmo com as animações desligadas: foi a pessoa que pediu.
+// Play manual funciona mesmo com "reduzir movimento": foi a pessoa que pediu.
 botaoPlay.addEventListener('click', () => {
   teaserTocando = !teaserTocando;
   pausadoPeloUsuario = !teaserTocando;
@@ -363,19 +364,10 @@ trilha.addEventListener('keydown', (e) => {
 });
 
 /* ---------------------------------------------------------------------------
-   4. Botão de animação (e a preferência do sistema)
+   4. "Reduzir movimento" do sistema: fundo parado e teaser sem tocar sozinho
    --------------------------------------------------------------------------- */
-const botaoMovimento = document.getElementById('motion-toggle-btn');
-const pontoMovimento = document.getElementById('motion-dot');
-const textoMovimento = document.getElementById('motion-label');
-
 function aplicarMovimento() {
   document.body.classList.toggle('reduced-motion-mode', movimentoReduzido);
-  botaoMovimento.setAttribute('aria-pressed', String(movimentoReduzido));
-  textoMovimento.textContent = movimentoReduzido ? 'Animação pausada' : 'Animação ativa';
-  pontoMovimento.classList.toggle('bg-krono-aqua', !movimentoReduzido);
-  pontoMovimento.classList.toggle('bg-krono-white/35', movimentoReduzido);
-
   if (movimentoReduzido) {
     desenharHero(performance.now());
     if (!teaserTocando) {
@@ -385,12 +377,6 @@ function aplicarMovimento() {
   }
   decidirAutoPlay();
 }
-
-botaoMovimento.addEventListener('click', () => {
-  movimentoReduzido = !movimentoReduzido;
-  pausadoPeloUsuario = false;
-  aplicarMovimento();
-});
 
 window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (e) => {
   movimentoReduzido = e.matches;
@@ -483,10 +469,10 @@ function renderizarDownload() {
     const ativa = aba.dataset.platform === plataforma;
     aba.setAttribute('aria-selected', String(ativa));
     aba.tabIndex = ativa ? 0 : -1;
-    aba.classList.toggle('bg-krono-white', ativa);
-    aba.classList.toggle('text-krono-black', ativa);
-    aba.classList.toggle('text-krono-white/65', !ativa);
-    aba.classList.toggle('hover:text-krono-white', !ativa);
+    aba.classList.toggle('bg-krono-charcoal', ativa);
+    aba.classList.toggle('text-krono-white', ativa);
+    aba.classList.toggle('text-krono-charcoal/65', !ativa);
+    aba.classList.toggle('hover:text-krono-charcoal', !ativa);
     if (ativa) painel.setAttribute('aria-labelledby', aba.id);
   });
 
@@ -551,3 +537,41 @@ fetch('downloads.json', { cache: 'no-cache' })
     manifesto = null;
   })
   .finally(renderizarDownload);
+
+/* ---------------------------------------------------------------------------
+   7. Planos: lista da API do sistema (nomes e limites num lugar só)
+   --------------------------------------------------------------------------- */
+const listaPlanos = document.getElementById('lista-planos');
+
+carregarPlanos().then((planos) => {
+  listaPlanos.replaceChildren();
+  if (!planos) {
+    const aviso = document.createElement('li');
+    aviso.className = 'sm:col-span-3 text-center text-sm text-krono-charcoal/60';
+    aviso.textContent = 'Não foi possível carregar os planos agora. Eles aparecem também no cadastro.';
+    listaPlanos.append(aviso);
+    return;
+  }
+  planos.forEach((plano, i) => {
+    const item = document.createElement('li');
+    const destaque = i === 1; // o do meio: o mais escolhido por PMOs de várias áreas
+    item.className = `flex flex-col rounded-3xl border p-7 ${destaque ? 'border-krono-ocean bg-krono-ocean/[0.03]' : 'border-krono-charcoal/[0.1] bg-white'}`;
+    const nome = document.createElement('h3');
+    nome.className = 'text-lg font-semibold tracking-tight';
+    nome.textContent = plano.nome;
+    const limite = document.createElement('p');
+    limite.className = 'mt-2 text-2xl font-semibold tracking-tight text-krono-ocean';
+    limite.textContent = textoDoLimite(plano.limite_pessoas);
+    const descricao = document.createElement('p');
+    descricao.className = 'mt-3 flex-1 text-sm text-krono-charcoal/65 leading-relaxed';
+    descricao.textContent = plano.descricao;
+    const link = document.createElement('a');
+    link.href = `cadastro.html?plano=${encodeURIComponent(plano.codigo)}`;
+    link.className = `mt-7 inline-flex items-center justify-center px-6 py-3 rounded-full text-sm font-medium transition-colors ${
+      destaque ? 'bg-krono-charcoal text-krono-white hover:bg-krono-charcoal/90' : 'border border-krono-charcoal/20 hover:bg-krono-charcoal/[0.04]'
+    }`;
+    link.textContent = `Começar com o ${plano.nome}`;
+    item.append(nome, limite, descricao, link);
+    listaPlanos.append(item);
+  });
+});

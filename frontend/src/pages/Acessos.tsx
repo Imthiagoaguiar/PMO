@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { api } from "@/lib/api"
+import { useUsuario } from "@/lib/auth"
 import * as fmt from "@/lib/formato"
 import type { AreaComContagem, PapelNaEmpresa, PessoaEmpresa } from "@/lib/tipos"
 
@@ -324,6 +325,25 @@ function Areas({ areas }: { areas: AreaComContagem[] }) {
  * Portal de acessos do TI/RH da empresa: aprova as contas, cuida das áreas e de quem é PMO, e desativa quem sai.
  * Daqui não se vê nenhum projeto (só nomes de áreas e quantidades).
  */
+/** Plano da empresa e quantas vagas ainda há (conta ativa e aprovada ocupa vaga; pedido pendente, não). */
+function UsoDoPlano({ pessoas }: { pessoas: PessoaEmpresa[] }) {
+  const { empresa } = useUsuario()
+  if (!empresa) return null
+  const ativas = pessoas.filter((p) => p.ativo && !p.aguardando_aprovacao).length
+  const limite = empresa.limite_pessoas
+  const cheio = limite !== null && ativas >= limite
+  return (
+    <p className={`mb-4 rounded-lg border px-4 py-3 text-sm ${cheio ? "border-amber-500/50 bg-amber-500/10" : "bg-muted/40"}`}>
+      <span className="font-medium">Plano {empresa.plano_nome}</span>
+      {": "}
+      {limite === null
+        ? `${fmt.pluralizar(ativas, "pessoa", "pessoas")} com acesso, sem limite.`
+        : `${ativas} de ${limite} pessoas com acesso.`}
+      {cheio && " O plano está cheio: para aprovar alguém, desative quem saiu ou fale com o KRONO para mudar de plano."}
+    </p>
+  )
+}
+
 export function Acessos() {
   const pessoas = usePessoas()
   const areas = useAreas()
@@ -338,6 +358,7 @@ export function Acessos() {
         <ShieldCheck className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         Só aprove quem você reconhece como funcionário da empresa. Quando alguém sair, desative o acesso na aba Pessoas.
       </p>
+      <UsoDoPlano pessoas={pessoas.data} />
       <Tabs defaultValue={pendentes ? "pendentes" : "pessoas"}>
         <TabsList className="mb-4">
           <TabsTrigger value="pendentes">Pedidos pendentes{pendentes ? ` (${pendentes})` : ""}</TabsTrigger>

@@ -6,7 +6,7 @@
     "Helvetica Neue", Arial, sans-serif;
 
   --color-krono-black: #000000;
-  --color-krono-surface: #121311;
+  --color-krono-surface: #f1f2f0;
   --color-krono-charcoal: #1f1e19;
   --color-krono-ocean: #1f4b5d;
   --color-krono-aqua: #68cfeb;
@@ -14,12 +14,12 @@
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
-  background-color: var(--color-krono-black);
-  color: var(--color-krono-white);
+  background-color: var(--color-krono-white);
+  color: var(--color-krono-charcoal);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -27,31 +27,30 @@ body {
 
 /* Foco visível para quem navega pelo teclado */
 :focus-visible {
-  outline: 2px solid var(--color-krono-aqua);
+  outline: 2px solid var(--color-krono-ocean);
   outline-offset: 3px;
 }
 
 /* Cabeçalho com vidro fosco sutil ao rolar */
 .nav-scrolled {
-  background: rgba(0, 0, 0, 0.78);
+  background: rgba(250, 250, 250, 0.82);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border-bottom-color: rgba(250, 250, 250, 0.08);
+  border-bottom-color: rgba(31, 30, 25, 0.08);
 }
 
 /* Vinheta do hero para contraste do texto */
 .hero-vinheta {
-  background: radial-gradient(circle at 50% 48%, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.68) 72%, #000000 100%);
+  background: radial-gradient(circle at 50% 48%, rgba(250, 250, 250, 0.2) 0%, rgba(250, 250, 250, 0.7) 72%, #fafafa 100%);
 }
 
-/* Moldura cinematográfica em vidro escuro */
+/* Moldura do teaser */
 .cinema-frame {
-  background: #000000;
-  border: 1px solid rgba(250, 250, 250, 0.11);
+  background: #fafafa;
+  border: 1px solid rgba(31, 30, 25, 0.08);
   box-shadow:
-    0 32px 96px rgba(0, 0, 0, 0.92),
-    0 0 0 1px rgba(31, 75, 93, 0.16),
-    inset 0 1px 0 rgba(250, 250, 250, 0.06);
+    0 24px 64px rgba(31, 75, 93, 0.12),
+    0 2px 8px rgba(31, 30, 25, 0.05);
 }
 
 .barra-progresso {
@@ -101,4 +100,37 @@ html:has(.reduced-motion-mode) {
 .reduced-motion-mode .scroll-indicator {
   animation: none !important;
   opacity: 0.5;
+}
+
+/* ---------- Formulário de cadastro ---------- */
+.campo {
+  @apply w-full rounded-xl border border-krono-charcoal/15 bg-white px-3.5 py-2.5 text-sm text-krono-charcoal transition-colors placeholder:text-krono-charcoal/35 hover:border-krono-charcoal/30;
+}
+
+.campo[aria-invalid="true"] {
+  border-color: #b91c1c;
+}
+
+/* Cartão de plano: o rádio fica escondido e o cartão inteiro é clicável. */
+.opcao-plano {
+  @apply flex cursor-pointer items-start gap-4 rounded-2xl border border-krono-charcoal/12 bg-white p-4 transition-colors hover:border-krono-charcoal/30;
+}
+
+.opcao-plano:has(input:checked) {
+  @apply border-krono-ocean bg-krono-ocean/[0.04];
+  box-shadow: 0 0 0 1px var(--color-krono-ocean);
+}
+
+.opcao-plano:has(input:focus-visible) {
+  outline: 2px solid var(--color-krono-ocean);
+  outline-offset: 3px;
+}
+
+/* Armadilha para robôs: fora da tela (display:none alguns robôs pulam). */
+.armadilha {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
 }

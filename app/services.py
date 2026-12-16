@@ -188,6 +188,22 @@ def adicionar_cronograma(projeto: Projeto, fases: List[FaseNova], inicio: Option
     return total
 
 
+EMPRESA_AGUARDANDO = "A sua empresa ainda aguarda a ativação do KRONO. Você recebe um e-mail quando estiver liberada."
+EMPRESA_SUSPENSA = "O acesso da sua empresa ao KRONO está suspenso. Fale com o suporte do KRONO."
+
+
+def empresa_fora(db: Session, usuario: Usuario) -> Optional[str]:
+    """Empresa aguardando ativação ou desativada: ninguém dela entra (devolve o motivo, para a tela)."""
+    if usuario.empresa_id is None:
+        return None
+    from app.models import Empresa
+
+    empresa = db.get(Empresa, usuario.empresa_id)
+    if empresa is None or empresa.ativa:
+        return None
+    return EMPRESA_AGUARDANDO if empresa.aguardando_ativacao else EMPRESA_SUSPENSA
+
+
 def derrubar_sessoes(db: Session, usuario: Usuario) -> None:
     """Revoga os refresh tokens e invalida na hora os access tokens já emitidos (versão da sessão)."""
     usuario.versao_sessao += 1

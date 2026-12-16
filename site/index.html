@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>KRONO | PMO para Projetos Waterfall</title>
     <meta name="description" content="Da ideia à entrega. Sem planilhas quebradas. PMO brasileiro para projetos Waterfall." />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#FAFAFA" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="pt_BR" />
@@ -13,69 +13,66 @@
     <meta property="og:description" content="Da ideia à entrega. Sem planilhas quebradas." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
-  <body class="bg-krono-black text-krono-white font-sans selection:bg-krono-aqua/30 selection:text-krono-white">
+  <body class="bg-krono-white text-krono-charcoal font-sans selection:bg-krono-aqua/40 selection:text-krono-charcoal">
     <a
       href="#conteudo"
-      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-full focus:bg-krono-white focus:text-krono-black focus:text-sm"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-full focus:bg-krono-charcoal focus:text-krono-white focus:text-sm"
       >Pular para o conteúdo</a
     >
 
     <!-- 1. Cabeçalho fixo minimalista (só tipografia, sem logo) -->
     <header id="top-nav" class="fixed top-0 inset-x-0 z-50 border-b border-transparent transition-colors duration-300">
       <div class="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
-        <a href="#inicio" class="text-sm font-semibold tracking-[0.26em] text-krono-white hover:text-krono-white/85 transition-colors">
+        <a href="#inicio" class="text-sm font-semibold tracking-[0.26em] text-krono-charcoal hover:text-krono-charcoal/85 transition-colors">
           KRONO
         </a>
 
         <div class="flex items-center gap-5 sm:gap-8">
-          <nav class="hidden sm:flex items-center gap-7 text-xs font-normal tracking-wide text-krono-white/60" aria-label="Navegação principal">
-            <a href="#teaser" class="hover:text-krono-white transition-colors">Teaser</a>
-            <a href="#sobre" class="hover:text-krono-white transition-colors">Sobre</a>
-            <a href="#download" class="hover:text-krono-white transition-colors">Download</a>
+          <nav class="hidden sm:flex items-center gap-7 text-xs font-normal tracking-wide text-krono-charcoal/60" aria-label="Navegação principal">
+            <a href="#teaser" class="hover:text-krono-charcoal transition-colors">Teaser</a>
+            <a href="#sobre" class="hover:text-krono-charcoal transition-colors">Sobre</a>
+            <a href="#planos" class="hover:text-krono-charcoal transition-colors">Planos</a>
+            <a href="#download" class="hover:text-krono-charcoal transition-colors">Download</a>
           </nav>
 
-          <button
-            id="motion-toggle-btn"
-            type="button"
-            class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-medium text-krono-white/65 hover:text-krono-white bg-krono-white/[0.04] hover:bg-krono-white/[0.08] border border-krono-white/[0.09] transition-colors"
-            aria-pressed="false"
-            title="Liga ou desliga as animações da página"
+          <a
+            href="cadastro.html"
+            class="inline-flex items-center px-4 py-2 rounded-full text-xs font-medium bg-krono-charcoal text-krono-white hover:bg-krono-charcoal/90 transition-colors"
           >
-            <span id="motion-dot" class="w-1.5 h-1.5 rounded-full bg-krono-aqua" aria-hidden="true"></span>
-            <span id="motion-label">Animação ativa</span>
-          </button>
+            Cadastrar empresa
+          </a>
         </div>
       </div>
     </header>
 
     <main id="conteudo">
       <!-- 2. Hero (tela cheia, animação abstrata) -->
-      <section id="inicio" class="relative min-h-screen w-full flex flex-col justify-center items-center overflow-hidden bg-krono-black">
+      <section id="inicio" class="relative min-h-screen w-full flex flex-col justify-center items-center overflow-hidden bg-krono-white">
         <canvas id="hero-canvas" class="absolute inset-0 w-full h-full block" aria-hidden="true"></canvas>
         <div class="hero-vinheta absolute inset-0 pointer-events-none" aria-hidden="true"></div>
 
         <div class="relative z-10 w-full max-w-4xl mx-auto px-5 sm:px-8 pt-16 pb-20 text-center">
-          <p class="text-[11px] sm:text-xs font-medium tracking-[0.28em] text-krono-aqua uppercase">PMO para projetos Waterfall</p>
+          <p class="text-[11px] sm:text-xs font-medium tracking-[0.28em] text-krono-ocean uppercase">PMO para projetos Waterfall</p>
 
-          <h1 class="mt-6 text-4xl sm:text-6xl lg:text-[68px] font-semibold tracking-tight leading-[1.06] text-krono-white">
+          <h1 class="mt-6 text-4xl sm:text-6xl lg:text-[68px] font-semibold tracking-tight leading-[1.06] text-krono-charcoal">
             Da ideia à entrega.<br class="hidden sm:inline" />
             Sem planilhas quebradas.
           </h1>
 
-          <p class="mt-6 text-base sm:text-xl text-krono-white/70 font-light max-w-2xl mx-auto leading-relaxed">
+          <p class="mt-6 text-base sm:text-xl text-krono-charcoal/70 font-light max-w-2xl mx-auto leading-relaxed">
             A clareza do tempo real para projetos corporativos que não podem falhar.
           </p>
 
           <div class="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3.5">
             <a
               href="#download"
-              class="w-full sm:w-auto inline-flex items-center justify-center px-8 py-3.5 rounded-full text-sm font-medium bg-krono-white text-krono-black hover:bg-krono-white/90 transition-colors"
+              class="w-full sm:w-auto inline-flex items-center justify-center px-8 py-3.5 rounded-full text-sm font-medium bg-krono-charcoal text-krono-white hover:bg-krono-charcoal/90 transition-colors"
             >
               Baixar KRONO
             </a>
             <a
               href="#teaser"
-              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-full text-sm font-medium text-krono-white/85 hover:text-krono-white bg-krono-white/[0.04] hover:bg-krono-white/[0.09] border border-krono-white/[0.15] transition-colors"
+              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-full text-sm font-medium text-krono-charcoal/85 hover:text-krono-charcoal bg-krono-charcoal/[0.04] hover:bg-krono-charcoal/[0.09] border border-krono-charcoal/[0.15] transition-colors"
             >
               Assistir teaser
             </a>
@@ -85,7 +82,7 @@
         <a
           href="#teaser"
           aria-label="Rolar para o teaser"
-          class="absolute bottom-7 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2 text-krono-white/40 hover:text-krono-white/75 transition-colors"
+          class="absolute bottom-7 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2 text-krono-charcoal/40 hover:text-krono-charcoal/75 transition-colors"
         >
           <span class="text-[10px] tracking-[0.24em] uppercase">Rolar</span>
           <span class="scroll-indicator block w-px h-6 bg-gradient-to-b from-krono-aqua/80 to-transparent"></span>
@@ -93,15 +90,15 @@
       </section>
 
       <!-- 3. Teaser (14 segundos em loop) -->
-      <section id="teaser" class="relative py-24 sm:py-36 bg-krono-surface border-t border-krono-white/[0.06]">
+      <section id="teaser" class="relative py-24 sm:py-36 bg-krono-surface border-t border-krono-charcoal/[0.06]">
         <div class="max-w-5xl mx-auto px-5 sm:px-8">
           <div class="text-center mb-10 sm:mb-14">
-            <p class="text-[11px] font-medium tracking-[0.24em] text-krono-aqua uppercase">Teaser</p>
-            <h2 class="mt-3 text-2xl sm:text-3xl font-medium tracking-tight text-krono-white">Um vislumbre do que vem aí.</h2>
+            <p class="text-[11px] font-medium tracking-[0.24em] text-krono-ocean uppercase">Teaser</p>
+            <h2 class="mt-3 text-2xl sm:text-3xl font-medium tracking-tight text-krono-charcoal">Um vislumbre do que vem aí.</h2>
           </div>
 
           <div class="cinema-frame rounded-2xl sm:rounded-3xl overflow-hidden">
-            <div class="relative w-full aspect-video bg-krono-black">
+            <div class="relative w-full aspect-video bg-krono-white">
               <canvas
                 id="teaser-canvas"
                 class="absolute inset-0 w-full h-full block"
@@ -110,11 +107,11 @@
               ></canvas>
             </div>
 
-            <div class="bg-[#0B0C0B] border-t border-krono-white/[0.08] px-4 sm:px-6 py-3.5 flex items-center gap-4">
+            <div class="bg-krono-surface border-t border-krono-charcoal/[0.08] px-4 sm:px-6 py-3.5 flex items-center gap-4">
               <button
                 id="teaser-play-btn"
                 type="button"
-                class="w-9 h-9 rounded-full flex items-center justify-center bg-krono-white/[0.07] hover:bg-krono-white/[0.14] text-krono-white transition-colors shrink-0"
+                class="w-9 h-9 rounded-full flex items-center justify-center bg-krono-charcoal/[0.07] hover:bg-krono-charcoal/[0.14] text-krono-charcoal transition-colors shrink-0"
                 aria-label="Reproduzir teaser"
               >
                 <svg id="icon-pause" class="hidden" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -129,7 +126,7 @@
               <button
                 id="teaser-replay-btn"
                 type="button"
-                class="w-9 h-9 rounded-full flex items-center justify-center text-krono-white/60 hover:text-krono-white hover:bg-krono-white/[0.06] transition-colors shrink-0"
+                class="w-9 h-9 rounded-full flex items-center justify-center text-krono-charcoal/60 hover:text-krono-charcoal hover:bg-krono-charcoal/[0.06] transition-colors shrink-0"
                 aria-label="Reiniciar teaser"
                 title="Reiniciar"
               >
@@ -150,27 +147,27 @@
                 aria-valuenow="0"
                 aria-valuetext="0 de 14 segundos"
               >
-                <div class="w-full h-[3px] rounded-full bg-krono-white/[0.14] overflow-hidden">
+                <div class="w-full h-[3px] rounded-full bg-krono-charcoal/[0.14] overflow-hidden">
                   <div id="teaser-progress-bar" class="barra-progresso h-full bg-krono-aqua rounded-full"></div>
                 </div>
               </div>
 
-              <span id="teaser-timecode" class="text-[11px] font-mono tracking-wider text-krono-white/55 tabular-nums shrink-0">00:00 / 00:14</span>
+              <span id="teaser-timecode" class="text-[11px] font-mono tracking-wider text-krono-charcoal/55 tabular-nums shrink-0">00:00 / 00:14</span>
             </div>
           </div>
         </div>
       </section>
 
       <!-- 4. Sobre -->
-      <section id="sobre" class="py-24 sm:py-36 bg-krono-black border-t border-krono-white/[0.06]">
+      <section id="sobre" class="py-24 sm:py-36 bg-krono-white border-t border-krono-charcoal/[0.06]">
         <div class="max-w-[700px] mx-auto px-5 sm:px-8">
-          <p class="text-[11px] font-medium tracking-[0.24em] text-krono-aqua uppercase">Sobre o KRONO</p>
+          <p class="text-[11px] font-medium tracking-[0.24em] text-krono-ocean uppercase">Sobre o KRONO</p>
 
-          <h2 class="mt-4 text-3xl sm:text-4xl font-semibold tracking-tight text-krono-white leading-tight">
+          <h2 class="mt-4 text-3xl sm:text-4xl font-semibold tracking-tight text-krono-charcoal leading-tight">
             Previsibilidade silenciosa para quem entrega.
           </h2>
 
-          <div class="mt-8 space-y-6 text-base sm:text-lg text-krono-white/70 font-light leading-relaxed">
+          <div class="mt-8 space-y-6 text-base sm:text-lg text-krono-charcoal/70 font-light leading-relaxed">
             <p>
               O KRONO é um sistema de PMO construído no Brasil para projetos Waterfall de médio e grande porte. Ele nasce para
               substituir o esforço frágil de planilhas manuais por uma condução limpa, previsível e feita para decisões
@@ -184,30 +181,51 @@
 
           <ul class="mt-16 grid grid-cols-1 sm:grid-cols-3 gap-8">
             <li class="pt-4 border-t border-krono-ocean">
-              <p class="text-sm font-medium text-krono-white tracking-tight">Privacidade por desenho</p>
-              <p class="mt-1.5 text-xs text-krono-white/55 leading-relaxed">Ambientes isolados por empresa e visibilidade controlada por área.</p>
+              <p class="text-sm font-medium text-krono-charcoal tracking-tight">Privacidade por desenho</p>
+              <p class="mt-1.5 text-xs text-krono-charcoal/55 leading-relaxed">Ambientes isolados por empresa e visibilidade controlada por área.</p>
             </li>
-            <li class="pt-4 border-t border-krono-white/[0.16]">
-              <p class="text-sm font-medium text-krono-white tracking-tight">Feito para o Brasil</p>
-              <p class="mt-1.5 text-xs text-krono-white/55 leading-relaxed">Dias úteis, feriados nacionais e interface concebida em português.</p>
+            <li class="pt-4 border-t border-krono-charcoal/[0.16]">
+              <p class="text-sm font-medium text-krono-charcoal tracking-tight">Feito para o Brasil</p>
+              <p class="mt-1.5 text-xs text-krono-charcoal/55 leading-relaxed">Dias úteis, feriados nacionais e interface concebida em português.</p>
             </li>
-            <li class="pt-4 border-t border-krono-white/[0.16]">
-              <p class="text-sm font-medium text-krono-white tracking-tight">Simplicidade absoluta</p>
-              <p class="mt-1.5 text-xs text-krono-white/55 leading-relaxed">Clareza imediata em cada tela, sem sobrecarga visual ou distrações.</p>
+            <li class="pt-4 border-t border-krono-charcoal/[0.16]">
+              <p class="text-sm font-medium text-krono-charcoal tracking-tight">Simplicidade absoluta</p>
+              <p class="mt-1.5 text-xs text-krono-charcoal/55 leading-relaxed">Clareza imediata em cada tela, sem sobrecarga visual ou distrações.</p>
             </li>
           </ul>
         </div>
       </section>
 
-      <!-- 5. Download -->
-      <section id="download" class="py-24 sm:py-36 bg-krono-surface border-t border-krono-white/[0.06]">
-        <div class="max-w-2xl mx-auto px-5 sm:px-8 text-center">
-          <p class="text-[11px] font-medium tracking-[0.24em] text-krono-aqua uppercase">Download</p>
+      <!-- 5. Planos (lista vem da API do sistema) -->
+      <section id="planos" class="py-24 sm:py-36 bg-krono-white border-t border-krono-charcoal/[0.06]">
+        <div class="max-w-5xl mx-auto px-5 sm:px-8">
+          <div class="text-center max-w-2xl mx-auto">
+            <p class="text-[11px] font-medium tracking-[0.24em] text-krono-ocean uppercase">Planos</p>
+            <h2 class="mt-4 text-3xl sm:text-4xl font-semibold tracking-tight text-krono-charcoal">Do tamanho do seu PMO.</h2>
+            <p class="mt-5 text-base text-krono-charcoal/70 font-light leading-relaxed">
+              Todas as funções em todos os planos. O que muda é quantas pessoas da empresa têm acesso.
+            </p>
+          </div>
 
-          <h2 class="mt-4 text-3xl sm:text-4xl font-semibold tracking-tight text-krono-white">Escolha o seu ambiente.</h2>
+          <ul id="lista-planos" class="mt-14 grid gap-5 sm:grid-cols-3">
+            <li class="sm:col-span-3 text-center text-sm text-krono-charcoal/55">Carregando os planos…</li>
+          </ul>
+
+          <p class="mt-10 text-center text-sm text-krono-charcoal/60">
+            O cadastro é da empresa: quem cadastra vira o TI/RH dela no KRONO e aprova os colegas.
+          </p>
+        </div>
+      </section>
+
+      <!-- 6. Download -->
+      <section id="download" class="py-24 sm:py-36 bg-krono-surface border-t border-krono-charcoal/[0.06]">
+        <div class="max-w-2xl mx-auto px-5 sm:px-8 text-center">
+          <p class="text-[11px] font-medium tracking-[0.24em] text-krono-ocean uppercase">Download</p>
+
+          <h2 class="mt-4 text-3xl sm:text-4xl font-semibold tracking-tight text-krono-charcoal">Escolha o seu ambiente.</h2>
 
           <div
-            class="mt-10 inline-flex flex-wrap items-center justify-center gap-2 p-1.5 rounded-full bg-krono-charcoal/80 border border-krono-white/[0.09]"
+            class="mt-10 inline-flex flex-wrap items-center justify-center gap-2 p-1.5 rounded-full bg-krono-charcoal/[0.05] border border-krono-charcoal/[0.09]"
             role="tablist"
             aria-label="Sistema operacional"
           >
@@ -215,7 +233,7 @@
               type="button"
               id="tab-macos"
               data-platform="macos"
-              class="platform-tab px-5 py-2.5 rounded-full text-xs sm:text-sm font-medium transition-colors bg-krono-white text-krono-black"
+              class="platform-tab px-5 py-2.5 rounded-full text-xs sm:text-sm font-medium transition-colors bg-krono-charcoal text-krono-white"
               role="tab"
               aria-selected="true"
               aria-controls="painel-download"
@@ -227,7 +245,7 @@
               type="button"
               id="tab-windows"
               data-platform="windows"
-              class="platform-tab px-5 py-2.5 rounded-full text-xs sm:text-sm font-medium transition-colors text-krono-white/65 hover:text-krono-white"
+              class="platform-tab px-5 py-2.5 rounded-full text-xs sm:text-sm font-medium transition-colors text-krono-charcoal/65 hover:text-krono-charcoal"
               role="tab"
               aria-selected="false"
               aria-controls="painel-download"
@@ -239,15 +257,15 @@
 
           <div id="painel-download" role="tabpanel" aria-labelledby="tab-macos">
             <div class="mt-8 space-y-2">
-              <p id="platform-meta" class="text-sm text-krono-white/80">Carregando informações do instalador…</p>
-              <p id="platform-req" class="text-xs text-krono-white/50 tracking-wide">Requer macOS 13 Ventura ou superior</p>
+              <p id="platform-meta" class="text-sm text-krono-charcoal/80">Carregando informações do instalador…</p>
+              <p id="platform-req" class="text-xs text-krono-charcoal/50 tracking-wide">Requer macOS 13 Ventura ou superior</p>
             </div>
 
             <div class="mt-9">
               <a
                 id="download-cta"
                 href="#download"
-                class="inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-full text-sm font-medium bg-krono-white text-krono-black hover:bg-krono-white/90 transition-colors aria-disabled:bg-krono-white/[0.08] aria-disabled:text-krono-white/55 aria-disabled:cursor-not-allowed"
+                class="inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-full text-sm font-medium bg-krono-charcoal text-krono-white hover:bg-krono-charcoal/90 transition-colors aria-disabled:bg-krono-charcoal/[0.08] aria-disabled:text-krono-charcoal/55 aria-disabled:cursor-not-allowed"
                 aria-disabled="true"
               >
                 <span id="download-cta-label">Em breve para macOS</span>
@@ -259,9 +277,14 @@
               </a>
             </div>
 
-            <p id="download-aviso" class="mt-6 text-xs text-krono-white/55 leading-relaxed" aria-live="polite"></p>
+            <p id="download-aviso" class="mt-6 text-xs text-krono-charcoal/55 leading-relaxed" aria-live="polite"></p>
 
-            <p id="download-sha" class="hidden mt-4 text-[11px] text-krono-white/40 font-mono break-all">
+            <p class="mt-8 text-sm text-krono-charcoal/65">
+              Para entrar, a sua empresa precisa estar cadastrada.
+              <a href="cadastro.html" class="font-medium text-krono-charcoal underline underline-offset-4 hover:text-krono-ocean">Cadastrar empresa</a>
+            </p>
+
+            <p id="download-sha" class="hidden mt-4 text-[11px] text-krono-charcoal/40 font-mono break-all">
               SHA-256: <span id="download-sha-valor"></span>
             </p>
           </div>
@@ -269,12 +292,12 @@
       </section>
     </main>
 
-    <!-- 6. Rodapé -->
-    <footer class="border-t border-krono-white/[0.07] py-10 bg-krono-black">
-      <div class="max-w-6xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-krono-white/50">
+    <!-- 7. Rodapé -->
+    <footer class="border-t border-krono-charcoal/[0.07] py-10 bg-krono-white">
+      <div class="max-w-6xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-krono-charcoal/50">
         <div class="flex items-center gap-3">
-          <span class="tracking-[0.24em] font-semibold text-krono-white/80">KRONO</span>
-          <span class="text-krono-white/25" aria-hidden="true">•</span>
+          <span class="tracking-[0.24em] font-semibold text-krono-charcoal/80">KRONO</span>
+          <span class="text-krono-charcoal/25" aria-hidden="true">•</span>
           <span>Privacidade por desenho. Feito no Brasil.</span>
         </div>
         <p>© <span id="ano">2026</span> KRONO. Todos os direitos reservados.</p>

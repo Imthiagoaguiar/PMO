@@ -34,6 +34,26 @@ export interface Usuario extends UsuarioResumo {
   pode_ver_vigia: boolean
   /** Até quando não recebe o e-mail de tarefas atrasadas (null = recebendo). */
   lembretes_silenciados_ate?: string | null
+  /** Empresa e plano de quem entrou (só no /auth/me; o sistema descobre pelo login). */
+  empresa?: EmpresaDoUsuario | null
+}
+
+export type CodigoPlano = "essencial" | "profissional" | "empresarial"
+
+export interface Plano {
+  codigo: CodigoPlano
+  nome: string
+  /** Pessoas com acesso ativo; null = sem limite. */
+  limite_pessoas: number | null
+  descricao: string
+}
+
+export interface EmpresaDoUsuario {
+  nome: string
+  plano: CodigoPlano
+  plano_nome: string
+  limite_pessoas: number | null
+  pessoas_ativas: number
 }
 
 export interface StatusDoisFatores {
@@ -176,8 +196,14 @@ export interface Empresa {
   cnpj: string | null
   dominios: string[]
   ativa: boolean
+  /** Cadastrou-se pelo site e ainda não foi ativada pelo operador. */
+  aguardando_ativacao: boolean
+  plano: CodigoPlano
+  limite_pessoas: number | null
   areas: AreaResumo[]
   pessoas: number
+  /** Contas ativas e aprovadas: o que conta para o limite do plano. */
+  pessoas_ativas: number
   pendentes: number
 }
 

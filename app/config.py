@@ -80,7 +80,8 @@ class Settings(BaseSettings):
     refresh_token_dias: int = Field(7, ge=1, le=30)
 
     # Origens do front React autorizadas (JSON no .env: CORS_ORIGENS=["https://pmo.empresa.com"]).
-    cors_origens: List[str] = ["http://localhost:5173"]
+    # Em dev: o front (5173) e o site de divulgação (5190, cadastro de empresa). Em produção, liste os dois domínios.
+    cors_origens: List[str] = ["http://localhost:5173", "http://localhost:5190"]
     cookie_secure: bool = True
     cookie_path: str = Field("/auth", pattern=r"^/[A-Za-z0-9/_-]*auth$")
 
