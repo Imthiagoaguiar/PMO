@@ -9,6 +9,7 @@
 #   API_URL      endereço público da API do sistema, com o /api (ex.: https://app.krono.com.br/api): o cadastro de
 #                empresa manda os dados para lá. Na API, inclua o endereço do site em CORS_ORIGENS.
 #   APP_URL      endereço do sistema (ex.: https://app.krono.com.br): link dos termos de uso no cadastro.
+#   CONTATO_EMAIL  e-mail comercial do "Fale com a gente" do plano Empresarial (sob consulta).
 name: krono-site
 
 services:
@@ -19,6 +20,7 @@ services:
       DOMINIO: ${DOMINIO:-:80}
       API_URL: ${API_URL:-}
       APP_URL: ${APP_URL:-}
+      CONTATO_EMAIL: ${CONTATO_EMAIL:-}
     ports:
       - "${PORTA_HTTP:-80}:80"
       - "${PORTA_HTTPS:-443}:443"

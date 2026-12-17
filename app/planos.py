@@ -1,6 +1,7 @@
 """
 Planos do KRONO. O que muda entre eles é quantas pessoas a empresa pode ter com acesso ativo; as funções são as
-mesmas em todos. Nomes, limites e descrições ficam SÓ aqui: o sistema usa para barrar contas além do limite e o
+mesmas em todos. O Empresarial (sem limite) não tem preço público: a empresa fala com o KRONO, e o operador põe o
+plano dela no painel; por isso ele não é contratável pelo cadastro do site. Nomes, limites e descrições ficam SÓ aqui: o sistema usa para barrar contas além do limite e o
 site de divulgação lê a lista em GET /auth/planos (mudou aqui, muda lá).
 """
 
@@ -20,14 +21,19 @@ class Plano:
     nome: str
     limite_pessoas: Optional[int]  # None = sem limite
     descricao: str
+    preco_mensal_centavos: Optional[int] = None  # None = sob consulta (fale com o KRONO)
+
+    @property
+    def sob_consulta(self) -> bool:
+        return self.preco_mensal_centavos is None
 
 
 PLANOS = {
     p.codigo: p
     for p in (
-        Plano("essencial", "Essencial", 10, "Para um PMO começando: até 10 pessoas com acesso."),
-        Plano("profissional", "Profissional", 50, "Para PMOs de várias áreas: até 50 pessoas com acesso."),
-        Plano("empresarial", "Empresarial", None, "Para a empresa toda: pessoas sem limite."),
+        Plano("essencial", "Essencial", 20, "Para o PMO da sua área: até 20 pessoas com acesso.", 89990),
+        Plano("empresarial", "Empresarial", None, "Para a empresa toda, com pessoas sem limite. Fale com a gente "
+                                                  "para montar o plano."),
     )
 }
 

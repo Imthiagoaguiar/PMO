@@ -1,5 +1,5 @@
 import './style.css';
-import { carregarPlanos, textoDoLimite } from './config.js';
+import { carregarConfig, carregarPlanos, formatarPreco, linkContato, textoDoLimite } from './config.js';
 
 const FONTE = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, Roboto, sans-serif';
 
@@ -539,39 +539,71 @@ fetch('downloads.json', { cache: 'no-cache' })
   .finally(renderizarDownload);
 
 /* ---------------------------------------------------------------------------
-   7. Planos: lista da API do sistema (nomes e limites num lugar só)
+   7. Planos: lista da API do sistema (nomes, limites e preços num lugar só)
    --------------------------------------------------------------------------- */
 const listaPlanos = document.getElementById('lista-planos');
 
-carregarPlanos().then((planos) => {
+function cartaoDoPlano(plano, contato) {
+  const item = document.createElement('li');
+  const destaque = !plano.sob_consulta; // o que dá para contratar pelo site
+  item.className = `flex flex-col rounded-3xl border p-7 sm:p-8 ${destaque ? 'border-krono-ocean bg-krono-ocean/[0.03]' : 'border-krono-charcoal/[0.1] bg-white'}`;
+
+  const nome = document.createElement('h3');
+  nome.className = 'text-lg font-semibold tracking-tight';
+  nome.textContent = plano.nome;
+
+  const preco = document.createElement('p');
+  preco.className = 'mt-3 flex items-baseline gap-1.5';
+  const valor = document.createElement('span');
+  valor.className = 'text-3xl font-semibold tracking-tight text-krono-charcoal';
+  if (plano.sob_consulta) {
+    valor.textContent = 'Sob consulta';
+    preco.append(valor);
+  } else {
+    valor.textContent = formatarPreco(plano.preco_mensal_centavos);
+    const periodo = document.createElement('span');
+    periodo.className = 'text-sm text-krono-charcoal/60';
+    periodo.textContent = 'por mês';
+    preco.append(valor, periodo);
+  }
+
+  const limite = document.createElement('p');
+  limite.className = 'mt-2 text-sm font-medium text-krono-ocean';
+  limite.textContent = textoDoLimite(plano.limite_pessoas);
+
+  const descricao = document.createElement('p');
+  descricao.className = 'mt-3 flex-1 text-sm text-krono-charcoal/65 leading-relaxed';
+  descricao.textContent = plano.descricao;
+
+  const botao = 'mt-7 inline-flex items-center justify-center px-6 py-3 rounded-full text-sm font-medium transition-colors';
+  const link = document.createElement('a');
+  if (plano.sob_consulta) {
+    link.className = `${botao} border border-krono-charcoal/20 hover:bg-krono-charcoal/[0.04]`;
+    link.textContent = 'Fale com a gente';
+    const mailto = linkContato(contato, plano.nome);
+    if (mailto) link.href = mailto;
+    else {
+      // Sem e-mail comercial configurado: o botão some e fica só o texto.
+      link.hidden = true;
+    }
+  } else {
+    link.className = `${botao} bg-krono-charcoal text-krono-white hover:bg-krono-charcoal/90`;
+    link.href = `cadastro.html?plano=${encodeURIComponent(plano.codigo)}`;
+    link.textContent = `Começar com o ${plano.nome}`;
+  }
+
+  item.append(nome, preco, limite, descricao, link);
+  return item;
+}
+
+Promise.all([carregarPlanos(), carregarConfig()]).then(([planos, { contato }]) => {
   listaPlanos.replaceChildren();
   if (!planos) {
     const aviso = document.createElement('li');
-    aviso.className = 'sm:col-span-3 text-center text-sm text-krono-charcoal/60';
+    aviso.className = 'sm:col-span-2 text-center text-sm text-krono-charcoal/60';
     aviso.textContent = 'Não foi possível carregar os planos agora. Eles aparecem também no cadastro.';
     listaPlanos.append(aviso);
     return;
   }
-  planos.forEach((plano, i) => {
-    const item = document.createElement('li');
-    const destaque = i === 1; // o do meio: o mais escolhido por PMOs de várias áreas
-    item.className = `flex flex-col rounded-3xl border p-7 ${destaque ? 'border-krono-ocean bg-krono-ocean/[0.03]' : 'border-krono-charcoal/[0.1] bg-white'}`;
-    const nome = document.createElement('h3');
-    nome.className = 'text-lg font-semibold tracking-tight';
-    nome.textContent = plano.nome;
-    const limite = document.createElement('p');
-    limite.className = 'mt-2 text-2xl font-semibold tracking-tight text-krono-ocean';
-    limite.textContent = textoDoLimite(plano.limite_pessoas);
-    const descricao = document.createElement('p');
-    descricao.className = 'mt-3 flex-1 text-sm text-krono-charcoal/65 leading-relaxed';
-    descricao.textContent = plano.descricao;
-    const link = document.createElement('a');
-    link.href = `cadastro.html?plano=${encodeURIComponent(plano.codigo)}`;
-    link.className = `mt-7 inline-flex items-center justify-center px-6 py-3 rounded-full text-sm font-medium transition-colors ${
-      destaque ? 'bg-krono-charcoal text-krono-white hover:bg-krono-charcoal/90' : 'border border-krono-charcoal/20 hover:bg-krono-charcoal/[0.04]'
-    }`;
-    link.textContent = `Começar com o ${plano.nome}`;
-    item.append(nome, limite, descricao, link);
-    listaPlanos.append(item);
-  });
+  planos.forEach((plano) => listaPlanos.append(cartaoDoPlano(plano, contato)));
 });

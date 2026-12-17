@@ -25,12 +25,14 @@ mudar sem deixar os arquivos e campos já cifrados ilegíveis.
   - Cargos: **PMO** (cria projetos nas suas áreas), **membro** e **TI/RH** (portal **Acessos**: aprova contas, cria
     áreas, define cargos, desativa quem sai; não vê projetos). Não existe "admin da empresa" que vê tudo.
   - **Cadastro**: a pessoa informa o CNPJ e o e-mail do domínio da empresa; a conta fica pendente até o TI/RH aprovar.
-  - **Cadastro da empresa pelo site** (`site/cadastro.html`): o responsável informa a empresa, o CNPJ, o plano e cria a
+  - **Cadastro da empresa pelo site** (`site/cadastro.html`): o responsável informa a empresa, o CNPJ, o plano (Essencial) e cria a
     conta com o e-mail da empresa (e-mail pessoal, como Gmail, é recusado: o domínio é o que liga os colegas à empresa).
     Ele vira o TI/RH dela. A empresa fica **aguardando ativação**: ninguém dela entra até o operador clicar em
     "Ativar empresa" em **Empresas** (o TI/RH recebe um e-mail). Mesmo CNPJ ou domínio de outra empresa: recusado.
-  - **Planos** (`app/planos.py`, o único lugar com nomes e limites; o site lê em `GET /auth/planos`): Essencial (até 10
-    pessoas com acesso), Profissional (até 50) e Empresarial (sem limite). Todas as funções em todos. Criar, aprovar ou
+  - **Planos** (`app/planos.py`, o único lugar com nomes, limites e preços; o site lê em `GET /auth/planos`):
+    Essencial (até 20 pessoas com acesso, R$ 899,90 por mês) e Empresarial (sem limite, **sob consulta**: no site
+    aparece "Fale com a gente", não se cadastra pelo formulário e o operador põe a empresa nesse plano no painel).
+    Todas as funções em todos. Criar, aprovar ou
     reativar alguém além do limite é recusado (pedido pendente e conta desativada não ocupam vaga). Empresas de antes
     dos planos e as criadas no painel ficam no Empresarial. O operador troca o plano em **Empresas**.
   - **Login:** e-mail e senha. O sistema descobre a empresa e o plano pelo login (`GET /auth/me` traz `empresa`).
@@ -536,9 +538,10 @@ npm run preview   # serve o dist/ em http://localhost:5190, igual ao publicado
   site é ignorado.
 - A aba (macOS ou Windows) já vem escolhida pelo sistema de quem visita.
 - O "reduzir movimento" do sistema operacional para o fundo animado e o teaser.
-- **Onde fica a API:** `config.json` (`{"api": ..., "app": ...}`). Em desenvolvimento vale `site/public/config.json`
+- **Onde fica a API:** `config.json` (`{"api": ..., "app": ..., "contato": ...}`). Em desenvolvimento vale `site/public/config.json`
   (API em `localhost:8000`, sistema em `localhost:5173`); no contêiner, o Caddy responde com as variáveis `API_URL`
-  (com o `/api`, ex.: `https://app.krono.com.br/api`) e `APP_URL`, e a CSP libera só essa API. **Na API, coloque o
+  (com o `/api`, ex.: `https://app.krono.com.br/api`), `APP_URL` e `CONTATO_EMAIL` (e-mail comercial do "Fale com a
+  gente" do plano Empresarial; vazio, o botão não aparece), e a CSP libera só essa API. **Na API, coloque o
   endereço do site em `CORS_ORIGENS`** (senão o navegador bloqueia o cadastro).
 
 **Publicar com Docker** (servidores próprios, separados do sistema). A pasta `site/` é independente: basta copiá-la
@@ -549,7 +552,8 @@ cd site
 docker compose up -d --build                         # HTTP na porta 80, atrás de um balanceador com HTTPS
 DOMINIO=krono.com.br docker compose up -d --build    # um servidor só: o contêiner tira o certificado HTTPS
 # Em qualquer dos dois, diga onde está a API do sistema (para os planos e o cadastro):
-API_URL=https://app.krono.com.br/api APP_URL=https://app.krono.com.br docker compose up -d --build
+API_URL=https://app.krono.com.br/api APP_URL=https://app.krono.com.br CONTATO_EMAIL=comercial@krono.com.br \
+  docker compose up -d --build
 ```
 
 - **Vários contêineres:** suba um por servidor (ou vários na mesma máquina, cada um numa porta:

@@ -7,6 +7,8 @@
 # API_URL: endereço público da API do sistema, com o /api (ex.: https://app.krono.com.br/api). O cadastro de
 #          empresa chama a API daí; vazio = o formulário avisa que o cadastro está indisponível.
 # APP_URL: endereço do sistema (ex.: https://app.krono.com.br), para o link dos termos de uso.
+# CONTATO_EMAIL: e-mail comercial (ex.: comercial@krono.com.br) do botão "Fale com a gente" do plano Empresarial;
+#          vazio = o botão não aparece.
 {
 	admin off
 }
@@ -42,7 +44,7 @@ http://127.0.0.1:{$PORTA_SAUDE:8099} {
 	# Onde ficam a API e o sistema: vem das variáveis do contêiner (não precisa gerar a imagem de novo).
 	@config path /config.json
 	header @config Content-Type "application/json; charset=utf-8"
-	respond @config `{"api": "{$API_URL}", "app": "{$APP_URL}"}` 200
+	respond @config `{"api": "{$API_URL}", "app": "{$APP_URL}", "contato": "{$CONTATO_EMAIL}"}` 200
 
 	# Arquivos com hash no nome nunca mudam: cache de 1 ano.
 	@assets path /assets/*

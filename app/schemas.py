@@ -1414,7 +1414,7 @@ class AreaNova(BaseModel):
         return _strip_ou_none(v)
 
 
-CodigoPlano = Literal["essencial", "profissional", "empresarial"]  # app/planos.py
+CodigoPlano = Literal["essencial", "empresarial"]  # app/planos.py
 
 
 class PlanoRead(BaseModel):
@@ -1422,6 +1422,8 @@ class PlanoRead(BaseModel):
     nome: str
     limite_pessoas: Optional[int] = Field(None, description="Pessoas com acesso ativo; nulo = sem limite")
     descricao: str
+    preco_mensal_centavos: Optional[int] = Field(None, description="Preço por mês, em centavos; nulo = sob consulta")
+    sob_consulta: bool = Field(False, description="Sem preço público: a empresa fala com o KRONO (não se cadastra pelo site)")
 
 
 class EmpresaNova(BaseModel):

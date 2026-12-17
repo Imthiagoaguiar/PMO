@@ -1,5 +1,5 @@
 import './style.css';
-import { carregarConfig, carregarPlanos, textoDoLimite } from './config.js';
+import { carregarConfig, carregarPlanos, formatarPreco, linkContato, textoDoLimite } from './config.js';
 
 document.getElementById('ano').textContent = String(new Date().getFullYear());
 
@@ -46,43 +46,71 @@ campo('cnpj').addEventListener('input', (e) => {
 /* ---------- Planos (da API) ---------- */
 const escolhido = new URLSearchParams(window.location.search).get('plano');
 
-function desenharPlanos(planos) {
+function opcaoDoPlano(plano, marcado) {
+  const rotulo = document.createElement('label');
+  rotulo.className = 'opcao-plano';
+  const radio = document.createElement('input');
+  radio.type = 'radio';
+  radio.name = 'plano';
+  radio.value = plano.codigo;
+  radio.required = true;
+  radio.className = 'sr-only';
+  radio.checked = marcado;
+  const texto = document.createElement('span');
+  texto.className = 'grid gap-0.5 flex-1';
+  const topo = document.createElement('span');
+  topo.className = 'flex items-baseline justify-between gap-3';
+  const nome = document.createElement('span');
+  nome.className = 'text-sm font-semibold';
+  nome.textContent = plano.nome;
+  const preco = document.createElement('span');
+  preco.className = 'text-sm font-semibold';
+  preco.textContent = `${formatarPreco(plano.preco_mensal_centavos)} por mês`;
+  topo.append(nome, preco);
+  const limite = document.createElement('span');
+  limite.className = 'text-xs font-medium text-krono-ocean';
+  limite.textContent = textoDoLimite(plano.limite_pessoas);
+  const descricao = document.createElement('span');
+  descricao.className = 'text-xs text-krono-charcoal/60';
+  descricao.textContent = plano.descricao;
+  texto.append(topo, limite, descricao);
+  rotulo.append(radio, texto);
+  return rotulo;
+}
+
+// Plano sob consulta (Empresarial) não se contrata aqui: vira um convite para falar com o KRONO.
+function avisoSobConsulta(plano, contato) {
+  const aviso = document.createElement('p');
+  aviso.className = 'rounded-2xl border border-dashed border-krono-charcoal/15 p-4 text-xs text-krono-charcoal/65 leading-relaxed';
+  const limite = plano.limite_pessoas === null ? 'mais pessoas' : `até ${plano.limite_pessoas} pessoas`;
+  aviso.append(`Precisa de ${limite}? O plano ${plano.nome} é montado com a gente. `);
+  const mailto = linkContato(contato, plano.nome);
+  if (mailto) {
+    const link = document.createElement('a');
+    link.href = mailto;
+    link.className = 'font-medium text-krono-ocean underline underline-offset-2';
+    link.textContent = 'Fale com a gente';
+    aviso.append(link, '.');
+  }
+  return aviso;
+}
+
+function desenharPlanos(planos, contato) {
   opcoes.replaceChildren();
-  if (!planos) {
+  const contrataveis = (planos || []).filter((p) => !p.sob_consulta);
+  if (!contrataveis.length) {
     const aviso = document.createElement('p');
     aviso.className = 'text-sm text-krono-charcoal/60';
     aviso.textContent = 'Não foi possível carregar os planos agora. Recarregue a página em instantes.';
     opcoes.append(aviso);
     return;
   }
-  planos.forEach((plano, i) => {
-    const rotulo = document.createElement('label');
-    rotulo.className = 'opcao-plano';
-    const radio = document.createElement('input');
-    radio.type = 'radio';
-    radio.name = 'plano';
-    radio.value = plano.codigo;
-    radio.required = true;
-    radio.className = 'sr-only';
-    radio.checked = escolhido ? plano.codigo === escolhido : i === 0;
-    const texto = document.createElement('span');
-    texto.className = 'grid gap-0.5';
-    const nome = document.createElement('span');
-    nome.className = 'text-sm font-semibold';
-    nome.textContent = plano.nome;
-    const limite = document.createElement('span');
-    limite.className = 'text-xs font-medium text-krono-ocean';
-    limite.textContent = textoDoLimite(plano.limite_pessoas);
-    const descricao = document.createElement('span');
-    descricao.className = 'text-xs text-krono-charcoal/60';
-    descricao.textContent = plano.descricao;
-    texto.append(nome, limite, descricao);
-    rotulo.append(radio, texto);
-    opcoes.append(rotulo);
-  });
+  const temEscolhido = contrataveis.some((p) => p.codigo === escolhido);
+  contrataveis.forEach((plano, i) => opcoes.append(opcaoDoPlano(plano, temEscolhido ? plano.codigo === escolhido : i === 0)));
+  planos.filter((p) => p.sob_consulta).forEach((plano) => opcoes.append(avisoSobConsulta(plano, contato)));
 }
 
-carregarPlanos().then(desenharPlanos);
+Promise.all([carregarPlanos(), carregarConfig()]).then(([planos, { contato }]) => desenharPlanos(planos, contato));
 carregarConfig().then(({ app }) => {
   const link = campo('link-termos');
   if (app) link.href = `${app}/termos`;

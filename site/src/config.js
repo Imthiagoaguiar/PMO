@@ -3,6 +3,9 @@
 
 let promessa = null;
 
+// E-mail comercial (plano Empresarial, sob consulta). Só um endereço simples: nada de "?" ou "&" no mailto.
+const EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+
 function semBarraNoFim(url) {
   return typeof url === 'string' ? url.trim().replace(/\/+$/, '') : '';
 }
@@ -24,7 +27,12 @@ export function carregarConfig() {
     .then((c) => {
       const api = semBarraNoFim(c.api);
       const app = semBarraNoFim(c.app);
-      return { api: urlAceita(api) ? api : '', app: urlAceita(app) ? app : '' };
+      const contato = typeof c.contato === 'string' ? c.contato.trim() : '';
+      return {
+        api: urlAceita(api) ? api : '',
+        app: urlAceita(app) ? app : '',
+        contato: EMAIL.test(contato) ? contato : '',
+      };
     });
   return promessa;
 }
@@ -45,4 +53,19 @@ export async function carregarPlanos() {
 
 export function textoDoLimite(limite) {
   return limite === null || limite === undefined ? 'Pessoas sem limite' : `Até ${limite} pessoas`;
+}
+
+const REAIS = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+/** 89990 -> "R$ 899,90". */
+export function formatarPreco(centavos) {
+  return REAIS.format(centavos / 100);
+}
+
+/** Link para falar com o KRONO sobre o plano Empresarial; vazio se o e-mail comercial não foi configurado. */
+export function linkContato(contato, plano = 'Empresarial') {
+  if (!contato) return '';
+  const assunto = encodeURIComponent(`Plano ${plano} do KRONO`);
+  const corpo = encodeURIComponent('Olá! Quero conhecer o plano ' + plano + ' do KRONO.\n\nEmpresa:\nQuantas pessoas, mais ou menos:\n');
+  return `mailto:${contato}?subject=${assunto}&body=${corpo}`;
 }

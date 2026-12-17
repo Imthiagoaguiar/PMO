@@ -38,7 +38,7 @@ export interface Usuario extends UsuarioResumo {
   empresa?: EmpresaDoUsuario | null
 }
 
-export type CodigoPlano = "essencial" | "profissional" | "empresarial"
+export type CodigoPlano = "essencial" | "empresarial"
 
 export interface Plano {
   codigo: CodigoPlano
@@ -46,6 +46,10 @@ export interface Plano {
   /** Pessoas com acesso ativo; null = sem limite. */
   limite_pessoas: number | null
   descricao: string
+  /** Preço por mês, em centavos; null = sob consulta. */
+  preco_mensal_centavos: number | null
+  /** Sem preço público: a empresa fala com o KRONO. */
+  sob_consulta: boolean
 }
 
 export interface EmpresaDoUsuario {

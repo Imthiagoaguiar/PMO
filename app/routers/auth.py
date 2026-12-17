@@ -479,7 +479,8 @@ MENSAGEM_EMPRESA_RECEBIDA = (
 @router.get("/planos", response_model=List[PlanoRead])
 def listar_planos() -> List[PlanoRead]:
     """Planos do KRONO (público: o site de divulgação mostra esta lista e usa no cadastro)."""
-    return [PlanoRead(codigo=p.codigo, nome=p.nome, limite_pessoas=p.limite_pessoas, descricao=p.descricao)
+    return [PlanoRead(codigo=p.codigo, nome=p.nome, limite_pessoas=p.limite_pessoas, descricao=p.descricao,
+                      preco_mensal_centavos=p.preco_mensal_centavos, sob_consulta=p.sob_consulta)
             for p in planos.PLANOS.values()]
 
 
@@ -495,6 +496,9 @@ def cadastro_empresa(payload: CadastroEmpresa, tarefas: BackgroundTasks, db: Ses
 
     if payload.site:  # armadilha preenchida: robô. Responde igual e não grava nada.
         return PedidoRecebido(mensagem=MENSAGEM_EMPRESA_RECEBIDA)
+    if planos.do_codigo(payload.plano).sob_consulta:
+        raise HTTPException(status_code=422, detail="O plano Empresarial é montado com a gente: fale com o KRONO pelo "
+                                                    "site. Para começar agora, cadastre a empresa no Essencial.")
     email = str(payload.email).strip().lower()
     dominio = acessos.dominio_do_email(email)
     if dominio in PROVEDORES_GRATUITOS:

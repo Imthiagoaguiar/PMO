@@ -16,7 +16,8 @@ FROM caddy:2.8-alpine
 # Padrão: HTTP na porta 80 (atrás de um balanceador). Com -e DOMINIO=krono.com.br, HTTPS automático.
 ENV DOMINIO=:80
 # Endereço público da API (com /api) e do sistema: o cadastro de empresa usa. Ex.: -e API_URL=https://app.krono.com.br/api
-ENV API_URL="" APP_URL=""
+# E-mail comercial do "Fale com a gente" (plano Empresarial). Ex.: -e CONTATO_EMAIL=comercial@krono.com.br
+ENV API_URL="" APP_URL="" CONTATO_EMAIL=""
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /site/dist /srv
 RUN mkdir -p /srv/instaladores

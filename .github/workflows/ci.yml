@@ -118,7 +118,7 @@ jobs:
       - name: Contêiner do site sobe, fica saudável e manda os cabeçalhos de segurança
         run: |
           set -e
-          PORTA_HTTP=8080 PORTA_HTTPS=8443 API_URL=https://app.exemplo.com.br/api APP_URL=https://app.exemplo.com.br \
+          PORTA_HTTP=8080 PORTA_HTTPS=8443 API_URL=https://app.exemplo.com.br/api APP_URL=https://app.exemplo.com.br CONTATO_EMAIL=comercial@exemplo.com.br \
             docker compose up -d --build
           for i in $(seq 1 30); do
             [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q site)")" = healthy ] && break
@@ -131,6 +131,7 @@ jobs:
           curl -sf http://localhost:8080/downloads.json | grep -q '"plataformas"'
           curl -sf http://localhost:8080/cadastro.html | grep -q 'Cadastre a sua empresa'
           curl -sf http://localhost:8080/config.json | grep -q '"api": "https://app.exemplo.com.br/api"'
+          curl -sf http://localhost:8080/config.json | grep -q '"contato": "comercial@exemplo.com.br"'
           # A CSP libera a API do cadastro (com a barra no fim: vale para todo /api/...).
           curl -sfI http://localhost:8080/cadastro.html | grep -qi "connect-src 'self' https://app.exemplo.com.br/api/;"
           curl -sf http://localhost:8080/saude | grep -qx ok

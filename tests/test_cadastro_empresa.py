@@ -51,8 +51,15 @@ def _empresa_nova(client, operador):
 def test_planos_sao_publicos(client):
     r = client.get("/auth/planos")
     assert r.status_code == 200
-    assert [(p["codigo"], p["limite_pessoas"]) for p in r.json()] == [
-        ("essencial", 10), ("profissional", 50), ("empresarial", None)]
+    assert [(p["codigo"], p["limite_pessoas"], p["preco_mensal_centavos"], p["sob_consulta"]) for p in r.json()] == [
+        ("essencial", 20, 89990, False), ("empresarial", None, None, True)]
+
+
+def test_empresarial_e_sob_consulta_e_nao_se_cadastra_pelo_site(client):
+    r = client.post("/auth/cadastro-empresa", json=_cadastro(plano="empresarial"))
+    assert r.status_code == 422 and "fale com o KRONO" in r.json()["detail"]
+    # O plano que saiu não é aceito.
+    assert client.post("/auth/cadastro-empresa", json=_cadastro(plano="profissional")).status_code == 422
 
 
 def test_cadastro_pelo_site_ate_o_login_com_o_plano(client, operador):
@@ -69,7 +76,7 @@ def test_cadastro_pelo_site_ate_o_login_com_o_plano(client, operador):
 
     empresa = _empresa_nova(client, operador)
     assert empresa["ativa"] is False and empresa["aguardando_ativacao"] is True
-    assert empresa["plano"] == "essencial" and empresa["limite_pessoas"] == 10
+    assert empresa["plano"] == "essencial" and empresa["limite_pessoas"] == 20
     assert empresa["dominios"] == ["horizonte.com.br"] and empresa["pessoas_ativas"] == 1
 
     with patch("app.integracoes.notificacoes.enviar_empresa_ativada") as ativada:
@@ -85,7 +92,7 @@ def test_cadastro_pelo_site_ate_o_login_com_o_plano(client, operador):
     eu = client.get("/auth/me", headers=h).json()
     assert eu["papel"] == "acessos"
     assert eu["empresa"] == {"nome": "Construtora Horizonte", "plano": "essencial", "plano_nome": "Essencial",
-                             "limite_pessoas": 10, "pessoas_ativas": 1}
+                             "limite_pessoas": 20, "pessoas_ativas": 1}
     # Quem cadastrou é o TI/RH: já cuida das áreas e das contas.
     assert client.post("/acessos/areas", json={"nome": "PMO de Obras"}, headers=h).status_code == 201
 
@@ -96,14 +103,14 @@ def test_limite_do_plano_ao_criar_aprovar_e_reativar(client, operador):
     client.patch(f"/empresas/{empresa['id']}", json={"ativa": True}, headers=operador)
     h = {"Authorization": f"Bearer {_entrar(client, 'rita@horizonte.com.br').json()['access_token']}"}
 
-    # Essencial = 10 pessoas: a Rita + 9.
-    for i in range(9):
+    # Essencial = 20 pessoas: a Rita + 19.
+    for i in range(19):
         r = client.post("/acessos/pessoas", json={"nome": f"Pessoa {i}", "email": f"p{i}@horizonte.com.br",
                                                   "senha_provisoria": "Provisoria-Azul-2026", "papel": "membro"}, headers=h)
         assert r.status_code == 201, r.text
     r = client.post("/acessos/pessoas", json={"nome": "Sobra", "email": "sobra@horizonte.com.br",
                                               "senha_provisoria": "Provisoria-Azul-2026", "papel": "membro"}, headers=h)
-    assert r.status_code == 409 and "plano Essencial permite até 10" in r.json()["detail"]
+    assert r.status_code == 409 and "plano Essencial permite até 20" in r.json()["detail"]
 
     # Pedido de conta pelo sistema entra (fica pendente, não ocupa vaga), mas aprovar não cabe.
     assert client.post("/auth/cadastro", json={"cnpj": CNPJ, "nome": "Novo", "email": "novo@horizonte.com.br",
@@ -119,10 +126,10 @@ def test_limite_do_plano_ao_criar_aprovar_e_reativar(client, operador):
                        headers=h).status_code == 200
     assert client.patch(f"/acessos/pessoas/{p0['id']}", json={"ativo": True}, headers=h).status_code == 409
 
-    # Mudar para o Profissional (50) libera.
-    assert client.patch(f"/empresas/{empresa['id']}", json={"plano": "profissional"}, headers=operador).status_code == 200
+    # Mudar para o Empresarial (sem limite, combinado com o KRONO) libera.
+    assert client.patch(f"/empresas/{empresa['id']}", json={"plano": "empresarial"}, headers=operador).status_code == 200
     assert client.patch(f"/acessos/pessoas/{p0['id']}", json={"ativo": True}, headers=h).status_code == 200
-    assert client.get("/auth/me", headers=h).json()["empresa"]["pessoas_ativas"] == 11
+    assert client.get("/auth/me", headers=h).json()["empresa"]["pessoas_ativas"] == 21
 
 
 def test_desativar_a_empresa_derruba_quem_esta_dentro(client, operador):
