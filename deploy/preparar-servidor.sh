@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepara um VPS novo (Ubuntu 24.04) para rodar o METVO. Rode UMA vez, como root, logo depois de contratar:
+# Prepara um VPS novo (Ubuntu LTS: 26.04 ou 24.04) para rodar o METVO. Rode UMA vez, como root, logo depois de contratar:
 #
 #   ssh root@IP_DO_SERVIDOR
 #   curl -fsSLO https://raw.githubusercontent.com/<voce>/<repo>/main/deploy/preparar-servidor.sh   # ou scp
@@ -24,7 +24,16 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 . /etc/os-release
 if [ "${ID:-}" != "ubuntu" ]; then
-  echo "Feito para Ubuntu (24.04). Este é: ${PRETTY_NAME:-desconhecido}." >&2
+  echo "Feito para Ubuntu LTS (26.04 ou 24.04). Este é: ${PRETTY_NAME:-desconhecido}." >&2
+  exit 1
+fi
+case "${VERSION:-}" in
+  *LTS*) ;;
+  *) echo "AVISO: ${PRETTY_NAME} não é LTS (só 9 meses de atualizações de segurança). Para servidor, prefira 26.04 ou 24.04 LTS." >&2 ;;
+esac
+# O Docker publica pacotes para cada versão do Ubuntu alguns dias ou semanas depois do lançamento.
+if ! curl -fsI "https://download.docker.com/linux/ubuntu/dists/${VERSION_CODENAME}/Release" >/dev/null; then
+  echo "O Docker ainda não tem pacotes para o Ubuntu ${VERSION_ID} (${VERSION_CODENAME}). Use o 24.04 LTS." >&2
   exit 1
 fi
 

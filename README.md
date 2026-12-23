@@ -563,7 +563,7 @@ Registre `metvo.com.br`. Depois que o servidor existir, crie no DNS (no próprio
 ### 2. Servidor (VPS em São Paulo)
 
 - **Onde:** AWS Lightsail ou Vultr, região São Paulo. Os dados dos clientes ficam no Brasil.
-- **Tamanho para começar:** Ubuntu 24.04, 2 vCPU, 4 GB de memória, 80 GB de disco. Ative o snapshot automático do
+- **Tamanho para começar:** Ubuntu 26.04 LTS (ou 24.04 LTS, se o provedor ainda não oferecer o 26.04; nunca uma versão ".10", que não é LTS), 2 vCPU, 4 GB de memória, 80 GB de disco. Ative o snapshot automático do
   provedor, se houver: é uma proteção extra além do backup.
 - **Acesso:** cadastre a sua chave SSH na criação (não use senha).
 
