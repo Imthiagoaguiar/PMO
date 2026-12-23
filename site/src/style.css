@@ -74,6 +74,51 @@ body {
   animation: scrollPulse 2.4s ease-in-out infinite;
 }
 
+/* Logo METVO: mesma regra do sistema (frontend/src/index.css, components/Logo.tsx).
+   "Medida" na cor do texto sobe do rodapé; "Estratégia" em Aqua desce do topo; o nome surge depois. */
+.logo-metvo-medida rect {
+  fill: currentColor;
+}
+.logo-metvo-estrategia rect {
+  fill: var(--color-metvo-aqua);
+}
+.logo-animada .logo-metvo-medida rect {
+  animation: logo-metvo-sobe 0.95s cubic-bezier(0.25, 1.25, 0.42, 1) both;
+}
+.logo-animada .logo-metvo-estrategia rect {
+  animation: logo-metvo-desce 0.95s cubic-bezier(0.25, 1.25, 0.42, 1) both;
+}
+.logo-animada .logo-metvo-nome {
+  animation: logo-metvo-surge 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.55s both;
+}
+/* O pulinho fica no grupo em volta do bloco: tirar o mouse não repete a entrada. */
+a:hover .logo-metvo-medida {
+  animation: logo-metvo-pulo-cima 0.45s cubic-bezier(0.25, 1, 0.5, 1);
+}
+a:hover .logo-metvo-estrategia {
+  animation: logo-metvo-pulo-baixo 0.45s cubic-bezier(0.25, 1, 0.5, 1);
+}
+@keyframes logo-metvo-sobe {
+  0% { transform: translateY(50px); opacity: 0; }
+  30% { opacity: 0.6; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@keyframes logo-metvo-desce {
+  0% { transform: translateY(-50px); opacity: 0; }
+  30% { opacity: 0.6; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@keyframes logo-metvo-surge {
+  0% { opacity: 0; transform: translateX(-8px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+@keyframes logo-metvo-pulo-cima {
+  50% { transform: translateY(-3px); }
+}
+@keyframes logo-metvo-pulo-baixo {
+  50% { transform: translateY(3px); }
+}
+
 /* Respeito ao "reduzir movimento" do sistema e ao botão da página */
 @media (prefers-reduced-motion: reduce) {
   *,

@@ -753,7 +753,8 @@ export function Central() {
     <div className="min-h-svh bg-background">
       <header className="sticky top-0 z-[1000] bg-primary text-primary-foreground">
         <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-4">
-          <Logo />
+          {/* No escuro o cabeçalho é Aqua: o bloco Aqua do logo vira Ocean Blue para não sumir. */}
+          <Logo className="dark:[--logo-acento:#1f4b5d]" />
           <span className="text-lg font-extrabold tracking-tight">Central METVO</span>
           <span className="hidden items-center gap-1.5 text-xs text-primary-foreground/70 sm:flex" aria-live="polite">
             <Radio className={cn("size-3.5", resumo.isError ? "text-situacao-erro" : "text-marca")} aria-hidden />

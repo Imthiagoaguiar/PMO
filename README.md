@@ -1,7 +1,7 @@
 # METVO
 
 Gestão de projetos, da ideia à entrega (PMO para projetos Waterfall). Paleta Ocean Blue (#1F4B5D), Aqua (#68CFEB), Soft White (#FAFAFA) e Charcoal (#1F1E19), no sistema, no PDF e no
-PowerPoint (as variáveis ficam em `frontend/src/index.css`); a logo é uma lâmpada Aqua, a "ideia" (`frontend/src/components/Logo.tsx` e `frontend/public/favicon.svg`).
+PowerPoint (as variáveis ficam em `frontend/src/index.css`); a logo são dois blocos animados, "Medida" (na cor do texto) e "Estratégia" (Aqua) (`frontend/src/components/Logo.tsx`, `frontend/public/favicon.svg`; o site repete a regra em `site/src/style.css`).
 Os nomes técnicos continuam `pmo` (pasta, pacote do front, serviços `com.pmo.*`): trocar só a marca não exige migrar nada.
 O produto se chamava OMPY: o nome antigo ficou só nos identificadores da criptografia (`app/cifra.py`), que não podem
 mudar sem deixar os arquivos e campos já cifrados ilegíveis.
