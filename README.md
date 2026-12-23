@@ -626,10 +626,33 @@ dc exec backup python -m app.backup --testar-restauracao   # 1º backup: confere
 - **Pré-requisitos:** o DNS de `app.metvo.com.br` aponta para o servidor (o HTTPS só sai depois disso).
 - **Endereços:** o front fica em `https://DOMINIO` e a API em `https://DOMINIO/api`. Por isso
   `COOKIE_PATH=/api/auth` (já está no exemplo).
-- **Atualizar:** `git pull` e o mesmo `dc up -d --build`. As migrations rodam sozinhas antes da API subir.
+- **Atualizar:** veja a seção "6. Atualizar o servidor" abaixo.
 - **Volumes que guardam dados:** `pgdata` (banco), `anexos`, `backups`, `caddy_data` (certificados). Não apague.
 - **O CI confere o deploy:** a cada push, ele constrói as imagens, sobe tudo com HTTPS local e testa
   login, cookie, worker, vigia e backup.
+
+### 6. Atualizar o servidor
+
+Toda vez que quiser colocar uma mudança no ar, rode no Terminal do Mac, na pasta do projeto:
+
+```bash
+git push                          # 1. o servidor baixa do GitHub: suba antes
+scripts/atualizar-servidor.sh     # 2. atualiza o servidor (2 a 5 minutos)
+```
+
+- **Quando termina bem,** a última linha é `Pronto: https://app.metvo.com.br está no ar com a versão nova`.
+- **Fora do ar:** o sistema fica fora só alguns segundos, no fim. Prefira fora do horário de pico.
+- **O que o comando faz sozinho:**
+  1. confere se não ficou commit sem subir;
+  2. faz um backup do banco antes de atualizar;
+  3. baixa a versão nova e reinicia o que mudou, com as mudanças no banco (migrations) aplicadas antes da API subir;
+  4. apaga as imagens antigas do Docker;
+  5. espera o sistema responder "ok".
+- **Se aparecer "Não consegui entrar no servidor":** rode `ssh-add --apple-use-keychain ~/.ssh/id_ed25519`, digite a
+  frase-senha da chave e rode o comando de novo.
+- **Se aparecer "Você tem commits que ainda não subiram":** rode `git push` e repita.
+- **Se terminar com "não respondeu ok":** o comando mostra as últimas linhas do log da API. Mande essas linhas para o
+  Claude ou para o suporte.
 
 ## Site de divulgação (`site/`)
 
