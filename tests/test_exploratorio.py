@@ -251,3 +251,52 @@ def test_fila_de_entrada_limita_simultaneas_e_responde_503_quando_demora():
     assert respostas[5].status_code == 200  # o health check não entra na fila
     assert pico[0] <= 3  # 2 na fila + o health check, que passa por fora
     assert next(r for r in respostas if r.status_code == 503).headers["Retry-After"] == "5"
+
+
+def test_logins_tem_fila_propria_e_nao_seguram_quem_ja_entrou():
+    """Teste de carga de 22/12/2026: 500 pessoas entrando juntas travavam a lista de projetos de quem já
+    estava dentro. As rotas do Argon2 esperam na fila delas; as outras passam pelas vagas normais."""
+    import asyncio
+    import time
+
+    import httpx
+    from starlette.responses import PlainTextResponse
+
+    from app.limites import LimiteSimultaneas
+
+    em_login, pico_login = [0], [0]
+
+    async def app_falsa(scope, receive, send):
+        if scope["path"] == "/auth/login":
+            em_login[0] += 1
+            pico_login[0] = max(pico_login[0], em_login[0])
+            await asyncio.sleep(0.3)  # o Argon2
+            em_login[0] -= 1
+        await PlainTextResponse("ok")(scope, receive, send)
+
+    app = LimiteSimultaneas(app_falsa, maximo=2, espera_max=5, lentas=("/auth/login",), maximo_lentas=1)
+
+    async def rodar():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            logins = [asyncio.create_task(c.post("/auth/login")) for _ in range(4)]
+            await asyncio.sleep(0.05)  # os logins já estão na fila
+            inicio = time.perf_counter()
+            listas = await asyncio.gather(*(c.get("/projetos") for _ in range(4)))
+            espera_lista = time.perf_counter() - inicio
+            return await asyncio.gather(*logins), listas, espera_lista
+
+    logins, listas, espera_lista = asyncio.run(rodar())
+    assert all(r.status_code == 200 for r in logins + listas)
+    assert espera_lista < 0.2  # a lista não esperou nenhum dos 4 logins (cada um leva 0,3 s)
+    assert pico_login[0] == 1  # e os logins respeitaram a vaga deles
+
+
+def test_fila_das_rotas_do_argon2_nunca_passa_do_pool():
+    from app import main
+    from app.config import settings
+    from app.limites import LimiteSimultaneas
+
+    pilha = main.app.user_middleware
+    limite = next(m for m in pilha if m.cls is LimiteSimultaneas)
+    assert limite.kwargs["maximo"] + limite.kwargs["maximo_lentas"] <= settings.db_pool_size + settings.db_max_overflow
+    assert "/auth/login" in limite.kwargs["lentas"]

@@ -9,7 +9,7 @@ Em produção, configure o mesmo limite no proxy reverso (ex.: nginx `client_max
 
 import json
 import re
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 from urllib.parse import parse_qsl
 
 from starlette.exceptions import HTTPException
@@ -176,15 +176,24 @@ class LimiteSimultaneas:
     requisição pegava uma conexão do banco na checagem do login e ficava com ela parada esperando
     thread para a rota; as threads, por sua vez, esperavam conexão. Com `maximo` = conexões do pool,
     o pool nunca esgota e ninguém segura conexão sem usar.
+
+    Rotas que rodam o Argon2 (login, cadastro, troca de senha...) têm a PRÓPRIA fila, com `maximo_lentas`
+    vagas (= argon2_simultaneos), separadas das `maximo` vagas do resto. Teste de carga de 22/12/2026, 500
+    pessoas entrando em 10 s: com uma fila só, os logins esperando a vez do Argon2 ocupavam as vagas e quem
+    só abria a lista de projetos (uma consulta de 10 ms) esperava até 3,5 s atrás deles.
     """
 
     LIVRES = ("/saude",)  # o health check não entra na fila: sob carga, ele responde se o sistema vive
 
-    def __init__(self, app: ASGIApp, maximo: int, espera_max: float) -> None:
+    def __init__(self, app: ASGIApp, maximo: int, espera_max: float, lentas: Tuple[str, ...] = (),
+                 maximo_lentas: int = 0) -> None:
         self.app = app
         self.maximo = maximo
         self.espera_max = espera_max
+        self.lentas = frozenset(lentas) if maximo_lentas > 0 else frozenset()
+        self.maximo_lentas = maximo_lentas
         self._vagas: Any = None  # asyncio.Semaphore, criado no laço de eventos do processo
+        self._vagas_lentas: Any = None
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope["path"] in self.LIVRES:
@@ -194,8 +203,10 @@ class LimiteSimultaneas:
 
         if self._vagas is None:
             self._vagas = asyncio.Semaphore(self.maximo)
+            self._vagas_lentas = asyncio.Semaphore(max(1, self.maximo_lentas))
+        vagas = self._vagas_lentas if scope["path"] in self.lentas else self._vagas
         try:
-            await asyncio.wait_for(self._vagas.acquire(), timeout=self.espera_max)
+            await asyncio.wait_for(vagas.acquire(), timeout=self.espera_max)
         except TimeoutError:
             resposta = JSONResponse(
                 {"detail": "O sistema está com muitos acessos agora. Tente de novo em alguns segundos."},
@@ -206,4 +217,4 @@ class LimiteSimultaneas:
         try:
             await self.app(scope, receive, send)
         finally:
-            self._vagas.release()
+            vagas.release()

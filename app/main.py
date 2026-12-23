@@ -50,8 +50,13 @@ app.add_middleware(
 )
 # Fila de entrada: no máximo tantas requisições ao mesmo tempo quantas conexões o pool tem (ver
 # app/limites.py). Fica DENTRO do registro, para os 503 de fila cheia aparecerem no log (e no vigia).
-app.add_middleware(LimiteSimultaneas, maximo=settings.db_pool_size + settings.db_max_overflow,
-                   espera_max=settings.fila_espera_max_segundos)
+# As rotas do Argon2 têm fila própria (argon2_simultaneos vagas, tiradas do pool): uma leva de logins
+# às 9h não trava quem já está dentro.
+_ROTAS_ARGON2 = ("/auth/login", "/auth/cadastro", "/auth/cadastro-empresa", "/auth/alterar-senha",
+                 "/auth/redefinir-senha", "/auth/2fa/iniciar", "/auth/2fa/codigos", "/auth/2fa/desativar")
+_VAGAS_ARGON2 = min(settings.argon2_simultaneos, max(1, (settings.db_pool_size + settings.db_max_overflow) // 2))
+app.add_middleware(LimiteSimultaneas, maximo=max(1, settings.db_pool_size + settings.db_max_overflow - _VAGAS_ARGON2),
+                   espera_max=settings.fila_espera_max_segundos, lentas=_ROTAS_ARGON2, maximo_lentas=_VAGAS_ARGON2)
 # Mais externo de todos: mede o tempo total e registra até as respostas dos outros middlewares (413, 422).
 app.add_middleware(registro.RegistroDeAcesso)
 

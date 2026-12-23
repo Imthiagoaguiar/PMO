@@ -313,6 +313,25 @@ npm test            # Vitest: funções e componentes
 cd .. && PW_CHANNEL=chrome scripts/e2e.sh   # Playwright no seu Chrome: API num banco descartável
 ```
 
+### Teste de carga
+
+```bash
+PW_CHANNEL=chrome scripts/carga.sh                       # 500 pessoas, API com 2 processos (como em produção)
+WEB_CONCURRENCY=4 PAUSA=0.2:1 PW_CHANNEL=chrome scripts/carga.sh   # 4 processos; cliques sem parar
+```
+
+- **Onde roda:** num banco descartável (`pmo_carga`, apagado no fim) e numa API própria na porta 8200.
+  O seu banco e a API da porta 8000 não são tocados. No Mac, o computador não dorme durante o teste.
+- **O que faz:**
+  1. mede as telas num Chrome de verdade com o sistema vazio (entrar, lista de projetos, abrir um projeto);
+  2. 500 pessoas de 25 empresas entram em 10 s e, todas logadas, usam por 2 minutos;
+  3. mede as telas de novo nesse meio.
+- **O que sai:** os tempos vistos por quem usa, os tempos medidos pela própria API (o log de acesso, que
+  separa a fila do servidor da do programa de teste), quantos núcleos a API gastou e uma rodada do vigia.
+  Tudo fica em `logs/carga-<data>/resultado.txt`.
+- **Limite do teste:** o programa que simula as pessoas, a API e o banco dividem o mesmo computador. Para
+  dimensionar a produção, rode contra o servidor de verdade, com o simulador em outra máquina.
+
 ### Dependências
 
 - **O que o projeto pede:** `requirements.txt` e `requirements-dev.txt`, com versões mínimas.
