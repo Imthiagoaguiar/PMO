@@ -339,7 +339,7 @@ function UsoDoPlano({ pessoas }: { pessoas: PessoaEmpresa[] }) {
       {limite === null
         ? `${fmt.pluralizar(ativas, "pessoa", "pessoas")} com acesso, sem limite.`
         : `${ativas} de ${limite} pessoas com acesso.`}
-      {cheio && " O plano está cheio: para aprovar alguém, desative quem saiu ou fale com o KRONO para mudar de plano."}
+      {cheio && " O plano está cheio: para aprovar alguém, desative quem saiu ou fale com o METVO para mudar de plano."}
     </p>
   )
 }
@@ -353,7 +353,7 @@ export function Acessos() {
   const pendentes = pessoas.data.filter((p) => p.aguardando_aprovacao).length
   return (
     <>
-      <Cabecalho titulo="Acessos" descricao="Quem entra no KRONO da empresa, em quais áreas e com qual cargo. Daqui não se vê nenhum projeto." />
+      <Cabecalho titulo="Acessos" descricao="Quem entra no METVO da empresa, em quais áreas e com qual cargo. Daqui não se vê nenhum projeto." />
       <p className="mb-4 flex items-center gap-2 rounded-lg border bg-muted/40 px-4 py-3 text-sm">
         <ShieldCheck className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         Só aprove quem você reconhece como funcionário da empresa. Quando alguém sair, desative o acesso na aba Pessoas.

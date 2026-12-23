@@ -1,4 +1,4 @@
-# KRONO
+# METVO
 
 Gestão de projetos, da ideia à entrega (PMO para projetos Waterfall). Paleta Ocean Blue (#1F4B5D), Aqua (#68CFEB), Soft White (#FAFAFA) e Charcoal (#1F1E19), no sistema, no PDF e no
 PowerPoint (as variáveis ficam em `frontend/src/index.css`); a logo é uma lâmpada Aqua, a "ideia" (`frontend/src/components/Logo.tsx` e `frontend/public/favicon.svg`).
@@ -449,7 +449,7 @@ Uma pessoa sempre decide. Os agentes sugerem, organizam e investigam.
 
 **2. Agente do SAC (Groq, gratuito)** — `app/sac.py`
 - **Mensagem colada:** o botão **Ler mensagem do SAC** recebe o e-mail, a mensagem de WhatsApp ou a anotação da ligação. O agente reconhece a empresa e a pessoa pelo e-mail e monta o chamado (assunto, descrição, gravidade, categoria) para você conferir.
-- **E-mail encaminhado:** `POST /sac/email`, com o header `X-KRONO-SAC-Token` igual ao `SAC_WEBHOOK_TOKEN`.
+- **E-mail encaminhado:** `POST /sac/email`, com o header `X-METVO-SAC-Token` igual ao `SAC_WEBHOOK_TOKEN`.
   - O corpo é `{"de", "assunto", "texto"}`. Mapeie o seu encaminhador (CloudMailin, Mailgun, Postmark, Apps Script) para esse formato.
   - Remetente de uma empresa cliente: o chamado é criado e triado sozinho.
   - Remetente desconhecido: a mensagem vai para a **Caixa do SAC**, para você decidir.
@@ -488,30 +488,98 @@ scripts/instalar-backup.sh                   # macOS: todo dia às 02:00, com te
 
 - **Como é feito:** `pg_dump` em formato compactado. O arquivo só vale depois de conferido, fica legível
   só pelo dono e os 14 mais recentes são mantidos (`BACKUP_RETENCAO`).
-- **Cópia fora do disco:** um backup no mesmo disco do banco não sobrevive ao disco. Configure
-  `BACKUP_COPIA_DIR` com outro disco ou uma pasta sincronizada com a nuvem.
-- **Vigia:** avisa se o último backup tiver mais de 26 h ou se não houver nenhum. A limpeza do disco
-  **nunca** apaga backups.
+- **Cópia fora do servidor (Cloudflare R2):** um backup no mesmo disco do banco não sobrevive ao disco nem
+  ao servidor. Com `BACKUP_FORA_*` preenchidas, cada backup e os anexos novos vão para um bucket do R2
+  (qualquer armazenamento compatível com S3 serve: AWS S3, Backblaze B2). Tudo já sai cifrado com a
+  `CHAVE_MESTRA`. Lá ficam os 30 backups mais recentes (`BACKUP_FORA_RETENCAO`); os anexos ficam todos.
+  Sem bucket, dá para usar `BACKUP_COPIA_DIR` (outro disco ou pasta sincronizada).
+- **Vigia:** avisa se o último backup tiver mais de 26 h ou se não houver nenhum, e se a cópia do R2
+  atrasar ou falhar. A limpeza do disco **nunca** apaga backups.
 - **Restaurar de verdade** (substitui os dados; pare a API antes):
-  `pg_restore --clean --if-exists --no-owner -d "<banco>" backups/pmo-AAAAMMDD-HHMMSS.dump`
+  `python -m app.backup --decifrar backups/pmo-AAAAMMDD-HHMMSS.dump /tmp/pmo.dump` e
+  `pg_restore --clean --if-exists --no-owner -d "<banco>" /tmp/pmo.dump`
+- **Servidor perdido:** num servidor novo, com o mesmo `.env.producao` (é a `CHAVE_MESTRA` que decifra):
 
-## Produção (servidor com Docker)
+  ```bash
+  python -m app.backup --listar-fora                     # backups que estão no R2
+  python -m app.backup --baixar-fora pmo-AAAAMMDD-HHMMSS.dump backups/pmo-AAAAMMDD-HHMMSS.dump
+  python -m app.backup --baixar-anexos-fora anexos       # os anexos de volta
+  ```
 
-Tudo sobe com um comando: Postgres, Redis, API, worker da fila, vigia, backup diário e o proxy Caddy,
-que cuida do **HTTPS automático** (Let's Encrypt).
+## Colocar no ar (produção)
+
+O sistema roda num VPS em São Paulo com Docker. Um comando sobe tudo: Postgres, Redis, API, worker da fila,
+vigia, backup diário (com cópia no R2), lembretes e o Caddy, que cuida do **HTTPS automático** (Let's Encrypt).
+O site de divulgação fica em outros servidores (veja a seção seguinte).
+
+**Endereços:** sistema em `https://app.metvo.com.br` (API em `/api`), site em `https://metvo.com.br`.
+
+### 1. Domínio (Registro.br)
+
+Registre `metvo.com.br`. Depois que o servidor existir, crie no DNS (no próprio Registro.br, em "Editar zona"):
+
+| Tipo | Nome  | Valor                                 |
+|------|-------|---------------------------------------|
+| A    | `app` | IP do servidor do sistema             |
+| A    | (vazio) e `www` | IP do servidor do site (ou do balanceador) |
+
+### 2. Servidor (VPS em São Paulo)
+
+- **Onde:** AWS Lightsail ou Vultr, região São Paulo. Os dados dos clientes ficam no Brasil.
+- **Tamanho para começar:** Ubuntu 24.04, 2 vCPU, 4 GB de memória, 80 GB de disco. Ative o snapshot automático do
+  provedor, se houver: é uma proteção extra além do backup.
+- **Acesso:** cadastre a sua chave SSH na criação (não use senha).
 
 ```bash
-cp deploy/.env.producao.exemplo deploy/.env.producao    # preencha: DOMINIO, senhas e chaves
-docker compose --env-file deploy/.env.producao -f deploy/docker-compose.yml up -d --build
-docker compose --env-file deploy/.env.producao -f deploy/docker-compose.yml exec api \
-  python -m app.cli criar-admin --email voce@empresa.com.br --nome "Seu Nome"
+ssh root@IP_DO_SERVIDOR
+bash preparar-servidor.sh        # envie antes com: scp deploy/preparar-servidor.sh root@IP_DO_SERVIDOR:
 ```
 
-- **Pré-requisitos:** o DNS de `DOMINIO` aponta para o servidor, e as portas 80 e 443 estão abertas.
+O `deploy/preparar-servidor.sh` atualiza o sistema, liga as atualizações de segurança automáticas, o firewall
+(só 22, 80 e 443), o fail2ban, instala o Docker, cria 2 GB de swap e o usuário `metvo` para o dia a dia.
+
+### 3. E-mail (Resend)
+
+Sem isso, o Resend só entrega para o dono da conta: o cliente não recebe a ativação da empresa, o "Esqueci
+minha senha" nem a aprovação de conta.
+
+1. Em resend.com/domains, adicione `metvo.com.br` (região São Paulo, se oferecer).
+2. Copie para o DNS do Registro.br os registros que o Resend mostrar: um **MX** e um **TXT (SPF)** em `send`
+   e um **TXT (DKIM)** em `resend._domainkey`. Eles não atrapalham um e-mail que você já tenha no domínio.
+3. Acrescente também um **TXT** em `_dmarc` com `v=DMARC1; p=none;` (melhora a entrega).
+4. Espere o Resend mostrar **Verified** e crie uma API key só de envio ("Sending access").
+5. No `.env.producao`: `RESEND_API_KEY=...` e `EMAIL_REMETENTE=METVO <nao-responda@metvo.com.br>`.
+
+Para conferir (depois do passo 5): `python -m app.cli testar-email --para voce@metvo.com.br`. Ele mostra se o
+domínio está verificado e manda um e-mail de teste.
+
+### 4. Backup fora do servidor (Cloudflare R2)
+
+1. No painel da Cloudflare, **R2** → crie o bucket `metvo-backups` (localização: América do Sul, se oferecer).
+2. **Manage API tokens** → crie um token com permissão **Object Read & Write** só nesse bucket.
+3. No `.env.producao`: `BACKUP_FORA_ENDPOINT` (o "S3 API" do bucket, sem o nome do bucket no fim),
+   `BACKUP_FORA_BUCKET=metvo-backups`, `BACKUP_FORA_CHAVE_ID` e `BACKUP_FORA_CHAVE_SECRETA` (do token).
+
+### 5. Subir o sistema
+
+```bash
+ssh metvo@IP_DO_SERVIDOR
+git clone <repositório> metvo && cd metvo
+deploy/gerar-segredos.sh                 # cria deploy/.env.producao e gera as senhas e chaves
+nano deploy/.env.producao                # RESEND_API_KEY, BACKUP_FORA_*, VIGIA_EMAILS
+alias dc='docker compose --env-file deploy/.env.producao -f deploy/docker-compose.yml'
+dc up -d --build
+dc exec api python -m app.cli criar-admin --email voce@metvo.com.br --nome "Seu Nome"
+dc exec api python -m app.cli testar-email --para voce@metvo.com.br
+dc exec backup python -m app.backup --testar-restauracao   # 1º backup: confere e já manda para o R2
+```
+
+- **Guarde a `CHAVE_MESTRA`** num cofre de senhas, longe do servidor. Sem ela, nem os backups do R2 voltam.
+- **Pré-requisitos:** o DNS de `app.metvo.com.br` aponta para o servidor (o HTTPS só sai depois disso).
 - **Endereços:** o front fica em `https://DOMINIO` e a API em `https://DOMINIO/api`. Por isso
   `COOKIE_PATH=/api/auth` (já está no exemplo).
-- **Atualizar:** `git pull` e o mesmo `up -d --build`. As migrations rodam sozinhas antes da API subir.
-- **Volumes que guardam dados:** `pgdata` (banco), `backups`, `caddy_data` (certificados). Não apague.
+- **Atualizar:** `git pull` e o mesmo `dc up -d --build`. As migrations rodam sozinhas antes da API subir.
+- **Volumes que guardam dados:** `pgdata` (banco), `anexos`, `backups`, `caddy_data` (certificados). Não apague.
 - **O CI confere o deploy:** a cada push, ele constrói as imagens, sobe tudo com HTTPS local e testa
   login, cookie, worker, vigia e backup.
 
@@ -540,7 +608,7 @@ npm run preview   # serve o dist/ em http://localhost:5190, igual ao publicado
 - O "reduzir movimento" do sistema operacional para o fundo animado e o teaser.
 - **Onde fica a API:** `config.json` (`{"api": ..., "app": ..., "contato": ...}`). Em desenvolvimento vale `site/public/config.json`
   (API em `localhost:8000`, sistema em `localhost:5173`); no contêiner, o Caddy responde com as variáveis `API_URL`
-  (com o `/api`, ex.: `https://app.krono.com.br/api`), `APP_URL` e `CONTATO_EMAIL` (e-mail comercial do "Fale com a
+  (com o `/api`, ex.: `https://app.metvo.com.br/api`), `APP_URL` e `CONTATO_EMAIL` (e-mail comercial do "Fale com a
   gente" do plano Empresarial; vazio, o botão não aparece), e a CSP libera só essa API. **Na API, coloque o
   endereço do site em `CORS_ORIGENS`** (senão o navegador bloqueia o cadastro).
 
@@ -550,18 +618,18 @@ npm run preview   # serve o dist/ em http://localhost:5190, igual ao publicado
 ```bash
 cd site
 docker compose up -d --build                         # HTTP na porta 80, atrás de um balanceador com HTTPS
-DOMINIO=krono.com.br docker compose up -d --build    # um servidor só: o contêiner tira o certificado HTTPS
+DOMINIO=metvo.com.br docker compose up -d --build    # um servidor só: o contêiner tira o certificado HTTPS
 # Em qualquer dos dois, diga onde está a API do sistema (para os planos e o cadastro):
-API_URL=https://app.krono.com.br/api APP_URL=https://app.krono.com.br CONTATO_EMAIL=comercial@krono.com.br \
+API_URL=https://app.metvo.com.br/api APP_URL=https://app.metvo.com.br CONTATO_EMAIL=comercial@metvo.com.br \
   docker compose up -d --build
 ```
 
 - **Vários contêineres:** suba um por servidor (ou vários na mesma máquina, cada um numa porta:
-  `PORTA_HTTP=8081 docker compose -p krono-site-2 up -d`) e aponte o balanceador para eles. A checagem de saúde para
+  `PORTA_HTTP=8081 docker compose -p metvo-site-2 up -d`) e aponte o balanceador para eles. A checagem de saúde para
   o balanceador é `GET /saude` (responde `ok`). O contêiner tem também a sua própria (`HEALTHCHECK` do Docker).
-- **Sem Docker Compose:** `docker build -t krono-site site/` e `docker run -d -p 80:80 krono-site`.
+- **Sem Docker Compose:** `docker build -t metvo-site site/` e `docker run -d -p 80:80 metvo-site`.
 - **Instaladores:** podem ficar fora (link https no `downloads.json`) ou no próprio site: coloque os arquivos em
-  `site/instaladores/` (fica fora do git) e use `"url": "instaladores/KRONO-1.0.0-universal.dmg"`. Com vários
+  `site/instaladores/` (fica fora do git) e use `"url": "instaladores/METVO-1.0.0-universal.dmg"`. Com vários
   contêineres, cada servidor precisa ter os arquivos.
 - **Trocar de versão sem gerar a imagem:** o compose monta `site/public/downloads.json` dentro do contêiner. Edite no
   servidor e vale na hora.

@@ -13,7 +13,10 @@ Backup do banco (PostgreSQL) com pg_dump, conferência e retenção.
 - Retenção: mantém os BACKUP_RETENCAO mais recentes. Com BACKUP_COPIA_DIR (outro disco, pasta
   sincronizada com a nuvem), cada backup também é copiado para lá: um backup no MESMO disco do banco
   não protege contra o disco morrer.
-- O vigia avisa se o último backup tiver mais de BACKUP_MAX_HORAS (ou se não houver nenhum).
+- Com BACKUP_FORA_* (Cloudflare R2, S3, B2), cada backup e os anexos novos também vão para um bucket FORA do
+  servidor (app/copia_fora.py). É o que protege contra perder o servidor inteiro.
+- O vigia avisa se o último backup tiver mais de BACKUP_MAX_HORAS (ou se não houver nenhum), e se a cópia de
+  fora atrasar ou falhar.
 
 - O arquivo .dump fica CIFRADO (AES-256-GCM, com a CHAVE_MESTRA; app/cifra.py): quem pega o backup sem a
   chave não lê nem os nomes e e-mails. Os textos dos projetos já estavam cifrados por empresa dentro do banco.
@@ -21,6 +24,12 @@ Backup do banco (PostgreSQL) com pg_dump, conferência e retenção.
 Restaurar de verdade (substitui os dados! faça com a API parada):
     python -m app.backup --decifrar backups/pmo-AAAAMMDD-HHMMSS.dump /tmp/pmo.dump
     pg_restore --clean --if-exists --no-owner -d "<banco>" /tmp/pmo.dump && rm /tmp/pmo.dump
+
+Servidor perdido? Num servidor novo, com o MESMO .env.producao (a CHAVE_MESTRA é o que decifra):
+    python -m app.backup --listar-fora                          # backups que estão no bucket
+    python -m app.backup --baixar-fora pmo-AAAAMMDD-HHMMSS.dump backups/pmo-AAAAMMDD-HHMMSS.dump
+    python -m app.backup --baixar-anexos-fora anexos             # todos os anexos, de volta para ANEXOS_DIR
+    (e então --decifrar + pg_restore, como acima)
 """
 
 import argparse
@@ -40,7 +49,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL, make_url
 
 from app import registro
-from app import anexos, cifra
+from app import anexos, cifra, copia_fora
 from app.config import settings
 
 logger = logging.getLogger("pmo.backup")
@@ -218,11 +227,18 @@ def main(argv: Optional[list] = None) -> int:
     argumentos.add_argument("--agendado", action="store_true", help="fica rodando: 1 backup por dia em BACKUP_HORA")
     argumentos.add_argument("--decifrar", nargs=2, metavar=("BACKUP", "DESTINO"),
                             help="grava o .dump original (para restaurar com pg_restore)")
+    argumentos.add_argument("--enviar-fora", action="store_true",
+                            help="manda o último backup e os anexos para o bucket de fora agora (testa a configuração)")
+    argumentos.add_argument("--listar-fora", action="store_true", help="lista os backups do banco que estão no bucket")
+    argumentos.add_argument("--baixar-fora", nargs=2, metavar=("NOME", "DESTINO"), help="baixa um backup do bucket")
+    argumentos.add_argument("--baixar-anexos-fora", metavar="PASTA", help="baixa todos os anexos do bucket para PASTA")
     args = argumentos.parse_args(argv)
     if args.decifrar:
         decifrar(Path(args.decifrar[0]), Path(args.decifrar[1]))
         print(f"Decifrado em {args.decifrar[1]}. Apague depois de restaurar.")
         return 0
+    if args.listar_fora or args.baixar_fora or args.baixar_anexos_fora:
+        return _comando_fora(args)
     registro.configurar(settings.log_arquivo_backup)
     if not settings.backup_dir:
         print("BACKUP_DIR não configurado.")
@@ -233,12 +249,34 @@ def main(argv: Optional[list] = None) -> int:
             print(f"{arquivo.name}  {arquivo.stat().st_size / 1e6:.1f} MB")
         return 0
 
+    if args.enviar_fora:
+        if not copia_fora.configurada():
+            print("Backup fora do servidor não configurado (BACKUP_FORA_*).", file=sys.stderr)
+            return 1
+        backups = listar(Path(settings.backup_dir))
+        if not backups:
+            print("Nenhum backup local para mandar. Rode `python -m app.backup` antes.", file=sys.stderr)
+            return 1
+        try:
+            print(f"Copiado para fora do servidor: {copia_fora.enviar(backups[-1])}")
+        except copia_fora.FalhaCopiaFora as exc:
+            print(f"FALHOU: {exc}", file=sys.stderr)
+            return 1
+        return 0
+
     while True:
         try:
             feito = fazer_backup()
             print(f"Backup: {feito} ({feito.stat().st_size / 1e6:.1f} MB)")
             if args.testar_restauracao:
                 print(f"Restauração conferida: {testar_restauracao(feito)}")
+            if copia_fora.configurada():
+                print(f"Copiado para fora do servidor: {copia_fora.enviar(feito)}")
+        except copia_fora.FalhaCopiaFora as exc:
+            # O backup local está bom; só a cópia de fora falhou (já registrada: o vigia avisa).
+            print(f"FALHOU a cópia para fora do servidor: {exc}", file=sys.stderr)
+            if not args.agendado:
+                return 1
         except FalhaBackup as exc:
             logger.error("Backup falhou: %s", exc, extra={"tipo": "backup", "falhou": True})
             print(f"FALHOU: {exc}", file=sys.stderr)
@@ -250,6 +288,38 @@ def main(argv: Optional[list] = None) -> int:
         espera = (_proxima_execucao(agora) - agora).total_seconds()
         logger.info("Próximo backup em %.1f h", espera / 3600)
         time.sleep(espera)
+
+
+def _comando_fora(args) -> int:
+    if not copia_fora.configurada():
+        print("Backup fora do servidor não configurado (BACKUP_FORA_*).", file=sys.stderr)
+        return 1
+    try:
+        if args.listar_fora:
+            for item in copia_fora.listar(copia_fora.prefixo_banco()):
+                print(f"{str(item['chave']).rsplit('/', 1)[-1]}  {int(item['tamanho']) / 1e6:.1f} MB  {item['data']}")
+        elif args.baixar_fora:
+            nome, destino = Path(args.baixar_fora[0]).name, Path(args.baixar_fora[1])
+            copia_fora.baixar(copia_fora.prefixo_banco() + nome, destino)
+            print(f"Baixado em {destino}. Agora: python -m app.backup --decifrar {destino} /tmp/pmo.dump")
+        else:
+            pasta = Path(args.baixar_anexos_fora)
+            baixados = 0
+            for item in copia_fora.listar(copia_fora.prefixo_anexos()):
+                relativo = str(item["chave"])[len(copia_fora.prefixo_anexos()):]
+                if relativo.count("/") != 1 or ".." in relativo:
+                    continue  # só <empresa>/<arquivo>, nada fora da pasta
+                alvo = pasta / relativo
+                if alvo.exists():
+                    continue
+                alvo.parent.mkdir(parents=True, exist_ok=True)
+                copia_fora.baixar(str(item["chave"]), alvo)
+                baixados += 1
+            print(f"{baixados} anexo(s) baixado(s) em {pasta}.")
+    except copia_fora.FalhaCopiaFora as exc:
+        print(f"FALHOU: {exc}", file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

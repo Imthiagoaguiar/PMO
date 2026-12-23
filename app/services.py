@@ -188,8 +188,8 @@ def adicionar_cronograma(projeto: Projeto, fases: List[FaseNova], inicio: Option
     return total
 
 
-EMPRESA_AGUARDANDO = "A sua empresa ainda aguarda a ativação do KRONO. Você recebe um e-mail quando estiver liberada."
-EMPRESA_SUSPENSA = "O acesso da sua empresa ao KRONO está suspenso. Fale com o suporte do KRONO."
+EMPRESA_AGUARDANDO = "A sua empresa ainda aguarda a ativação do METVO. Você recebe um e-mail quando estiver liberada."
+EMPRESA_SUSPENSA = "O acesso da sua empresa ao METVO está suspenso. Fale com o suporte do METVO."
 
 
 def empresa_fora(db: Session, usuario: Usuario) -> Optional[str]:

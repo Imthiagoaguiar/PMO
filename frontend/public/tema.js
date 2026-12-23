@@ -5,16 +5,18 @@
 ;(function () {
   try {
     localStorage.removeItem("ompy.tema") // escolha da versão anterior: descartada (ver src/lib/tema.ts)
-    // O produto se chamava OMPY: a escolha guardada com o nome antigo passa para as chaves novas.
+    // O produto já se chamou OMPY e KRONO: a escolha guardada com um nome antigo passa para as chaves novas.
     ;["aparencia", "aparencia.horario"].forEach(function (nome) {
-      var antiga = localStorage.getItem("ompy." + nome)
-      if (antiga !== null && localStorage.getItem("krono." + nome) === null) localStorage.setItem("krono." + nome, antiga)
-      localStorage.removeItem("ompy." + nome)
+      ;["krono.", "ompy."].forEach(function (prefixo) {
+        var antiga = localStorage.getItem(prefixo + nome)
+        if (antiga !== null && localStorage.getItem("metvo." + nome) === null) localStorage.setItem("metvo." + nome, antiga)
+        localStorage.removeItem(prefixo + nome)
+      })
     })
-    var tema = localStorage.getItem("krono.aparencia")
+    var tema = localStorage.getItem("metvo.aparencia")
     var escuro = tema === "escuro"
     if (tema !== "claro" && tema !== "escuro") {
-      var horas = /^(\d\d):(\d\d)-(\d\d):(\d\d)$/.exec(localStorage.getItem("krono.aparencia.horario") || "") || [0, 18, 0, 6, 0]
+      var horas = /^(\d\d):(\d\d)-(\d\d):(\d\d)$/.exec(localStorage.getItem("metvo.aparencia.horario") || "") || [0, 18, 0, 6, 0]
       var e = Number(horas[1]) * 60 + Number(horas[2])
       var c = Number(horas[3]) * 60 + Number(horas[4])
       var agora = new Date()

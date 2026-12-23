@@ -218,7 +218,7 @@ export function Usuarios() {
 
   return (
     <>
-      <Cabecalho titulo="Usuários" descricao="Quem acessa o KRONO e com qual papel.">
+      <Cabecalho titulo="Usuários" descricao="Quem acessa o METVO e com qual papel.">
         <Button onClick={() => setCriando(true)}>
           <Plus /> Novo usuário
         </Button>

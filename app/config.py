@@ -30,6 +30,16 @@ class Settings(BaseSettings):
     backup_admin_url: Optional[str] = None
     backup_hora: str = Field("02:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     backup_max_horas: int = Field(26, ge=1, description="O vigia avisa se o último backup for mais velho que isso")
+    # Cópia FORA do servidor, num armazenamento compatível com S3 (Cloudflare R2, AWS S3, Backblaze B2): todo
+    # backup e os anexos vão para lá, já cifrados (app/copia_fora.py). Vazio = desligado.
+    # R2: BACKUP_FORA_ENDPOINT=https://<id-da-conta>.r2.cloudflarestorage.com e BACKUP_FORA_REGIAO=auto.
+    backup_fora_endpoint: Optional[str] = None
+    backup_fora_bucket: Optional[str] = None
+    backup_fora_chave_id: Optional[str] = None
+    backup_fora_chave_secreta: Optional[str] = None
+    backup_fora_regiao: str = "auto"
+    backup_fora_prefixo: str = Field("metvo", pattern=r"^[a-z0-9][a-z0-9._-]{0,62}$")
+    backup_fora_retencao: int = Field(30, ge=1, le=3650, description="Quantos backups do banco manter lá fora")
     pg_bin_dir: Optional[str] = None
     log_arquivo_backup: Optional[str] = "logs/backup.log"
 
@@ -127,7 +137,7 @@ class Settings(BaseSettings):
     # (admin) só vê um projeto quando o cliente autoriza, e só para ler (acesso de suporte, com prazo).
     operador_ve_conteudo: bool = True
     # Agente do SAC: o webhook de e-mail (POST /sac/email) só aceita quem manda este segredo no header
-    # X-KRONO-SAC-Token. Vazio = webhook desligado. Gere com: python -c "import secrets; print(secrets.token_urlsafe(32))"
+    # X-METVO-SAC-Token. Vazio = webhook desligado. Gere com: python -c "import secrets; print(secrets.token_urlsafe(32))"
     sac_webhook_token: Optional[str] = None
 
     # Mente pensante (Claude, Managed Agents da Anthropic): só código e bugs, nunca dados de cliente.
@@ -174,7 +184,7 @@ class Settings(BaseSettings):
 
     resend_api_key: Optional[str] = None
     # Em teste, o Resend só entrega a partir de onboarding@resend.dev (e só para o e-mail da sua conta).
-    email_remetente: str = "KRONO <onboarding@resend.dev>"
+    email_remetente: str = "METVO <onboarding@resend.dev>"
     # Endereço do front usado nos links dos e-mails (redefinição de senha). Padrão: a 1ª de CORS_ORIGENS.
     frontend_url: Optional[str] = None
     redefinicao_senha_minutos: int = Field(30, ge=5, le=24 * 60)
@@ -205,6 +215,15 @@ class Settings(BaseSettings):
                 raise ValueError("CHAVE_MESTRA é obrigatória em produção (cifra dos dados dos clientes).")
             if not self.url_do_front.startswith("https://"):
                 raise ValueError("Em produção, o link dos e-mails (FRONTEND_URL ou a 1ª de CORS_ORIGENS) deve usar https://.")
+        fora = [self.backup_fora_endpoint, self.backup_fora_bucket, self.backup_fora_chave_id,
+                self.backup_fora_chave_secreta]
+        if any(fora):
+            if not all(fora):
+                raise ValueError("Backup fora do servidor: preencha BACKUP_FORA_ENDPOINT, BACKUP_FORA_BUCKET, "
+                                 "BACKUP_FORA_CHAVE_ID e BACKUP_FORA_CHAVE_SECRETA (ou deixe todos vazios).")
+            self.backup_fora_endpoint = self.backup_fora_endpoint.rstrip("/")
+            if not self.backup_fora_endpoint.startswith("https://"):
+                raise ValueError("BACKUP_FORA_ENDPOINT deve começar com https://")
         if self.clerk_emissor:
             self.clerk_emissor = self.clerk_emissor.rstrip("/")
             if not self.clerk_emissor.startswith("https://"):

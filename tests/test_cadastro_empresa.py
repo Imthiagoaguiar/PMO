@@ -57,7 +57,7 @@ def test_planos_sao_publicos(client):
 
 def test_empresarial_e_sob_consulta_e_nao_se_cadastra_pelo_site(client):
     r = client.post("/auth/cadastro-empresa", json=_cadastro(plano="empresarial"))
-    assert r.status_code == 422 and "fale com o KRONO" in r.json()["detail"]
+    assert r.status_code == 422 and "fale com o METVO" in r.json()["detail"]
     # O plano que saiu não é aceito.
     assert client.post("/auth/cadastro-empresa", json=_cadastro(plano="profissional")).status_code == 422
 
@@ -126,7 +126,7 @@ def test_limite_do_plano_ao_criar_aprovar_e_reativar(client, operador):
                        headers=h).status_code == 200
     assert client.patch(f"/acessos/pessoas/{p0['id']}", json={"ativo": True}, headers=h).status_code == 409
 
-    # Mudar para o Empresarial (sem limite, combinado com o KRONO) libera.
+    # Mudar para o Empresarial (sem limite, combinado com o METVO) libera.
     assert client.patch(f"/empresas/{empresa['id']}", json={"plano": "empresarial"}, headers=operador).status_code == 200
     assert client.patch(f"/acessos/pessoas/{p0['id']}", json={"ativo": True}, headers=h).status_code == 200
     assert client.get("/auth/me", headers=h).json()["empresa"]["pessoas_ativas"] == 21

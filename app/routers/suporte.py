@@ -87,7 +87,7 @@ def chamado_read(chamado: Chamado, mostrar_projeto: bool, pode_autorizar: bool, 
         **base.model_dump(), descricao=chamado.descricao, projeto_nome=projeto_nome, acessos=acessos,
         pode_autorizar=pode_autorizar, triagem=chamado.triagem if com_triagem else None,
         historico=[{"id": m.id, "texto": m.texto, "do_suporte": m.do_suporte,
-                    "autor_nome": "Suporte KRONO" if m.do_suporte else (m.autor.nome if m.autor else None),
+                    "autor_nome": "Suporte METVO" if m.do_suporte else (m.autor.nome if m.autor else None),
                     "criado_em": m.criado_em} for m in chamado.mensagens],
     )
 

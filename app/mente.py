@@ -3,7 +3,7 @@ Mente pensante da central: o Claude (Managed Agents da Anthropic) investigando e
 operador. Atendimento ao cliente NÃO passa por aqui (isso é do agente do SAC, na Groq, ou do próprio operador).
 
 O que a mente vê:
-- o repositório do KRONO, clonado numa área isolada da Anthropic a cada conversa (token do GitHub só de leitura:
+- o repositório do METVO, clonado numa área isolada da Anthropic a cada conversa (token do GitHub só de leitura:
   ela propõe a correção, não publica nada);
 - os bugs do rastreador, por ferramentas daqui (`listar_bugs`, `ver_bug`): tipo, mensagem limpa, pilha, rotas,
   versões e navegadores. Nunca nome de empresa, IP, cidade, chamado ou qualquer dado de projeto.
@@ -30,12 +30,12 @@ from app.security import agora_utc
 logger = logging.getLogger(__name__)
 
 MODELO = "claude-opus-5-5"
-NOME_AGENTE = "Mente KRONO"
-NOME_AMBIENTE = "krono-mente"
+NOME_AGENTE = "Mente METVO"
+NOME_AMBIENTE = "metvo-mente"
 PASTA_REPO = "/workspace/PMO"
 MAX_ARQUIVO_SAIDA = 200_000
 
-SISTEMA = f"""Você é a "mente pensante" do KRONO, um SaaS de gestão de projetos (PMO). Você trabalha junto com o dono da
+SISTEMA = f"""Você é a "mente pensante" do METVO, um SaaS de gestão de projetos (PMO). Você trabalha junto com o dono da
 plataforma para ENCONTRAR E CORRIGIR BUGS DE CÓDIGO. Responda sempre em português do Brasil, direto ao ponto.
 
 O código está em {PASTA_REPO}: back-end FastAPI + SQLAlchemy (app/), migrações Alembic (migrations/), testes pytest
@@ -61,7 +61,7 @@ FERRAMENTAS = [
     {
         "type": "custom",
         "name": "listar_bugs",
-        "description": "Lista os bugs do rastreador do KRONO (erros 500 do servidor e erros de tela do app), do mais "
+        "description": "Lista os bugs do rastreador do METVO (erros 500 do servidor e erros de tela do app), do mais "
                        "recente ao mais antigo: id, tipo, título, onde no código, quantas vezes e quando.",
         "input_schema": {
             "type": "object",
@@ -138,7 +138,7 @@ def configurar() -> Dict[str, str]:
         )
         ambiente_id = ambiente.id
     campos = dict(name=NOME_AGENTE, model={"id": MODELO, "effort": "high"}, system=SISTEMA, tools=[TOOLSET, *FERRAMENTAS],
-                  description="Investiga e corrige bugs do código do KRONO com o dono da plataforma.")
+                  description="Investiga e corrige bugs do código do METVO com o dono da plataforma.")
     if settings.mente_agente_id:
         agente = cliente.beta.agents.update(settings.mente_agente_id, **campos)
     else:
@@ -234,7 +234,7 @@ def _nova_sessao(cliente: Any, conversa: ConversaMente) -> str:
                          "authorization_token": settings.mente_github_token,
                          "checkout": {"type": "branch", "name": settings.mente_ramo}})
     sessao = cliente.beta.sessions.create(
-        agent=settings.mente_agente_id, environment_id=settings.mente_ambiente_id, title=f"KRONO: {conversa.titulo}"[:200],
+        agent=settings.mente_agente_id, environment_id=settings.mente_ambiente_id, title=f"METVO: {conversa.titulo}"[:200],
         resources=recursos,
         budget={"type": "limit", "max_list_cost": {"amount": str(int(round(settings.mente_orcamento_usd * 100))), "currency": "USD"}},
     )

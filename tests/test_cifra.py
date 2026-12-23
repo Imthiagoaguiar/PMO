@@ -175,7 +175,7 @@ def test_cifrar_arquivos_antigos(tmp_path):
 def test_producao_exige_chave_mestra(monkeypatch):
     from app.config import Settings
 
-    base = dict(ambiente="prod", cookie_secure=True, cors_origens=["https://krono.com.br"], chave_2fa="x",
+    base = dict(ambiente="prod", cookie_secure=True, cors_origens=["https://metvo.com.br"], chave_2fa="x",
                 secret_key="s" * 64)
     with pytest.raises(ValueError, match="CHAVE_MESTRA"):
         Settings(**base, chave_mestra=None)

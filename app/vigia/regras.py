@@ -102,10 +102,20 @@ def avaliar(s: Dict[str, Any]) -> List[Dict[str, Any]]:
             achados.append(_achado("backup_atrasado", f"Último backup tem {horas:.0f} h", "alta",
                                    [f"arquivo: {copia.get('ultimo')}", f"o limite é {settings.backup_max_horas} h"],
                                    ["O agendamento parou? Veja logs/backup.log", "Rode `python -m app.backup` agora"]))
+        fora = copia.get("copia_fora") or {}
+        if fora.get("configurada"):
+            horas_fora = fora.get("horas_desde_a_ultima")
+            if fora.get("ultima_falhou") or horas_fora is None or horas_fora > settings.backup_max_horas:
+                quando = "nunca deu certo" if horas_fora is None else f"a última que deu certo foi há {horas_fora:.0f} h"
+                achados.append(_achado(
+                    "backup_fora_atrasado", "A cópia do backup fora do servidor não está em dia", "alta",
+                    [f"cópia no bucket (R2/S3): {quando}"] + ([f"erro: {fora['erro']}"] if fora.get("erro") else []),
+                    ["Confira as BACKUP_FORA_* (chave, bucket, endpoint) e veja logs/backup.log",
+                     "Teste com `python -m app.backup --enviar-fora`"]))
         if not copia.get("copia_externa"):
             achados.append(_achado("backup_so_local", "Os backups ficam só no mesmo disco do banco", "baixa",
                                    ["se o disco morrer, o banco e os backups se perdem juntos"],
-                                   ["Configure BACKUP_COPIA_DIR com outro disco ou uma pasta sincronizada com a nuvem"]))
+                                   ["Configure BACKUP_FORA_* (Cloudflare R2) ou BACKUP_COPIA_DIR com outro disco"]))
 
     fila = s.get("fila") or {}
     if fila.get("redis_ok") is False:

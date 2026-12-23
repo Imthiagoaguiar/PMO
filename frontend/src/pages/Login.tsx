@@ -86,7 +86,7 @@ export function Login() {
           <>
             <CardHeader>
               <CardTitle className="text-xl">Entrar</CardTitle>
-              <CardDescription>Use seu e-mail e senha do KRONO.</CardDescription>
+              <CardDescription>Use seu e-mail e senha do METVO.</CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={enviarSenha} className="grid gap-4">

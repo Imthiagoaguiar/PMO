@@ -62,10 +62,10 @@ export function formatarPreco(centavos) {
   return REAIS.format(centavos / 100);
 }
 
-/** Link para falar com o KRONO sobre o plano Empresarial; vazio se o e-mail comercial não foi configurado. */
+/** Link para falar com o METVO sobre o plano Empresarial; vazio se o e-mail comercial não foi configurado. */
 export function linkContato(contato, plano = 'Empresarial') {
   if (!contato) return '';
-  const assunto = encodeURIComponent(`Plano ${plano} do KRONO`);
-  const corpo = encodeURIComponent('Olá! Quero conhecer o plano ' + plano + ' do KRONO.\n\nEmpresa:\nQuantas pessoas, mais ou menos:\n');
+  const assunto = encodeURIComponent(`Plano ${plano} do METVO`);
+  const corpo = encodeURIComponent('Olá! Quero conhecer o plano ' + plano + ' do METVO.\n\nEmpresa:\nQuantas pessoas, mais ou menos:\n');
   return `mailto:${contato}?subject=${assunto}&body=${corpo}`;
 }

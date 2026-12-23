@@ -1,13 +1,13 @@
-# Servidor do site de divulgação do KRONO (estático), separado do sistema.
+# Servidor do site de divulgação do METVO (estático), separado do sistema.
 #
 # DOMINIO: vazio (padrão) => HTTP na porta 80, para ficar atrás de um balanceador/proxy que faz o HTTPS
-#          (o caso de vários contêineres). Um domínio (ex.: krono.com.br) => o próprio contêiner tira o
+#          (o caso de vários contêineres). Um domínio (ex.: metvo.com.br) => o próprio contêiner tira o
 #          certificado HTTPS (Let's Encrypt) e escuta nas portas 80 e 443.
 # SITE_ROOT: onde está o site compilado (no contêiner: /srv).
-# API_URL: endereço público da API do sistema, com o /api (ex.: https://app.krono.com.br/api). O cadastro de
+# API_URL: endereço público da API do sistema, com o /api (ex.: https://app.metvo.com.br/api). O cadastro de
 #          empresa chama a API daí; vazio = o formulário avisa que o cadastro está indisponível.
-# APP_URL: endereço do sistema (ex.: https://app.krono.com.br), para o link dos termos de uso.
-# CONTATO_EMAIL: e-mail comercial (ex.: comercial@krono.com.br) do botão "Fale com a gente" do plano Empresarial;
+# APP_URL: endereço do sistema (ex.: https://app.metvo.com.br), para o link dos termos de uso.
+# CONTATO_EMAIL: e-mail comercial (ex.: comercial@metvo.com.br) do botão "Fale com a gente" do plano Empresarial;
 #          vazio = o botão não aparece.
 {
 	admin off

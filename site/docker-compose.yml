@@ -1,21 +1,21 @@
-# Site de divulgação do KRONO num servidor (separado do sistema). Dentro da pasta site/:
+# Site de divulgação do METVO num servidor (separado do sistema). Dentro da pasta site/:
 #   docker compose up -d --build
 # Variáveis (num arquivo .env ao lado deste, ou no ambiente):
 #   DOMINIO      vazio => HTTP na porta 80, para um balanceador/proxy na frente fazer o HTTPS (vários contêineres).
-#                krono.com.br => o contêiner tira o certificado HTTPS sozinho (um servidor, sem balanceador).
+#                metvo.com.br => o contêiner tira o certificado HTTPS sozinho (um servidor, sem balanceador).
 #   PORTA_HTTP   porta do servidor ligada à 80 do contêiner (padrão 80). Para vários contêineres na mesma
-#                máquina, suba cada um com outra porta: PORTA_HTTP=8081 docker compose -p krono-site-2 up -d
+#                máquina, suba cada um com outra porta: PORTA_HTTP=8081 docker compose -p metvo-site-2 up -d
 #   PORTA_HTTPS  idem para a 443 (só usada com DOMINIO).
-#   API_URL      endereço público da API do sistema, com o /api (ex.: https://app.krono.com.br/api): o cadastro de
+#   API_URL      endereço público da API do sistema, com o /api (ex.: https://app.metvo.com.br/api): o cadastro de
 #                empresa manda os dados para lá. Na API, inclua o endereço do site em CORS_ORIGENS.
-#   APP_URL      endereço do sistema (ex.: https://app.krono.com.br): link dos termos de uso no cadastro.
+#   APP_URL      endereço do sistema (ex.: https://app.metvo.com.br): link dos termos de uso no cadastro.
 #   CONTATO_EMAIL  e-mail comercial do "Fale com a gente" do plano Empresarial (sob consulta).
-name: krono-site
+name: metvo-site
 
 services:
   site:
     build: .
-    image: krono-site:latest
+    image: metvo-site:latest
     environment:
       DOMINIO: ${DOMINIO:-:80}
       API_URL: ${API_URL:-}
@@ -29,7 +29,7 @@ services:
       # Lista de instaladores: edite public/downloads.json no servidor e vale na hora, sem gerar a imagem de novo.
       - ./public/downloads.json:/srv/downloads.json:ro
       # Instaladores servidos pelo próprio site (opcional): coloque os .dmg/.exe em site/instaladores/ e use
-      # "url": "instaladores/KRONO-1.0.0-universal.dmg" no downloads.json.
+      # "url": "instaladores/METVO-1.0.0-universal.dmg" no downloads.json.
       - ./instaladores:/srv/instaladores:ro
       - caddy_data:/data  # certificados HTTPS: não apague
       - caddy_config:/config

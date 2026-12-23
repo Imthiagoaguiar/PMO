@@ -36,7 +36,7 @@ ROTAS_PUBLICAS = {
     ("POST", "/auth/cadastro-empresa"),
     # Rastreador de bugs: a tela de login também quebra (limite por IP; testado em tests/test_agentes_suporte.py).
     ("POST", "/rastreador/erros"),
-    # Webhook do e-mail do SAC: autenticado pelo segredo X-KRONO-SAC-Token, não por login de pessoa.
+    # Webhook do e-mail do SAC: autenticado pelo segredo X-METVO-SAC-Token, não por login de pessoa.
     ("POST", "/sac/email"),
 }
 MENSAGEM_401 = {"detail": "Não autenticado."}

@@ -38,7 +38,7 @@ function CampoCodigo({ valor, aoMudar, id = "codigo-2fa" }: { valor: string; aoM
 /** Mostra os códigos de recuperação uma única vez, com copiar e baixar. */
 function CodigosRecuperacao({ codigos, aoConcluir, rotuloConcluir }: { codigos: string[]; aoConcluir: () => void; rotuloConcluir: string }) {
   const [guardou, setGuardou] = useState(false)
-  const texto = `Códigos de recuperação do KRONO\nCada código vale uma única vez.\n\n${codigos.join("\n")}\n`
+  const texto = `Códigos de recuperação do METVO\nCada código vale uma única vez.\n\n${codigos.join("\n")}\n`
 
   function baixar() {
     const url = URL.createObjectURL(new Blob([texto], { type: "text/plain" }))

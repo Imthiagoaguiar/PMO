@@ -19,7 +19,7 @@ const CSP = [
 ].join('; ');
 
 const cspNoBuild = {
-  name: 'krono-csp',
+  name: 'metvo-csp',
   apply: 'build',
   transformIndexHtml: () => [
     { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP }, injectTo: 'head-prepend' },

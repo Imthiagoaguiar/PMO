@@ -5,12 +5,12 @@
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable", "Segoe UI", Inter, Roboto,
     "Helvetica Neue", Arial, sans-serif;
 
-  --color-krono-black: #000000;
-  --color-krono-surface: #f1f2f0;
-  --color-krono-charcoal: #1f1e19;
-  --color-krono-ocean: #1f4b5d;
-  --color-krono-aqua: #68cfeb;
-  --color-krono-white: #fafafa;
+  --color-metvo-black: #000000;
+  --color-metvo-surface: #f1f2f0;
+  --color-metvo-charcoal: #1f1e19;
+  --color-metvo-ocean: #1f4b5d;
+  --color-metvo-aqua: #68cfeb;
+  --color-metvo-white: #fafafa;
 }
 
 :root {
@@ -18,8 +18,8 @@
 }
 
 body {
-  background-color: var(--color-krono-white);
-  color: var(--color-krono-charcoal);
+  background-color: var(--color-metvo-white);
+  color: var(--color-metvo-charcoal);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -27,7 +27,7 @@ body {
 
 /* Foco visível para quem navega pelo teclado */
 :focus-visible {
-  outline: 2px solid var(--color-krono-ocean);
+  outline: 2px solid var(--color-metvo-ocean);
   outline-offset: 3px;
 }
 
@@ -104,7 +104,7 @@ html:has(.reduced-motion-mode) {
 
 /* ---------- Formulário de cadastro ---------- */
 .campo {
-  @apply w-full rounded-xl border border-krono-charcoal/15 bg-white px-3.5 py-2.5 text-sm text-krono-charcoal transition-colors placeholder:text-krono-charcoal/35 hover:border-krono-charcoal/30;
+  @apply w-full rounded-xl border border-metvo-charcoal/15 bg-white px-3.5 py-2.5 text-sm text-metvo-charcoal transition-colors placeholder:text-metvo-charcoal/35 hover:border-metvo-charcoal/30;
 }
 
 .campo[aria-invalid="true"] {
@@ -113,16 +113,16 @@ html:has(.reduced-motion-mode) {
 
 /* Cartão de plano: o rádio fica escondido e o cartão inteiro é clicável. */
 .opcao-plano {
-  @apply flex cursor-pointer items-start gap-4 rounded-2xl border border-krono-charcoal/12 bg-white p-4 transition-colors hover:border-krono-charcoal/30;
+  @apply flex cursor-pointer items-start gap-4 rounded-2xl border border-metvo-charcoal/12 bg-white p-4 transition-colors hover:border-metvo-charcoal/30;
 }
 
 .opcao-plano:has(input:checked) {
-  @apply border-krono-ocean bg-krono-ocean/[0.04];
-  box-shadow: 0 0 0 1px var(--color-krono-ocean);
+  @apply border-metvo-ocean bg-metvo-ocean/[0.04];
+  box-shadow: 0 0 0 1px var(--color-metvo-ocean);
 }
 
 .opcao-plano:has(input:focus-visible) {
-  outline: 2px solid var(--color-krono-ocean);
+  outline: 2px solid var(--color-metvo-ocean);
   outline-offset: 3px;
 }
 

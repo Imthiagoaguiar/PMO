@@ -1,5 +1,5 @@
 # Produção em um servidor: docker compose --env-file deploy/.env.producao -f deploy/docker-compose.yml up -d
-# Veja "Produção" no README.
+# Passo a passo: "Colocar no ar" no README.
 name: pmo
 
 x-backend: &backend

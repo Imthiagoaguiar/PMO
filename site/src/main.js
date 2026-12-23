@@ -166,7 +166,7 @@ const barra = document.getElementById('teaser-progress-bar');
 const tempoTexto = document.getElementById('teaser-timecode');
 
 const DURACAO = 14;
-// Momento "parado" mostrado quando a animação está desligada: o nome KRONO na tela.
+// Momento "parado" mostrado quando a animação está desligada: o nome METVO na tela.
 const QUADRO_PARADO = 11.4;
 let teaserW = 0;
 let teaserH = 0;
@@ -288,7 +288,7 @@ function desenharTeaser(t) {
 
     legenda('Quando tudo se conecta, o prazo deixa de ser surpresa.', Math.max(0, Math.min(1, (local - 0.9) / 0.8)) * saida);
   } else {
-    // Ato 3: clarão revela KRONO
+    // Ato 3: clarão revela METVO
     const local = t - 9.5;
     const entrada = Math.min(1, local / 0.9);
     const saida = local > 3.5 ? Math.max(0, 1 - (local - 3.5) / 1.0) : 1;
@@ -416,7 +416,7 @@ const PLATAFORMAS = {
     nome: 'macOS',
     formato: 'Pacote universal (.dmg)',
     requisito: 'Requer macOS 13 Ventura ou superior',
-    instalar: 'Abra o arquivo .dmg e arraste o KRONO para a pasta Aplicativos.',
+    instalar: 'Abra o arquivo .dmg e arraste o METVO para a pasta Aplicativos.',
   },
   windows: {
     nome: 'Windows',
@@ -469,10 +469,10 @@ function renderizarDownload() {
     const ativa = aba.dataset.platform === plataforma;
     aba.setAttribute('aria-selected', String(ativa));
     aba.tabIndex = ativa ? 0 : -1;
-    aba.classList.toggle('bg-krono-charcoal', ativa);
-    aba.classList.toggle('text-krono-white', ativa);
-    aba.classList.toggle('text-krono-charcoal/65', !ativa);
-    aba.classList.toggle('hover:text-krono-charcoal', !ativa);
+    aba.classList.toggle('bg-metvo-charcoal', ativa);
+    aba.classList.toggle('text-metvo-white', ativa);
+    aba.classList.toggle('text-metvo-charcoal/65', !ativa);
+    aba.classList.toggle('hover:text-metvo-charcoal', !ativa);
     if (ativa) painel.setAttribute('aria-labelledby', aba.id);
   });
 
@@ -485,7 +485,7 @@ function renderizarDownload() {
     cta.removeAttribute('aria-disabled');
     if (pacote.arquivo) cta.setAttribute('download', pacote.arquivo);
     else cta.removeAttribute('download');
-    ctaTexto.textContent = `Baixar KRONO para ${info.nome}`;
+    ctaTexto.textContent = `Baixar METVO para ${info.nome}`;
     ctaIcone.classList.remove('hidden');
   } else {
     cta.href = '#download';
@@ -546,7 +546,7 @@ const listaPlanos = document.getElementById('lista-planos');
 function cartaoDoPlano(plano, contato) {
   const item = document.createElement('li');
   const destaque = !plano.sob_consulta; // o que dá para contratar pelo site
-  item.className = `flex flex-col rounded-3xl border p-7 sm:p-8 ${destaque ? 'border-krono-ocean bg-krono-ocean/[0.03]' : 'border-krono-charcoal/[0.1] bg-white'}`;
+  item.className = `flex flex-col rounded-3xl border p-7 sm:p-8 ${destaque ? 'border-metvo-ocean bg-metvo-ocean/[0.03]' : 'border-metvo-charcoal/[0.1] bg-white'}`;
 
   const nome = document.createElement('h3');
   nome.className = 'text-lg font-semibold tracking-tight';
@@ -555,30 +555,30 @@ function cartaoDoPlano(plano, contato) {
   const preco = document.createElement('p');
   preco.className = 'mt-3 flex items-baseline gap-1.5';
   const valor = document.createElement('span');
-  valor.className = 'text-3xl font-semibold tracking-tight text-krono-charcoal';
+  valor.className = 'text-3xl font-semibold tracking-tight text-metvo-charcoal';
   if (plano.sob_consulta) {
     valor.textContent = 'Sob consulta';
     preco.append(valor);
   } else {
     valor.textContent = formatarPreco(plano.preco_mensal_centavos);
     const periodo = document.createElement('span');
-    periodo.className = 'text-sm text-krono-charcoal/60';
+    periodo.className = 'text-sm text-metvo-charcoal/60';
     periodo.textContent = 'por mês';
     preco.append(valor, periodo);
   }
 
   const limite = document.createElement('p');
-  limite.className = 'mt-2 text-sm font-medium text-krono-ocean';
+  limite.className = 'mt-2 text-sm font-medium text-metvo-ocean';
   limite.textContent = textoDoLimite(plano.limite_pessoas);
 
   const descricao = document.createElement('p');
-  descricao.className = 'mt-3 flex-1 text-sm text-krono-charcoal/65 leading-relaxed';
+  descricao.className = 'mt-3 flex-1 text-sm text-metvo-charcoal/65 leading-relaxed';
   descricao.textContent = plano.descricao;
 
   const botao = 'mt-7 inline-flex items-center justify-center px-6 py-3 rounded-full text-sm font-medium transition-colors';
   const link = document.createElement('a');
   if (plano.sob_consulta) {
-    link.className = `${botao} border border-krono-charcoal/20 hover:bg-krono-charcoal/[0.04]`;
+    link.className = `${botao} border border-metvo-charcoal/20 hover:bg-metvo-charcoal/[0.04]`;
     link.textContent = 'Fale com a gente';
     const mailto = linkContato(contato, plano.nome);
     if (mailto) link.href = mailto;
@@ -587,7 +587,7 @@ function cartaoDoPlano(plano, contato) {
       link.hidden = true;
     }
   } else {
-    link.className = `${botao} bg-krono-charcoal text-krono-white hover:bg-krono-charcoal/90`;
+    link.className = `${botao} bg-metvo-charcoal text-metvo-white hover:bg-metvo-charcoal/90`;
     link.href = `cadastro.html?plano=${encodeURIComponent(plano.codigo)}`;
     link.textContent = `Começar com o ${plano.nome}`;
   }
@@ -600,7 +600,7 @@ Promise.all([carregarPlanos(), carregarConfig()]).then(([planos, { contato }]) =
   listaPlanos.replaceChildren();
   if (!planos) {
     const aviso = document.createElement('li');
-    aviso.className = 'sm:col-span-2 text-center text-sm text-krono-charcoal/60';
+    aviso.className = 'sm:col-span-2 text-center text-sm text-metvo-charcoal/60';
     aviso.textContent = 'Não foi possível carregar os planos agora. Eles aparecem também no cadastro.';
     listaPlanos.append(aviso);
     return;

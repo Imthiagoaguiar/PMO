@@ -690,7 +690,7 @@ function Mente({ configurada, escolhida, aoEscolher }: { configurada: boolean; e
         {escolhida !== null ? <ConversaDaMente key={escolhida} id={escolhida} /> : (
           <form onSubmit={(e) => { e.preventDefault(); nova.mutate() }} className="grid gap-3">
             <p className="flex items-center gap-2 font-medium"><Brain className="size-4" aria-hidden /> Nova conversa com a mente</p>
-            <p className="text-sm text-muted-foreground">Ela lê o código do KRONO e os bugs do rastreador, investiga e deixa a correção como um diff para você aplicar. Cada conversa tem um teto de gasto.</p>
+            <p className="text-sm text-muted-foreground">Ela lê o código do METVO e os bugs do rastreador, investiga e deixa a correção como um diff para você aplicar. Cada conversa tem um teto de gasto.</p>
             <Textarea rows={5} value={texto} maxLength={20000} onChange={(e) => setTexto(e.target.value)} aria-label="Mensagem para a mente"
               placeholder="Ex.: o bug do exportar está acontecendo para várias empresas desde ontem. Ache a causa e proponha a correção com teste." />
             <Button type="submit" className="justify-self-end" disabled={!texto.trim() || nova.isPending} carregando={nova.isPending}><Send /> Começar</Button>
@@ -754,14 +754,14 @@ export function Central() {
       <header className="sticky top-0 z-[1000] bg-primary text-primary-foreground">
         <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-4">
           <Logo />
-          <span className="text-lg font-extrabold tracking-tight">Central KRONO</span>
+          <span className="text-lg font-extrabold tracking-tight">Central METVO</span>
           <span className="hidden items-center gap-1.5 text-xs text-primary-foreground/70 sm:flex" aria-live="polite">
             <Radio className={cn("size-3.5", resumo.isError ? "text-situacao-erro" : "text-marca")} aria-hidden />
             {resumo.isError ? "sem conexão com a API" : atualizadoEm ? `ao vivo · ${atualizadoEm.toLocaleTimeString("pt-BR")}` : "conectando..."}
           </span>
           <span className="flex-1" />
           <Button asChild variant="ghost" size="sm" className="text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground">
-            <Link to="/projetos"><ArrowLeft /> <span className="hidden sm:inline">Voltar ao KRONO</span></Link>
+            <Link to="/projetos"><ArrowLeft /> <span className="hidden sm:inline">Voltar ao METVO</span></Link>
           </Button>
           <Button variant="ghost" size="sm" className="text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
             onClick={async () => { await sair(); navigate("/login") }}><LogOut /> <span className="hidden sm:inline">Sair</span></Button>

@@ -3,26 +3,26 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Cadastre sua empresa | KRONO</title>
-    <meta name="description" content="Cadastre a sua empresa no KRONO e escolha o plano." />
+    <title>Cadastre sua empresa | METVO</title>
+    <meta name="description" content="Cadastre a sua empresa no METVO e escolha o plano." />
     <meta name="theme-color" content="#FAFAFA" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="robots" content="noindex" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
-  <body class="bg-krono-white text-krono-charcoal font-sans selection:bg-krono-aqua/40">
-    <header class="border-b border-krono-charcoal/[0.08]">
+  <body class="bg-metvo-white text-metvo-charcoal font-sans selection:bg-metvo-aqua/40">
+    <header class="border-b border-metvo-charcoal/[0.08]">
       <div class="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
-        <a href="./" class="text-sm font-semibold tracking-[0.26em] text-krono-charcoal">KRONO</a>
-        <a href="./" class="text-xs tracking-wide text-krono-charcoal/60 hover:text-krono-charcoal transition-colors">Voltar ao site</a>
+        <a href="./" class="text-sm font-semibold tracking-[0.26em] text-metvo-charcoal">METVO</a>
+        <a href="./" class="text-xs tracking-wide text-metvo-charcoal/60 hover:text-metvo-charcoal transition-colors">Voltar ao site</a>
       </div>
     </header>
 
     <main class="max-w-xl mx-auto px-5 sm:px-8 py-14 sm:py-20">
-      <p class="text-[11px] font-medium tracking-[0.24em] text-krono-ocean uppercase">Cadastro</p>
+      <p class="text-[11px] font-medium tracking-[0.24em] text-metvo-ocean uppercase">Cadastro</p>
       <h1 class="mt-3 text-3xl sm:text-4xl font-semibold tracking-tight">Cadastre a sua empresa.</h1>
-      <p class="mt-4 text-base text-krono-charcoal/70 font-light leading-relaxed">
-        Escolha o plano e crie a sua conta. Você vira o TI/RH da empresa no KRONO: é quem aprova os colegas e cuida das
+      <p class="mt-4 text-base text-metvo-charcoal/70 font-light leading-relaxed">
+        Escolha o plano e crie a sua conta. Você vira o TI/RH da empresa no METVO: é quem aprova os colegas e cuida das
         áreas. Conferimos os dados e avisamos por e-mail quando o acesso for ativado.
       </p>
 
@@ -43,9 +43,9 @@
 
         <fieldset class="grid gap-3">
           <legend class="text-sm font-semibold mb-1">Plano</legend>
-          <p class="text-xs text-krono-charcoal/55 -mt-1">Todas as funções do KRONO estão incluídas. O plano define quantas pessoas podem ter acesso.</p>
+          <p class="text-xs text-metvo-charcoal/55 -mt-1">Todas as funções do METVO estão incluídas. O plano define quantas pessoas podem ter acesso.</p>
           <div id="planos-opcoes" class="grid gap-3" role="radiogroup" aria-label="Plano">
-            <p class="text-sm text-krono-charcoal/55">Carregando os planos…</p>
+            <p class="text-sm text-metvo-charcoal/55">Carregando os planos…</p>
           </div>
         </fieldset>
 
@@ -58,12 +58,12 @@
           <label class="grid gap-1.5 text-sm">
             <span>E-mail da empresa</span>
             <input id="email" name="email" type="email" required autocomplete="email" class="campo" />
-            <span class="text-xs text-krono-charcoal/55">Use o e-mail da empresa (não vale Gmail, Hotmail...): os colegas entram pelo mesmo domínio.</span>
+            <span class="text-xs text-metvo-charcoal/55">Use o e-mail da empresa (não vale Gmail, Hotmail...): os colegas entram pelo mesmo domínio.</span>
           </label>
           <label class="grid gap-1.5 text-sm">
             <span>Senha</span>
             <input id="senha" name="senha" type="password" required minlength="12" maxlength="128" autocomplete="new-password" class="campo" />
-            <span class="text-xs text-krono-charcoal/55">No mínimo 12 caracteres. Evite o seu nome, o e-mail ou senhas óbvias.</span>
+            <span class="text-xs text-metvo-charcoal/55">No mínimo 12 caracteres. Evite o seu nome, o e-mail ou senhas óbvias.</span>
           </label>
           <label class="grid gap-1.5 text-sm">
             <span>Confirme a senha</span>
@@ -77,34 +77,34 @@
         </div>
 
         <label class="flex items-start gap-3 text-sm">
-          <input id="aceite" name="aceite" type="checkbox" required class="mt-0.5 size-4 accent-krono-ocean" />
+          <input id="aceite" name="aceite" type="checkbox" required class="mt-0.5 size-4 accent-metvo-ocean" />
           <span>
             Li e aceito os
-            <a id="link-termos" href="#" target="_blank" rel="noopener" class="underline underline-offset-4 hover:text-krono-ocean">termos de uso e privacidade</a>.
+            <a id="link-termos" href="#" target="_blank" rel="noopener" class="underline underline-offset-4 hover:text-metvo-ocean">termos de uso e privacidade</a>.
           </span>
         </label>
 
         <p id="erro" class="hidden rounded-xl border border-red-700/25 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert"></p>
 
         <button id="enviar" type="submit"
-          class="inline-flex items-center justify-center px-8 py-3.5 rounded-full text-sm font-medium bg-krono-charcoal text-krono-white hover:bg-krono-charcoal/90 transition-colors disabled:opacity-60 disabled:cursor-wait">
+          class="inline-flex items-center justify-center px-8 py-3.5 rounded-full text-sm font-medium bg-metvo-charcoal text-metvo-white hover:bg-metvo-charcoal/90 transition-colors disabled:opacity-60 disabled:cursor-wait">
           Cadastrar empresa
         </button>
       </form>
 
-      <section id="sucesso" class="hidden mt-10 rounded-2xl border border-krono-charcoal/[0.08] bg-krono-surface p-7" aria-live="polite" tabindex="-1">
+      <section id="sucesso" class="hidden mt-10 rounded-2xl border border-metvo-charcoal/[0.08] bg-metvo-surface p-7" aria-live="polite" tabindex="-1">
         <h2 class="text-xl font-semibold tracking-tight">Cadastro recebido.</h2>
-        <p id="sucesso-mensagem" class="mt-3 text-sm text-krono-charcoal/70 leading-relaxed"></p>
-        <ol class="mt-5 grid gap-2 text-sm list-decimal pl-5 text-krono-charcoal/80">
+        <p id="sucesso-mensagem" class="mt-3 text-sm text-metvo-charcoal/70 leading-relaxed"></p>
+        <ol class="mt-5 grid gap-2 text-sm list-decimal pl-5 text-metvo-charcoal/80">
           <li>Espere o e-mail avisando que o acesso da empresa foi ativado.</li>
-          <li><a href="./#download" class="underline underline-offset-4 hover:text-krono-ocean">Baixe o KRONO</a> no seu computador.</li>
+          <li><a href="./#download" class="underline underline-offset-4 hover:text-metvo-ocean">Baixe o METVO</a> no seu computador.</li>
           <li>Entre com o e-mail e a senha que você acabou de criar.</li>
         </ol>
       </section>
     </main>
 
-    <footer class="border-t border-krono-charcoal/[0.07] py-10">
-      <div class="max-w-6xl mx-auto px-5 sm:px-8 text-xs text-krono-charcoal/50">© <span id="ano">2026</span> KRONO. Privacidade por desenho. Feito no Brasil.</div>
+    <footer class="border-t border-metvo-charcoal/[0.07] py-10">
+      <div class="max-w-6xl mx-auto px-5 sm:px-8 text-xs text-metvo-charcoal/50">© <span id="ano">2026</span> METVO. Privacidade por desenho. Feito no Brasil.</div>
     </footer>
 
     <script type="module" src="/src/cadastro.js"></script>

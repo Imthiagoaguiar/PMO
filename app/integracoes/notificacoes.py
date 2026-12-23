@@ -69,13 +69,13 @@ def enviar_redefinicao_senha(destinatario: str, nome_destinatario: str, link: st
     pessoa_html, link_html = html.escape(_linha_unica(nome_destinatario)), html.escape(link, quote=True)
     return _enviar(
         destinatario,
-        "Redefinição de senha do KRONO",
+        "Redefinição de senha do METVO",
         f"<p>Olá, {pessoa_html}.</p>"
-        "<p>Recebemos um pedido para redefinir a sua senha do KRONO.</p>"
+        "<p>Recebemos um pedido para redefinir a sua senha do METVO.</p>"
         f'<p><a href="{link_html}">Criar uma nova senha</a></p>'
         f"<p>O link vale por {minutos} minutos e só pode ser usado uma vez. "
         "Se você não pediu, ignore este e-mail: a sua senha continua a mesma.</p>",
-        f"Olá, {nome_destinatario}.\n\nRecebemos um pedido para redefinir a sua senha do KRONO.\n"
+        f"Olá, {nome_destinatario}.\n\nRecebemos um pedido para redefinir a sua senha do METVO.\n"
         f"Crie uma nova senha em: {link}\n\nO link vale por {minutos} minutos e só pode ser usado uma vez. "
         "Se você não pediu, ignore este e-mail: a sua senha continua a mesma.",
         "redefinição de senha",
@@ -89,11 +89,11 @@ def enviar_conta_pendente(destinatario: str, nome_destinatario: str, nome_pessoa
     email_html = html.escape(_linha_unica(email_pessoa))
     return _enviar(
         destinatario,
-        "KRONO: conta nova esperando aprovação",
-        f"<p>Olá, {pessoa_html}.</p><p><strong>{quem_html}</strong> ({email_html}) pediu acesso ao KRONO da sua empresa.</p>"
+        "METVO: conta nova esperando aprovação",
+        f"<p>Olá, {pessoa_html}.</p><p><strong>{quem_html}</strong> ({email_html}) pediu acesso ao METVO da sua empresa.</p>"
         f'<p><a href="{html.escape(link, quote=True)}">Aprovar ou recusar</a></p>'
         "<p>Só aprove quem você reconhece como funcionário da empresa.</p>",
-        f"Olá, {nome_destinatario}.\n\n{nome_pessoa} ({email_pessoa}) pediu acesso ao KRONO da sua empresa.\n"
+        f"Olá, {nome_destinatario}.\n\n{nome_pessoa} ({email_pessoa}) pediu acesso ao METVO da sua empresa.\n"
         f"Aprove ou recuse em: {link}\n\nSó aprove quem você reconhece como funcionário da empresa.",
         "conta pendente",
     )
@@ -104,10 +104,10 @@ def enviar_conta_aprovada(destinatario: str, nome_destinatario: str) -> bool:
     pessoa_html = html.escape(_linha_unica(nome_destinatario))
     return _enviar(
         destinatario,
-        "KRONO: sua conta foi aprovada",
-        f"<p>Olá, {pessoa_html}.</p><p>O TI/RH da sua empresa aprovou o seu acesso ao KRONO.</p>"
+        "METVO: sua conta foi aprovada",
+        f"<p>Olá, {pessoa_html}.</p><p>O TI/RH da sua empresa aprovou o seu acesso ao METVO.</p>"
         f'<p><a href="{html.escape(link, quote=True)}">Entrar</a></p>',
-        f"Olá, {nome_destinatario}.\n\nO TI/RH da sua empresa aprovou o seu acesso ao KRONO.\nEntre em: {link}",
+        f"Olá, {nome_destinatario}.\n\nO TI/RH da sua empresa aprovou o seu acesso ao METVO.\nEntre em: {link}",
         "conta aprovada",
     )
 
@@ -119,7 +119,7 @@ def enviar_empresa_pendente(destinatario: str, nome_destinatario: str, nome_empr
     plano_html = html.escape(_linha_unica(nome_plano))
     return _enviar(
         destinatario,
-        "KRONO: empresa nova esperando ativação",
+        "METVO: empresa nova esperando ativação",
         f"<p>Olá, {pessoa_html}.</p><p><strong>{empresa_html}</strong> se cadastrou pelo site no plano {plano_html}.</p>"
         f'<p><a href="{html.escape(link, quote=True)}">Conferir e ativar</a></p>',
         f"Olá, {nome_destinatario}.\n\n{nome_empresa} se cadastrou pelo site no plano {nome_plano}.\n"
@@ -134,11 +134,11 @@ def enviar_empresa_ativada(destinatario: str, nome_destinatario: str, nome_empre
     pessoa_html, empresa_html = html.escape(_linha_unica(nome_destinatario)), html.escape(_linha_unica(nome_empresa))
     return _enviar(
         destinatario,
-        "KRONO: o acesso da sua empresa foi ativado",
-        f"<p>Olá, {pessoa_html}.</p><p>O KRONO da <strong>{empresa_html}</strong> está ativo. Entre com o seu e-mail e "
+        "METVO: o acesso da sua empresa foi ativado",
+        f"<p>Olá, {pessoa_html}.</p><p>O METVO da <strong>{empresa_html}</strong> está ativo. Entre com o seu e-mail e "
         "senha. Os colegas pedem conta pela tela de cadastro do sistema, com o CNPJ da empresa, e você aprova.</p>"
         f'<p><a href="{html.escape(link, quote=True)}">Entrar</a></p>',
-        f"Olá, {nome_destinatario}.\n\nO KRONO da {nome_empresa} está ativo. Entre com o seu e-mail e senha.\n"
+        f"Olá, {nome_destinatario}.\n\nO METVO da {nome_empresa} está ativo. Entre com o seu e-mail e senha.\n"
         "Os colegas pedem conta pela tela de cadastro do sistema, com o CNPJ da empresa, e você aprova.\n"
         f"Entre em: {link}",
         "empresa ativada",
@@ -167,10 +167,10 @@ def enviar_lembrete_atrasadas(destinatario: str, nome_destinatario: str, tarefas
     )
     mais = f"<p>…e mais {quantidade - 50} tarefa(s).</p>" if quantidade > 50 else ""
     rodape = ("Você recebe este lembrete a cada 4 horas em dias úteis enquanto houver tarefas atrasadas. "
-              "Para pausar por um dia: no KRONO, menu do seu nome → Silenciar lembretes.")
+              "Para pausar por um dia: no METVO, menu do seu nome → Silenciar lembretes.")
     return _enviar(
         destinatario,
-        f"KRONO: você tem {quantidade} tarefa(s) atrasada(s)",
+        f"METVO: você tem {quantidade} tarefa(s) atrasada(s)",
         f"<p>Olá, {html.escape(pessoa)}.</p><p>Estas tarefas sob sua responsabilidade passaram do prazo:</p>"
         "<table cellpadding='6' style='border-collapse:collapse'><tr><th align='left'>Tarefa</th>"
         "<th align='left'>Projeto</th><th align='left'>Prazo</th><th align='left'>Atraso</th><th align='left'>Feito</th></tr>"

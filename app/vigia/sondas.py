@@ -167,6 +167,7 @@ def fila_de_importacao(db: Session, agora: datetime, desde: datetime) -> Dict[st
 def backup() -> Dict[str, Any]:
     """Idade do último backup (o vigia cobra um por dia)."""
     from app import backup as modulo_backup
+    from app import copia_fora
 
     if not settings.backup_dir:
         return {"configurado": False}
@@ -177,5 +178,17 @@ def backup() -> Dict[str, Any]:
         "configurado": True, "quantidade": len(backups),
         "ultimo": backups[-1].name if backups else None,
         "horas_desde_o_ultimo": round(idade.total_seconds() / 3600, 1) if idade else None,
-        "copia_externa": bool(settings.backup_copia_dir),
+        "copia_externa": bool(settings.backup_copia_dir) or copia_fora.configurada(),
+        "copia_fora": _copia_fora(pasta),
     }
+
+
+def _copia_fora(pasta: Path) -> Dict[str, Any]:
+    """A cópia no bucket de fora (R2/S3): lê o estado que o backup grava, sem precisar das credenciais."""
+    from app import copia_fora
+
+    if not copia_fora.configurada():
+        return {"configurada": False}
+    estado = copia_fora.ler_estado(pasta) or {}
+    return {"configurada": True, "horas_desde_a_ultima": copia_fora.horas_desde_o_ultimo_ok(pasta),
+            "ultima_falhou": estado.get("ok") is False, "erro": estado.get("erro")}

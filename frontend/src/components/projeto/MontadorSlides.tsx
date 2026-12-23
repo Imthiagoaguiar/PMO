@@ -144,7 +144,7 @@ function Modelos({ escolhido, aoEscolher }: { escolhido: string; aoEscolher: (v:
       <Select value={escolhido} onValueChange={aoEscolher}>
         <SelectTrigger className="w-64" aria-label="Modelo da apresentação"><SelectValue /></SelectTrigger>
         <SelectContent>
-          <SelectItem value={PADRAO_PMO}>Padrão do KRONO (16:9)</SelectItem>
+          <SelectItem value={PADRAO_PMO}>Padrão do METVO (16:9)</SelectItem>
           {(lista.data ?? []).map((m) => <SelectItem key={m.id} value={String(m.id)}>{m.nome}</SelectItem>)}
         </SelectContent>
       </Select>

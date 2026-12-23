@@ -67,9 +67,9 @@ export function Layout() {
     <div className="min-h-svh">
       <header className="sticky top-0 z-30 border-t-[3px] border-b border-t-marca bg-card/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4">
-          <NavLink to={usuario.papel === "acessos" ? "/acessos" : "/projetos"} className="mr-4 flex items-center gap-2" aria-label="Página inicial do KRONO">
+          <NavLink to={usuario.papel === "acessos" ? "/acessos" : "/projetos"} className="mr-4 flex items-center gap-2" aria-label="Página inicial do METVO">
             <Logo />
-            <span className="hidden text-lg font-extrabold tracking-tight md:inline">KRONO</span>
+            <span className="hidden text-lg font-extrabold tracking-tight md:inline">METVO</span>
           </NavLink>
           <nav className="flex flex-1 items-center gap-1">
             {usuario.papel === "acessos" ? (

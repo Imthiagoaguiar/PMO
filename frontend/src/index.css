@@ -5,7 +5,7 @@
 
 :root {
   --radius: 0.625rem;
-  /* Paleta KRONO (11/12/2026): Ocean Blue #1F4B5D, Aqua #68CFEB, Soft White #FAFAFA e Charcoal #1F1E19.
+  /* Paleta METVO (11/12/2026): Ocean Blue #1F4B5D, Aqua #68CFEB, Soft White #FAFAFA e Charcoal #1F1E19.
      Claro: fundo Soft White, texto Charcoal, botão principal Ocean Blue; Aqua é o detalhe da marca (--marca).
      O Aqua nunca é texto nem indicador sobre fundo claro (contraste ruim): é fundo, com Charcoal por cima,
      ou cor sobre o escuro. Indicadores de estado (aba ativa, foco) usam --primary. */

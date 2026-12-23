@@ -1423,7 +1423,7 @@ class PlanoRead(BaseModel):
     limite_pessoas: Optional[int] = Field(None, description="Pessoas com acesso ativo; nulo = sem limite")
     descricao: str
     preco_mensal_centavos: Optional[int] = Field(None, description="Preço por mês, em centavos; nulo = sob consulta")
-    sob_consulta: bool = Field(False, description="Sem preço público: a empresa fala com o KRONO (não se cadastra pelo site)")
+    sob_consulta: bool = Field(False, description="Sem preço público: a empresa fala com o METVO (não se cadastra pelo site)")
 
 
 class EmpresaNova(BaseModel):

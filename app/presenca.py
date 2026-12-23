@@ -1,5 +1,5 @@
 """
-Presença (quem está usando o KRONO agora, de onde e por quanto tempo), para os indicadores da central de suporte.
+Presença (quem está usando o METVO agora, de onde e por quanto tempo), para os indicadores da central de suporte.
 
 A cada requisição autenticada (no máximo 1 gravação por pessoa por minuto, por processo), o período aberto da
 pessoa naquele IP avança; 30 minutos parado ou sair encerra o período. Só guarda IP, cidade aproximada e horários.

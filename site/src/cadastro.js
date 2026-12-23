@@ -68,27 +68,27 @@ function opcaoDoPlano(plano, marcado) {
   preco.textContent = `${formatarPreco(plano.preco_mensal_centavos)} por mês`;
   topo.append(nome, preco);
   const limite = document.createElement('span');
-  limite.className = 'text-xs font-medium text-krono-ocean';
+  limite.className = 'text-xs font-medium text-metvo-ocean';
   limite.textContent = textoDoLimite(plano.limite_pessoas);
   const descricao = document.createElement('span');
-  descricao.className = 'text-xs text-krono-charcoal/60';
+  descricao.className = 'text-xs text-metvo-charcoal/60';
   descricao.textContent = plano.descricao;
   texto.append(topo, limite, descricao);
   rotulo.append(radio, texto);
   return rotulo;
 }
 
-// Plano sob consulta (Empresarial) não se contrata aqui: vira um convite para falar com o KRONO.
+// Plano sob consulta (Empresarial) não se contrata aqui: vira um convite para falar com o METVO.
 function avisoSobConsulta(plano, contato) {
   const aviso = document.createElement('p');
-  aviso.className = 'rounded-2xl border border-dashed border-krono-charcoal/15 p-4 text-xs text-krono-charcoal/65 leading-relaxed';
+  aviso.className = 'rounded-2xl border border-dashed border-metvo-charcoal/15 p-4 text-xs text-metvo-charcoal/65 leading-relaxed';
   const limite = plano.limite_pessoas === null ? 'mais pessoas' : `até ${plano.limite_pessoas} pessoas`;
   aviso.append(`Precisa de ${limite}? O plano ${plano.nome} é montado com a gente. `);
   const mailto = linkContato(contato, plano.nome);
   if (mailto) {
     const link = document.createElement('a');
     link.href = mailto;
-    link.className = 'font-medium text-krono-ocean underline underline-offset-2';
+    link.className = 'font-medium text-metvo-ocean underline underline-offset-2';
     link.textContent = 'Fale com a gente';
     aviso.append(link, '.');
   }
@@ -100,7 +100,7 @@ function desenharPlanos(planos, contato) {
   const contrataveis = (planos || []).filter((p) => !p.sob_consulta);
   if (!contrataveis.length) {
     const aviso = document.createElement('p');
-    aviso.className = 'text-sm text-krono-charcoal/60';
+    aviso.className = 'text-sm text-metvo-charcoal/60';
     aviso.textContent = 'Não foi possível carregar os planos agora. Recarregue a página em instantes.';
     opcoes.append(aviso);
     return;
@@ -224,7 +224,7 @@ form.addEventListener('submit', async (e) => {
     }
     mostrarErro(...erroDaApi(r.status, resposta));
   } catch {
-    mostrarErro('Não foi possível falar com o KRONO agora. Confira a sua internet e tente de novo.');
+    mostrarErro('Não foi possível falar com o METVO agora. Confira a sua internet e tente de novo.');
   } finally {
     botao.disabled = false;
     botao.textContent = 'Cadastrar empresa';

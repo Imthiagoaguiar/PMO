@@ -440,7 +440,7 @@ def cadastro(payload: CadastroConta, tarefas: BackgroundTasks, db: Session = Dep
 
     empresa = db.scalar(select(Empresa).where(Empresa.cnpj == payload.cnpj, Empresa.ativa.is_(True)))
     if empresa is None:
-        raise HTTPException(status_code=422, detail="Este CNPJ não usa o KRONO. Fale com o TI/RH da sua empresa.")
+        raise HTTPException(status_code=422, detail="Este CNPJ não usa o METVO. Fale com o TI/RH da sua empresa.")
     email = str(payload.email).strip().lower()
     acessos.exigir_dominio(empresa, email)
     acessos.validar_senha(payload.senha, email, payload.nome)
@@ -472,13 +472,13 @@ PROVEDORES_GRATUITOS = frozenset({
 
 MENSAGEM_EMPRESA_RECEBIDA = (
     "Recebemos o cadastro da sua empresa. Vamos conferir os dados e você recebe um e-mail quando o acesso for "
-    "ativado. Depois é só baixar o KRONO e entrar com o seu e-mail e senha."
+    "ativado. Depois é só baixar o METVO e entrar com o seu e-mail e senha."
 )
 
 
 @router.get("/planos", response_model=List[PlanoRead])
 def listar_planos() -> List[PlanoRead]:
-    """Planos do KRONO (público: o site de divulgação mostra esta lista e usa no cadastro)."""
+    """Planos do METVO (público: o site de divulgação mostra esta lista e usa no cadastro)."""
     return [PlanoRead(codigo=p.codigo, nome=p.nome, limite_pessoas=p.limite_pessoas, descricao=p.descricao,
                       preco_mensal_centavos=p.preco_mensal_centavos, sob_consulta=p.sob_consulta)
             for p in planos.PLANOS.values()]
@@ -497,7 +497,7 @@ def cadastro_empresa(payload: CadastroEmpresa, tarefas: BackgroundTasks, db: Ses
     if payload.site:  # armadilha preenchida: robô. Responde igual e não grava nada.
         return PedidoRecebido(mensagem=MENSAGEM_EMPRESA_RECEBIDA)
     if planos.do_codigo(payload.plano).sob_consulta:
-        raise HTTPException(status_code=422, detail="O plano Empresarial é montado com a gente: fale com o KRONO pelo "
+        raise HTTPException(status_code=422, detail="O plano Empresarial é montado com a gente: fale com o METVO pelo "
                                                     "site. Para começar agora, cadastre a empresa no Essencial.")
     email = str(payload.email).strip().lower()
     dominio = acessos.dominio_do_email(email)
@@ -507,11 +507,11 @@ def cadastro_empresa(payload: CadastroEmpresa, tarefas: BackgroundTasks, db: Ses
     acessos.validar_senha(payload.senha, email, payload.nome)
     if db.scalar(select(Empresa.id).where(Empresa.cnpj == payload.cnpj)) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT,
-                            detail="Este CNPJ já usa o KRONO. Peça a sua conta ao TI/RH da empresa, pela tela de "
+                            detail="Este CNPJ já usa o METVO. Peça a sua conta ao TI/RH da empresa, pela tela de "
                                    "cadastro do próprio sistema.")
     if any(dominio in (dominios or []) for dominios in db.scalars(select(Empresa.dominios))):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT,
-                            detail="Este domínio de e-mail já está ligado a outra empresa no KRONO. Fale com o suporte.")
+                            detail="Este domínio de e-mail já está ligado a outra empresa no METVO. Fale com o suporte.")
     if db.scalar(select(Usuario.id).where(Usuario.email == email)) is not None:
         auditoria.registrar(db, "empresa.cadastro_repetido", "usuario", None, detalhes={"email": email})
         db.commit()
@@ -524,7 +524,7 @@ def cadastro_empresa(payload: CadastroEmpresa, tarefas: BackgroundTasks, db: Ses
         db.flush()
     except IntegrityError:  # corrida: o mesmo CNPJ cadastrado ao mesmo tempo
         db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Este CNPJ já usa o KRONO.")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Este CNPJ já usa o METVO.")
     responsavel = Usuario(email=email, nome=payload.nome, senha_hash=gerar_hash_senha(payload.senha),
                           papel=PapelUsuario.ACESSOS, empresa_id=empresa.id)
     db.add(responsavel)

@@ -48,7 +48,7 @@ export interface Plano {
   descricao: string
   /** Preço por mês, em centavos; null = sob consulta. */
   preco_mensal_centavos: number | null
-  /** Sem preço público: a empresa fala com o KRONO. */
+  /** Sem preço público: a empresa fala com o METVO. */
   sob_consulta: boolean
 }
 

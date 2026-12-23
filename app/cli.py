@@ -7,6 +7,7 @@ Comandos administrativos.
     python -m app.cli gerar-chave-mestra
     python -m app.cli cifrar-arquivos
     python -m app.cli mente-configurar
+    python -m app.cli testar-email --para voce@metvo.com.br
 
 `criar-admin` pede a senha no terminal (não fica no histórico do shell).
 `redefinir-senha` é a saída para quem esqueceu a senha e não recebe o e-mail de "Esqueci minha senha" (ex.: o único
@@ -15,6 +16,8 @@ desliga a verificação em duas etapas (celular perdido); um admin terá de ativ
 `gerar-chave-mestra` mostra uma CHAVE_MESTRA nova (só no primeiro uso: trocar depois torna os dados ilegíveis).
 `cifrar-arquivos` cifra os anexos e modelos de slides gravados antes da cifra (os novos já nascem cifrados).
 `mente-configurar` cria (ou atualiza) na Anthropic o agente e o ambiente da mente pensante e mostra os ids para o .env.
+`testar-email` manda um e-mail de teste pelo Resend e mostra se o domínio do remetente já está verificado (sem
+isso o Resend só entrega para o dono da conta).
 `limpar-tokens` apaga refresh tokens vencidos ou revogados — agende para rodar 1x por dia (cron).
 """
 
@@ -130,6 +133,44 @@ def cifrar_arquivos() -> None:
     print(f"{cifrados} arquivo(s) cifrado(s).")
 
 
+def testar_email(destinatario: str) -> int:
+    import resend
+
+    from app.config import settings
+
+    if not settings.resend_api_key:
+        print("RESEND_API_KEY não configurada: nenhum e-mail sai.")
+        return 1
+    remetente = settings.email_remetente
+    dominio = remetente.rsplit("@", 1)[-1].strip(" >").lower()
+    print(f"Remetente: {remetente}")
+    if dominio == "resend.dev":
+        print("AVISO: remetente de teste do Resend (resend.dev). Ele só entrega para o dono da conta do Resend. "
+              "Verifique o seu domínio no Resend e troque EMAIL_REMETENTE (ex.: METVO <nao-responda@metvo.com.br>).")
+    resend.api_key = settings.resend_api_key
+    try:
+        dominios = resend.Domains.list().get("data", [])
+        situacao = next((d.get("status") for d in dominios if d.get("name", "").lower() == dominio), None)
+        if situacao:
+            print(f"Domínio {dominio} no Resend: {situacao}" + ("" if situacao == "verified" else
+                  " (ainda não verificado: confira os registros DNS que o Resend mostra)"))
+        elif dominio != "resend.dev":
+            print(f"Domínio {dominio} não está cadastrado no Resend: adicione em resend.com/domains.")
+    except Exception as exc:  # chave só de envio não pode listar domínios: segue para o envio
+        print(f"(Não deu para conferir o domínio: {getattr(exc, 'message', exc)})")
+    try:
+        resposta = resend.Emails.send({
+            "from": remetente, "to": [destinatario], "subject": "Teste de e-mail do METVO",
+            "text": "Se você recebeu esta mensagem, o envio de e-mails do METVO está funcionando.",
+            "html": "<p>Se você recebeu esta mensagem, o envio de e-mails do METVO está funcionando.</p>",
+        })
+    except Exception as exc:
+        print(f"FALHOU: {getattr(exc, 'message', exc)}")
+        return 1
+    print(f"Enviado (id {resposta.get('id')}). Confira a caixa de entrada (e o spam) de {destinatario}.")
+    return 0
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python3 -m app.cli")
     sub = parser.add_subparsers(dest="comando", required=True)
@@ -143,6 +184,8 @@ def main() -> None:
     sub.add_parser("gerar-chave-mestra", help="Mostra uma CHAVE_MESTRA nova para o .env (só no primeiro uso)")
     sub.add_parser("cifrar-arquivos", help="Cifra os anexos e modelos gravados antes da cifra")
     sub.add_parser("mente-configurar", help="Cria/atualiza o agente e o ambiente da mente pensante (Claude)")
+    teste = sub.add_parser("testar-email", help="Manda um e-mail de teste e confere o domínio no Resend")
+    teste.add_argument("--para", required=True)
 
     args = parser.parse_args()
     if args.comando == "criar-admin":
@@ -155,6 +198,8 @@ def main() -> None:
         from app.cifra import gerar_chave_mestra
 
         print(gerar_chave_mestra())
+    elif args.comando == "testar-email":
+        sys.exit(testar_email(args.para))
     elif args.comando == "cifrar-arquivos":
         cifrar_arquivos()
     elif args.comando == "mente-configurar":

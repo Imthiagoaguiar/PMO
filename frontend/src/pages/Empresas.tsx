@@ -177,7 +177,7 @@ export function Empresas() {
   const empresas = [...(consulta.data ?? [])].sort((a, b) => Number(b.aguardando_ativacao) - Number(a.aguardando_ativacao))
   return (
     <>
-      <Cabecalho titulo="Empresas" descricao="Clientes do KRONO. Aqui só aparecem dados de cadastro e quantidades, nunca os projetos.">
+      <Cabecalho titulo="Empresas" descricao="Clientes do METVO. Aqui só aparecem dados de cadastro e quantidades, nunca os projetos.">
         <Button onClick={() => setNova(true)}><Plus /> Nova empresa</Button>
       </Cabecalho>
       {consulta.isPending ? <Carregando /> : consulta.isError ? <ErroCarregar erro={consulta.error} /> : empresas.length === 0 ? (

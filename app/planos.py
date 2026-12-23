@@ -1,6 +1,6 @@
 """
-Planos do KRONO. O que muda entre eles é quantas pessoas a empresa pode ter com acesso ativo; as funções são as
-mesmas em todos. O Empresarial (sem limite) não tem preço público: a empresa fala com o KRONO, e o operador põe o
+Planos do METVO. O que muda entre eles é quantas pessoas a empresa pode ter com acesso ativo; as funções são as
+mesmas em todos. O Empresarial (sem limite) não tem preço público: a empresa fala com o METVO, e o operador põe o
 plano dela no painel; por isso ele não é contratável pelo cadastro do site. Nomes, limites e descrições ficam SÓ aqui: o sistema usa para barrar contas além do limite e o
 site de divulgação lê a lista em GET /auth/planos (mudou aqui, muda lá).
 """
@@ -21,7 +21,7 @@ class Plano:
     nome: str
     limite_pessoas: Optional[int]  # None = sem limite
     descricao: str
-    preco_mensal_centavos: Optional[int] = None  # None = sob consulta (fale com o KRONO)
+    preco_mensal_centavos: Optional[int] = None  # None = sob consulta (fale com o METVO)
 
     @property
     def sob_consulta(self) -> bool:
@@ -60,5 +60,5 @@ def exigir_vaga(db: Session, empresa: Empresa) -> None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"O plano {plano.nome} permite até {plano.limite_pessoas} pessoas com acesso, e a empresa já chegou "
-                   "lá. Desative quem saiu ou fale com o KRONO para mudar de plano.",
+                   "lá. Desative quem saiu ou fale com o METVO para mudar de plano.",
         )
