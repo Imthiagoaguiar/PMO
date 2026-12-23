@@ -350,6 +350,16 @@ SERVIDOR=metvo@IP_DO_SERVIDOR DOMINIO=app.metvo.com.br PW_CHANNEL=chrome scripts
   CPU e a memória de cada contêiner, em `logs/carga-servidor-<data>/resultado.txt`.
 - **O CI confere:** a cada push, ele liga e desliga o modo teste no Docker.
 
+**Resultado em 23/12/2026** (VPS de 2 núcleos e 8 GB em São Paulo, medido de casa):
+- **Telas no Chrome:** entrar 0,8 s, lista de projetos 0,9 s, abrir um projeto 0,2 s. Os tempos não mudaram com as pessoas usando.
+- **Com todo mundo logado:** a API respondeu em 30 ms na mediana e em menos de 0,45 s em 95% dos pedidos, sem nenhum erro.
+- **500 logins nos mesmos 10 s:** o Argon2 enche os 2 núcleos e o servidor confere cerca de 10 senhas por segundo.
+  Quem passa de 15 s na fila recebe 503. A tela de login trata isso: espera o `Retry-After`, mais um sorteio de até
+  3 s, e tenta de novo sozinha por até 2 minutos. Enquanto isso mostra "Muita gente entrando agora" e um botão
+  Cancelar. O mesmo vale para o 429 do limite de logins por IP, que é o caso de uma empresa grande atrás de um IP só.
+  Senha errada continua aparecendo na hora.
+- **Para logar mais gente por segundo:** um servidor com 4 núcleos dobra o número de senhas conferidas.
+
 ### Dependências
 
 - **O que o projeto pede:** `requirements.txt` e `requirements-dev.txt`, com versões mínimas.

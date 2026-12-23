@@ -13,11 +13,14 @@ const API = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://loca
 export class ApiError extends Error {
   status: number
   detalhes: string[]
+  /** Retry-After da resposta (429/503), em segundos, quando o servidor informou. */
+  esperarSegundos?: number
 
-  constructor(status: number, mensagem: string, detalhes: string[] = []) {
+  constructor(status: number, mensagem: string, detalhes: string[] = [], esperarSegundos?: number) {
     super(mensagem)
     this.status = status
     this.detalhes = detalhes
+    this.esperarSegundos = esperarSegundos
   }
 }
 
@@ -157,9 +160,68 @@ async function executar(caminho: string, opcoes: Opcoes = {}, repetida = false):
   }
   if (!resposta.ok) {
     const corpo = await resposta.json().catch(() => null)
-    throw extrairErro(resposta.status, corpo)
+    const erro = extrairErro(resposta.status, corpo)
+    const espera = Number(resposta.headers.get("Retry-After"))
+    if (Number.isFinite(espera) && espera > 0) erro.esperarSegundos = espera
+    throw erro
   }
   return resposta
+}
+
+/** A espera da nova tentativa automática foi cancelada pela pessoa (ou a tela fechou). */
+export class TentativaCancelada extends Error {}
+
+/** Servidor cheio (503: fila de logins lotada) ou limite de logins por IP da rede (429): vale esperar e repetir. */
+export function ehSobrecarga(erro: unknown): erro is ApiError {
+  return erro instanceof ApiError && (erro.status === 503 || erro.status === 429)
+}
+
+export interface OpcoesNovaTentativa {
+  /** Avisado antes de cada espera: número da nova tentativa e quantos segundos vai esperar. */
+  aoEsperar?: (tentativa: number, segundos: number) => void
+  sinal?: AbortSignal
+  /** Depois disso desiste e mostra o erro do servidor. */
+  limiteMs?: number
+  /** Para os testes. */
+  agora?: () => number
+  sortear?: () => number
+}
+
+function pausa(ms: number, sinal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (sinal?.aborted) return reject(new TentativaCancelada())
+    const relogio = setTimeout(() => {
+      sinal?.removeEventListener("abort", cancelar)
+      resolve()
+    }, ms)
+    function cancelar() {
+      clearTimeout(relogio)
+      reject(new TentativaCancelada())
+    }
+    sinal?.addEventListener("abort", cancelar, { once: true })
+  })
+}
+
+/**
+ * Repete a ação sozinha enquanto o servidor estiver cheio (pico de logins), em vez de mostrar erro.
+ * Espera o Retry-After (padrão 5 s) mais um sorteio de até 3 s, para quem tentou junto não voltar junto.
+ * Erros de verdade (senha errada, sem permissão, etc.) passam direto, na primeira vez.
+ */
+export async function comNovaTentativa<T>(acao: () => Promise<T>, opcoes: OpcoesNovaTentativa = {}): Promise<T> {
+  const { aoEsperar, sinal, limiteMs = 120_000, agora = Date.now, sortear = Math.random } = opcoes
+  const inicio = agora()
+  for (let tentativa = 1; ; tentativa++) {
+    if (sinal?.aborted) throw new TentativaCancelada()
+    try {
+      return await acao()
+    } catch (erro) {
+      if (!ehSobrecarga(erro)) throw erro
+      const ms = Math.min(erro.esperarSegundos ?? 5, 30) * 1000 + Math.round(sortear() * 3000)
+      if (agora() - inicio + ms > limiteMs) throw erro
+      aoEsperar?.(tentativa, Math.round(ms / 1000))
+      await pausa(ms, sinal)
+    }
+  }
 }
 
 export async function api<T = void>(caminho: string, opcoes?: Opcoes): Promise<T> {

@@ -1,5 +1,5 @@
 import { ShieldCheck } from "lucide-react"
-import { useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Link, Navigate, useLocation, useNavigate } from "react-router"
 
 import { Campo } from "@/components/comum"
@@ -7,7 +7,7 @@ import { TelaDaMarca } from "@/components/Logo"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { ApiError } from "@/lib/api"
+import { ApiError, TentativaCancelada, comNovaTentativa } from "@/lib/api"
 import { useAuth } from "@/lib/auth"
 
 // Site de divulgação (onde a empresa se cadastra e escolhe o plano). Sem VITE_SITE_URL, em dev usa o local.
@@ -30,19 +30,36 @@ export function Login() {
   const [usandoRecuperacao, setUsandoRecuperacao] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
+  // Pico de logins (servidor cheio): a tela tenta de novo sozinha e mostra um aviso calmo, não um erro.
+  const [aguardandoVaga, setAguardandoVaga] = useState(false)
+  const cancelamento = useRef<AbortController | null>(null)
+  useEffect(() => () => cancelamento.current?.abort(), [])
 
   if (usuario) return <Navigate to={destino} replace />
+
+  /** Roda a ação repetindo sozinha enquanto o servidor estiver cheio; o botão "Cancelar" interrompe a espera. */
+  function tentando<T>(acao: () => Promise<T>, limiteMs: number) {
+    cancelamento.current?.abort()
+    const controle = new AbortController()
+    cancelamento.current = controle
+    return comNovaTentativa(acao, { sinal: controle.signal, limiteMs, aoEsperar: () => setAguardandoVaga(true) }).finally(() => {
+      if (cancelamento.current === controle) cancelamento.current = null
+      setAguardandoVaga(false)
+    })
+  }
 
   async function enviarSenha(e: FormEvent) {
     e.preventDefault()
     setErro(null)
     setEnviando(true)
+    const emailDigitado = email.trim()
+    const senhaDigitada = senha
     try {
-      const resultado = await entrar(email.trim(), senha)
+      const resultado = await tentando(() => entrar(emailDigitado, senhaDigitada), 120_000)
       if (resultado.requer2fa) setDesafio(resultado.desafio)
       else navigate(destino, { replace: true })
     } catch (err) {
-      setErro(mensagem(err))
+      if (!(err instanceof TentativaCancelada)) setErro(mensagem(err))
     } finally {
       setSenha("") // não fica na memória da tela
       setEnviando(false)
@@ -54,11 +71,14 @@ export function Login() {
     if (!desafio) return
     setErro(null)
     setEnviando(true)
+    const codigoDigitado = codigo.trim()
     try {
-      await entrarComCodigo(desafio, codigo.trim())
+      // O código do app vale ~30 s: repete por no máximo 45 s.
+      await tentando(() => entrarComCodigo(desafio, codigoDigitado), 45_000)
       navigate(destino, { replace: true })
     } catch (err) {
       setCodigo("")
+      if (err instanceof TentativaCancelada) return
       if (err instanceof ApiError && err.message.includes("Entre novamente")) recomecar(err.message)
       else setErro(mensagem(err))
     } finally {
@@ -73,10 +93,19 @@ export function Login() {
     setErro(aviso)
   }
 
-  const alerta = erro && (
-    <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-      {erro}
-    </p>
+  const alerta = aguardandoVaga ? (
+    <div role="status" aria-live="polite" className="grid gap-1 rounded-md bg-muted px-3 py-2 text-sm">
+      <p>Muita gente entrando agora. Já estamos tentando de novo para você, não precisa clicar de novo.</p>
+      <button type="button" className="justify-self-start text-muted-foreground underline-offset-4 hover:underline" onClick={() => cancelamento.current?.abort()}>
+        Cancelar
+      </button>
+    </div>
+  ) : (
+    erro && (
+      <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        {erro}
+      </p>
+    )
   )
 
   return (
