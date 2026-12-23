@@ -38,6 +38,9 @@ if ! curl -fsI "https://download.docker.com/linux/ubuntu/dists/${VERSION_CODENAM
 fi
 
 export DEBIAN_FRONTEND=noninteractive
+# Num VPS recém-criado, a atualização automática do Ubuntu costuma estar rodando e prende o apt: espera a vez
+# (até 10 min) em vez de falhar com "Could not get lock" (aconteceu na 1ª instalação, 23/12/2026).
+apt-get() { command apt-get -o DPkg::Lock::Timeout=600 "$@"; }
 echo "==> Atualizando o sistema"
 apt-get update -q
 apt-get upgrade -yq
