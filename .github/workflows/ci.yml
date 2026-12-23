@@ -225,6 +225,24 @@ jobs:
           $C logs trabalhador | grep -q "Listening on importacoes"
           $C logs vigia | grep -q "rodada .* concluída"
           $C logs backup | grep -q "Restauração conferida"
+      - name: Modo teste de carga liga no banco descartável e desliga (o que o scripts/carga-servidor.sh faz)
+        run: |
+          set -e
+          C="docker compose --env-file deploy/.env.producao -f deploy/docker-compose.yml"
+          CC="env CARGA_IP=127.0.0.1 $C -f deploy/docker-compose.carga.yml"
+          SENHA=$(python3 -c 'import sys; sys.path.insert(0, "scripts"); import carga; print(carga.SENHA)')
+          entra() { curl -sk -X POST https://localhost/api/auth/login -d "username=$1&password=$2" | grep -q access_token; }
+          saude() { for i in $(seq 1 40); do curl -skf https://localhost/api/saude >/dev/null && return 0; sleep 3; done; return 1; }
+          $C exec -T db createdb -U pmo pmo_carga
+          $CC run --rm -T --no-deps api alembic upgrade head
+          $CC run --rm -T --no-deps api python - semear --usuarios 20 --projetos 10 --tarefas 5 < scripts/carga.py
+          $CC up -d --no-deps api trabalhador web && saude
+          entra u0@carga.com "$SENHA"                                   # a API está no banco de teste
+          if entra ci@exemplo.com Ponte-Azul-Gaveta-2919; then exit 1; fi  # e o banco de verdade não aparece
+          $C up -d --no-deps api trabalhador web && saude
+          $C exec -T db dropdb -U pmo pmo_carga
+          entra ci@exemplo.com Ponte-Azul-Gaveta-2919                   # de volta ao banco de verdade
+          if entra u0@carga.com "$SENHA"; then exit 1; fi  # (com "set -e", um "! comando" nunca falharia)
       - name: Logs (se falhar)
         if: failure()
         run: docker compose --env-file deploy/.env.producao -f deploy/docker-compose.yml logs --tail 100

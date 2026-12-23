@@ -1,0 +1,31 @@
+# MODO TESTE DE CARGA (temporário). Não use à mão: o scripts/carga-servidor.sh liga, mede e desliga.
+#
+#   docker compose --env-file deploy/.env.producao -f deploy/docker-compose.yml -f deploy/docker-compose.carga.yml ...
+#
+# - api e trabalhador passam a usar o banco DESCARTÁVEL pmo_carga e o Redis no banco 2. O banco de verdade
+#   ("pmo"), o vigia, o backup e os lembretes não mudam. Enquanto o modo estiver ligado, quem entrar no
+#   sistema vê os dados de teste: rode antes de abrir para os clientes ou numa janela combinada.
+# - O log de acesso vai para logs/carga-api.log (o vigia continua olhando só o log normal).
+# - O Caddy aceita o X-Forwarded-For SÓ de quem roda o teste (CARGA_IP). Assim cada pessoa simulada aparece
+#   com o próprio IP, como na vida real (cada empresa no seu), e os limites por IP valem como em produção.
+x-banco-de-carga: &banco-de-carga
+  DATABASE_URL: postgresql+psycopg2://pmo:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@db:5432/pmo_carga
+  REDIS_URL: redis://redis:6379/2
+
+services:
+  api:
+    environment:
+      <<: *banco-de-carga
+      LOG_ARQUIVO: logs/carga-api.log
+
+  trabalhador:
+    environment:
+      <<: *banco-de-carga
+      LOG_ARQUIVO_TRABALHADOR: logs/carga-trabalhador.log
+
+  web:
+    environment:
+      CARGA_IP: ${CARGA_IP:?defina CARGA_IP (o IP público de quem roda o teste)}
+    volumes:
+      - ./Caddyfile.carga:/etc/caddy/Caddyfile.carga:ro
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile.carga", "--adapter", "caddyfile"]

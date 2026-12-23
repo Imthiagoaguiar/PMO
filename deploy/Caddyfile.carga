@@ -1,0 +1,9 @@
+# Só no modo teste de carga (deploy/docker-compose.carga.yml): o Caddyfile normal, mais a confiança no
+# X-Forwarded-For enviado pelo IP de quem roda o teste. Qualquer outro IP continua sem poder se passar por ninguém.
+{
+	servers {
+		trusted_proxies static {$CARGA_IP}
+	}
+}
+
+import /etc/caddy/Caddyfile

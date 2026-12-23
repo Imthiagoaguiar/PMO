@@ -332,6 +332,24 @@ WEB_CONCURRENCY=4 PAUSA=0.2:1 PW_CHANNEL=chrome scripts/carga.sh   # 4 processos
 - **Limite do teste:** o programa que simula as pessoas, a API e o banco dividem o mesmo computador. Para
   dimensionar a produção, rode contra o servidor de verdade, com o simulador em outra máquina.
 
+**No servidor de verdade** (do seu Mac, depois do "Colocar no ar" e de um `git pull` no servidor):
+
+```bash
+SERVIDOR=metvo@IP_DO_SERVIDOR DOMINIO=app.metvo.com.br PW_CHANNEL=chrome scripts/carga-servidor.sh
+```
+
+- **Antes, pede confirmação.** O teste leva uns 10 minutos, e o sistema fica uns 30 s fora do ar em cada troca de modo.
+- **Banco:** a API passa a usar um banco descartável, `pmo_carga` (`deploy/docker-compose.carga.yml`). O banco de
+  verdade, o vigia e o backup não mudam. Quem entrar durante o teste vê os dados de teste, então rode antes de abrir
+  para os clientes.
+- **IP de cada pessoa:** o Caddy aceita o IP simulado só vindo do seu IP (`deploy/Caddyfile.carga`). Assim os limites
+  por IP valem como em produção.
+- **Volta ao normal:** no fim, e também se der erro ou você apertar Ctrl+C, a API volta ao banco de verdade e o
+  `pmo_carga` é apagado.
+- **Resultado:** os tempos vistos daqui (com a internet), os medidos pelo próprio servidor (sem a internet) e a
+  CPU e a memória de cada contêiner, em `logs/carga-servidor-<data>/resultado.txt`.
+- **O CI confere:** a cada push, ele liga e desliga o modo teste no Docker.
+
 ### Dependências
 
 - **O que o projeto pede:** `requirements.txt` e `requirements-dev.txt`, com versões mínimas.

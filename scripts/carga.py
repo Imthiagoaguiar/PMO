@@ -387,7 +387,10 @@ async def _parte_da_entrada(url: str, indices: List[int], usuarios: int, chegada
     import httpx
 
     limites = httpx.Limits(max_connections=len(indices) + 10, max_keepalive_connections=len(indices) + 10)
-    async with httpx.AsyncClient(base_url=url, timeout=60, limits=limites) as cliente:
+    # Sempre por IPv4: no teste contra o servidor, o Caddy só aceita o IP simulado vindo do IP de quem testa,
+    # que o carga-servidor.sh descobre pelo SSH (IPv4).
+    transporte = httpx.AsyncHTTPTransport(limits=limites, local_address="0.0.0.0", retries=0)
+    async with httpx.AsyncClient(base_url=url, timeout=60, transport=transporte) as cliente:
         m_entrada = Medidor()
         pessoas = [UsuarioVirtual(cliente, m_entrada, i, usuarios, False) for i in indices]
 
