@@ -60,10 +60,14 @@ export function Logo({
   )
 }
 
-/** Fundo Charcoal com a marca, para as telas fora do sistema (entrar, recuperar senha, 2FA, troca obrigatória). */
+/**
+ * Fundo Charcoal com a marca, para as telas fora do sistema (entrar, recuperar senha, 2FA, troca obrigatória).
+ * Sempre escura, mesmo no tema claro (classe "dark": o formulário vira cartão escuro em vez de um bloco branco
+ * no meio do preto, pedido de 23/12/2026).
+ */
 export function TelaDaMarca({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("flex min-h-svh flex-col items-center justify-center gap-6 bg-[#1f1e19] px-4 py-8", className)}>
+    <div className={cn("dark flex min-h-svh flex-col items-center justify-center gap-6 bg-[#1f1e19] px-4 py-8 text-foreground", className)}>
       <div className="flex flex-col items-center gap-3 text-[#fafafa]">
         <Logo variante="completa" tamanho={52} subtitulo rotulo="METVO PMO System" />
         <p className="text-sm text-white/70">
