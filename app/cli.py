@@ -184,6 +184,7 @@ def main() -> None:
     sub.add_parser("gerar-chave-mestra", help="Mostra uma CHAVE_MESTRA nova para o .env (só no primeiro uso)")
     sub.add_parser("cifrar-arquivos", help="Cifra os anexos e modelos gravados antes da cifra")
     sub.add_parser("mente-configurar", help="Cria/atualiza o agente e o ambiente da mente pensante (Claude)")
+    sub.add_parser("baixar-geoip", help="Baixa agora a base de localização por IP do mapa da central (DB-IP Lite)")
     teste = sub.add_parser("testar-email", help="Manda um e-mail de teste e confere o domínio no Resend")
     teste.add_argument("--para", required=True)
 
@@ -202,6 +203,14 @@ def main() -> None:
         sys.exit(testar_email(args.para))
     elif args.comando == "cifrar-arquivos":
         cifrar_arquivos()
+    elif args.comando == "baixar-geoip":
+        from app import geoip
+
+        try:
+            caminho = geoip.baixar_base()
+        except geoip.FalhaGeoip as exc:
+            sys.exit(f"Não baixou: {exc}")
+        print(f"Base gravada em {caminho}. A API passa a usar em até 10 minutos, sem reiniciar.")
     elif args.comando == "mente-configurar":
         from app import mente
 

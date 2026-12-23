@@ -510,7 +510,8 @@ Uma pessoa sempre decide. Os agentes sugerem, organizam e investigam.
 - **Se a API reiniciar no meio de uma conversa:** use o botão **Retomar**.
 
 **Mapa**
-- Usa a base offline DB-IP Lite (`scripts/baixar-geoip.sh`, cerca de 130 MB; atualize 1x por mês). Nenhum IP sai do servidor.
+- Usa a base offline DB-IP Lite (cerca de 130 MB). Em produção o serviço de backup baixa sozinho quando falta e de novo a cada 35 dias, e a API passa a usar a nova em até 10 minutos, sem reiniciar. À mão: `python -m app.cli baixar-geoip`. Nenhum IP sai do servidor.
+- Os quadros do mapa vêm do OpenStreetMap, que recusa pedido sem origem: só eles levam a origem do site (`https://app.metvo.com.br/`); o resto do sistema continua sem Referer.
 - Rede interna (localhost, 192.168...) não aparece no mapa.
 - Em produção, a CSP libera as imagens de `tile.openstreetmap.org`.
 

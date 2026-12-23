@@ -3,19 +3,27 @@ Localização aproximada (cidade) de um IP público, para o mapa da central de s
 
 Usa uma base OFFLINE no formato MaxMind DB (.mmdb), por padrão a DB-IP Lite (gratuita, licença CC BY 4.0:
 "IP Geolocation by DB-IP", https://db-ip.com). Nenhum IP sai do servidor. Sem o arquivo (GEOIP_ARQUIVO),
-tudo funciona, só sem localização. Atualize 1x por mês com scripts/baixar-geoip.sh.
+tudo funciona, só sem localização. Em produção o serviço de backup baixa a base sozinho quando ela falta ou
+passa de GEOIP_IDADE_MAXIMA_DIAS (sai uma versão por mês), e a API passa a usar a nova sem reiniciar.
+À mão: `python -m app.cli baixar-geoip` (ou scripts/baixar-geoip.sh).
 
 O leitor é próprio (o formato é aberto e simples) para não trazer mais uma dependência: só leitura,
 com o arquivo mapeado em memória (o sistema operacional carrega só as páginas usadas).
 """
 
 import functools
+import gzip
 import ipaddress
 import logging
 import mmap
+import os
 import struct
+import tempfile
 import threading
+import time
+import urllib.request
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
@@ -163,32 +171,130 @@ class LeitorMMDB:
 _trava = threading.Lock()
 _leitor: Optional[LeitorMMDB] = None
 _tentou = False
+_assinatura: Optional[Tuple[int, int]] = None  # (mtime_ns, tamanho) do arquivo aberto
+_conferido_em = 0.0
+_CONFERIR_A_CADA = 600.0  # segundos: de quanto em quanto tempo a API olha se a base foi trocada
+
+
+def _assinatura_do(caminho: Optional[Path]) -> Optional[Tuple[int, int]]:
+    try:
+        info = caminho.stat() if caminho else None
+    except OSError:
+        return None
+    return (info.st_mtime_ns, info.st_size) if info else None
 
 
 def _abrir() -> Optional[LeitorMMDB]:
-    global _leitor, _tentou
-    if _tentou:
+    """O leitor da base; reabre sozinho quando o arquivo é trocado (o backup baixa a versão nova todo mês)."""
+    global _leitor, _tentou, _assinatura, _conferido_em
+    agora = time.monotonic()
+    if _tentou and agora - _conferido_em < _CONFERIR_A_CADA:
         return _leitor
     with _trava:
-        if not _tentou:
-            caminho = Path(settings.geoip_arquivo) if settings.geoip_arquivo else None
-            if caminho and caminho.is_file():
+        if _tentou and agora - _conferido_em < _CONFERIR_A_CADA:
+            return _leitor
+        caminho = Path(settings.geoip_arquivo) if settings.geoip_arquivo else None
+        assinatura = _assinatura_do(caminho)
+        if not _tentou or assinatura != _assinatura:
+            novo: Optional[LeitorMMDB] = None
+            if caminho and assinatura:
                 try:
-                    _leitor = LeitorMMDB(caminho)
+                    novo = LeitorMMDB(caminho)
                 except (BaseInvalida, OSError, KeyError, ValueError):
                     logger.warning("Base de localização por IP inválida: %s", caminho, exc_info=True)
-            _tentou = True
+            # O leitor antigo não é fechado aqui: outra thread pode estar lendo dele agora; o coletor de lixo fecha.
+            _leitor, _assinatura = novo, assinatura
+            if _tentou:  # troca de verdade: as cidades guardadas em cache vinham da base antiga
+                localizar.cache_clear()
+                logger.info("Base de localização por IP recarregada: %s", caminho)
+        _tentou, _conferido_em = True, agora
     return _leitor
 
 
 def recarregar() -> None:
     """Depois de trocar o arquivo (ou settings.geoip_arquivo nos testes)."""
-    global _leitor, _tentou
+    global _leitor, _tentou, _assinatura
     with _trava:
         if _leitor is not None:
             _leitor.fechar()
-        _leitor, _tentou = None, False
+        _leitor, _tentou, _assinatura = None, False, None
     localizar.cache_clear()
+
+
+# ---------- download da base (DB-IP Lite, uma versão por mês) ----------
+
+_URL_DBIP = "https://download.db-ip.com/free/dbip-city-lite-{mes}.mmdb.gz"
+_LIMITE_BAIXADO = 300 * 1024 * 1024     # o .gz tem ~60 MB
+_LIMITE_DESCOMPACTADO = 600 * 1024 * 1024  # a base tem ~130 MB; trava contra arquivo malicioso/defeituoso
+
+
+class FalhaGeoip(Exception):
+    pass
+
+
+def _meses(hoje: date) -> Tuple[str, str]:
+    anterior = date(hoje.year - (hoje.month == 1), 12 if hoje.month == 1 else hoje.month - 1, 1)
+    return hoje.strftime("%Y-%m"), anterior.strftime("%Y-%m")
+
+
+def _copiar_limitado(origem, destino, limite: int) -> None:
+    total = 0
+    while bloco := origem.read(1024 * 1024):
+        total += len(bloco)
+        if total > limite:
+            raise FalhaGeoip("arquivo maior que o esperado")
+        destino.write(bloco)
+
+
+def baixar_base(destino: Optional[Path] = None, hoje: Optional[date] = None) -> Path:
+    """Baixa a base do mês (ou do mês anterior, se a do mês ainda não saiu), confere e troca sem deixar a API
+    sem base no meio (gravação num temporário e troca atômica)."""
+    destino = destino or (Path(settings.geoip_arquivo) if settings.geoip_arquivo else None)
+    if not destino:
+        raise FalhaGeoip("GEOIP_ARQUIVO vazio")
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    erros = []
+    for mes in _meses(hoje or date.today()):
+        url = _URL_DBIP.format(mes=mes)
+        fd, temporario = tempfile.mkstemp(prefix=".geoip-", suffix=".mmdb", dir=destino.parent)
+        try:
+            with os.fdopen(fd, "wb") as saida, tempfile.TemporaryFile() as compactado:
+                pedido = urllib.request.Request(url, headers={"User-Agent": "metvo-geoip/1"})
+                with urllib.request.urlopen(pedido, timeout=120) as resposta:  # nosec B310
+                    _copiar_limitado(resposta, compactado, _LIMITE_BAIXADO)
+                compactado.seek(0)
+                with gzip.GzipFile(fileobj=compactado) as gz:
+                    _copiar_limitado(gz, saida, _LIMITE_DESCOMPACTADO)
+            leitor = LeitorMMDB(Path(temporario))  # confere antes de trocar
+            try:
+                leitor.procurar("8.8.8.8")
+            finally:
+                leitor.fechar()
+            os.chmod(temporario, 0o644)
+            os.replace(temporario, destino)
+            logger.info("Base de localização por IP atualizada (%s): %s", mes, destino)
+            return destino
+        except (OSError, EOFError, FalhaGeoip, BaseInvalida, KeyError, ValueError) as exc:
+            erros.append(f"{mes}: {exc}")
+        finally:
+            if os.path.exists(temporario):
+                os.unlink(temporario)
+    raise FalhaGeoip("não foi possível baixar a base (" + "; ".join(erros) + ")")
+
+
+def atualizar_se_preciso(dias: Optional[int] = None) -> Optional[Path]:
+    """Baixa a base se ela falta ou passou da idade máxima. Nunca levanta erro (o mapa é opcional)."""
+    if not settings.geoip_arquivo or not settings.geoip_atualizar:
+        return None
+    caminho = Path(settings.geoip_arquivo)
+    limite = (dias if dias is not None else settings.geoip_idade_maxima_dias) * 86400
+    try:
+        if caminho.is_file() and time.time() - caminho.stat().st_mtime < limite:
+            return None
+        return baixar_base(caminho)
+    except (FalhaGeoip, OSError) as exc:
+        logger.warning("Base de localização por IP não atualizada: %s", exc)
+        return None
 
 
 def _nome(item: Optional[Dict[str, Any]]) -> Optional[str]:

@@ -49,7 +49,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL, make_url
 
 from app import registro
-from app import anexos, cifra, copia_fora
+from app import anexos, cifra, copia_fora, geoip
 from app.config import settings
 
 logger = logging.getLogger("pmo.backup")
@@ -265,6 +265,9 @@ def main(argv: Optional[list] = None) -> int:
         return 0
 
     while True:
+        if args.agendado:
+            # Aproveita a rotina diária: base do mapa da central (mensal, opcional; falha só vira aviso no log).
+            geoip.atualizar_se_preciso()
         try:
             feito = fazer_backup()
             print(f"Backup: {feito} ({feito.stat().st_size / 1e6:.1f} MB)")

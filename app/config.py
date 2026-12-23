@@ -130,9 +130,12 @@ class Settings(BaseSettings):
 
     # ---------- Central de suporte (operador) ----------
 
-    # Base offline de localização por IP (MaxMind DB; padrão: DB-IP Lite, baixada por scripts/baixar-geoip.sh).
-    # Vazia ou sem o arquivo: a central funciona, só sem o mapa. Nenhum IP é enviado para fora.
+    # Base offline de localização por IP (MaxMind DB; padrão: DB-IP Lite). Vazia ou sem o arquivo: a central
+    # funciona, só sem o mapa. Nenhum IP é enviado para fora (a base é baixada; a consulta é local).
     geoip_arquivo: Optional[str] = "dados/geoip/dbip-city-lite.mmdb"
+    # O serviço de backup (--agendado) baixa a base quando ela falta ou passa desta idade (sai uma por mês).
+    geoip_atualizar: bool = True
+    geoip_idade_maxima_dias: int = 35
     # Enquanto o operador ainda testa a plataforma, ele vê todos os projetos (como hoje). Com false, o operador
     # (admin) só vê um projeto quando o cliente autoriza, e só para ler (acesso de suporte, com prazo).
     operador_ve_conteudo: bool = True

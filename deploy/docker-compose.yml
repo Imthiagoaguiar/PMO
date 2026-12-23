@@ -56,6 +56,7 @@ services:
     volumes:
       - logs:/app/logs
       - anexos:/app/anexos  # arquivos anexados às tarefas: não apague
+      - geoip:/app/dados/geoip:ro  # base do mapa da central (o serviço de backup baixa e atualiza)
     depends_on:
       migracoes: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
@@ -91,6 +92,7 @@ services:
       - logs:/app/logs
       - backups:/app/backups
       - anexos:/app/anexos:ro  # o backup espelha os anexos em backups/anexos
+      - geoip:/app/dados/geoip  # baixa a base do mapa quando falta ou passa de 35 dias
     depends_on:
       migracoes: { condition: service_completed_successfully }
 
@@ -121,6 +123,7 @@ services:
 
 volumes:
   anexos:
+  geoip:
   pgdata:
   redisdata:
   logs:

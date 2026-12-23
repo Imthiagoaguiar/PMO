@@ -107,7 +107,7 @@ function VisaoGeral({ aoAbrirBug }: { aoAbrirBug: (id: number) => void }) {
         </CardHeader>
         <CardContent className="grid gap-2 px-4">
           {resumo.data && !resumo.data.mapa_disponivel && (
-            <p className="rounded-md bg-muted px-3 py-2 text-sm">A base de localização por IP não está instalada: rode <code>scripts/baixar-geoip.sh</code>.</p>
+            <p className="rounded-md bg-muted px-3 py-2 text-sm">A base de localização por IP ainda não foi baixada. No servidor ela chega sozinha (serviço de backup); à mão: <code>python -m app.cli baixar-geoip</code>.</p>
           )}
           <div className="h-[460px]">
             {mapa.isError ? <ErroCarregar erro={mapa.error} /> : (

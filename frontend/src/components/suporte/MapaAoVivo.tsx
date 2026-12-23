@@ -36,6 +36,9 @@ export default function MapaAoVivo({ pontos, aoEscolher }: { pontos: PontoMapa[]
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://db-ip.com">IP Geolocation by DB-IP</a>'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        // O sistema manda "no-referrer" em tudo; o OpenStreetMap recusa (403) imagem sem Referer. Aqui vai só a
+        // origem (https://app.metvo.com.br/), nunca o caminho da página.
+        referrerPolicy="strict-origin"
       />
       <Enquadrar pontos={pontos} />
       {ordenados.map((p) => {
